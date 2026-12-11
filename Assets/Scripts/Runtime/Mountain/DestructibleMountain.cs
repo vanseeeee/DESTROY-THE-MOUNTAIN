@@ -6,8 +6,8 @@ namespace DestroyTheMountain.Mountain
 {
     public sealed class DestructibleMountain : MonoBehaviour
     {
-        [SerializeField, Range(4, 24)] private int chunkResolution = 10;
-        [SerializeField, Range(.5f, 3f)] private float voxelSize = 1.5f;
+        [SerializeField, Range(4, 24)] private int chunkResolution = 20;
+        [SerializeField, Range(.5f, 3f)] private float voxelSize = .75f;
         [SerializeField] private Vector3Int chunkCounts = new Vector3Int(4, 3, 4);
         [SerializeField] private int seed = 42;
         [SerializeField] private Material surfaceMaterial;
@@ -48,6 +48,8 @@ namespace DestroyTheMountain.Mountain
             float radius = command.Radius;
             Vector3Int min = SampleIndex(localCenter - Vector3.one * radius);
             Vector3Int max = SampleIndex(localCenter + Vector3.one * radius);
+            min = Vector3Int.Max(min, Vector3Int.zero);
+            max = Vector3Int.Min(max, chunkCounts * chunkResolution);
             HashSet<Vector3Int> dirty = new HashSet<Vector3Int>();
             for (int x = min.x; x <= max.x; x++)
             for (int y = Mathf.Max(0, min.y); y <= max.y; y++)
@@ -62,9 +64,9 @@ namespace DestroyTheMountain.Mountain
                 edits[sampleId] = existing - delta;
                 var owner = new Vector3Int(Mathf.FloorToInt((float)x / chunkResolution),
                     Mathf.FloorToInt((float)y / chunkResolution), Mathf.FloorToInt((float)z / chunkResolution));
-                for (int dx = -1; dx <= 0; dx++)
-                for (int dy = -1; dy <= 0; dy++)
-                for (int dz = -1; dz <= 0; dz++)
+                for (int dx = x % chunkResolution == 0 ? -1 : 0; dx <= 0; dx++)
+                for (int dy = y % chunkResolution == 0 ? -1 : 0; dy <= 0; dy++)
+                for (int dz = z % chunkResolution == 0 ? -1 : 0; dz <= 0; dz++)
                 {
                     var key = owner + new Vector3Int(dx,dy,dz);
                     if (chunks.ContainsKey(key)) dirty.Add(key);
