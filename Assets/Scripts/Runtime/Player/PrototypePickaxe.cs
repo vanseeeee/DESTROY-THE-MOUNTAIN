@@ -1,5 +1,6 @@
 using DestroyTheMountain.Mountain;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace DestroyTheMountain.Player
 {
@@ -16,7 +17,7 @@ namespace DestroyTheMountain.Player
 
         private void Update()
         {
-            if (Cursor.lockState != CursorLockMode.Locked || !Input.GetMouseButton(0) ||
+            if (Cursor.lockState != CursorLockMode.Locked || Mouse.current?.leftButton.isPressed != true ||
                 Time.time < nextDigAt || !playerCamera) return;
             nextDigAt = Time.time + cooldown;
             if (Physics.Raycast(playerCamera.transform.position, playerCamera.transform.forward,
