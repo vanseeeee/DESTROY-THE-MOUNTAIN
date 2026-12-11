@@ -41,23 +41,17 @@ namespace DestroyTheMountain.Mountain
             var mesh = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.SetVertices(vertices);
             mesh.SetTriangles(triangles, 0);
-            // Fix inconsistent tetrahedra winding and prefer flat-shaded prototype normals.
-            var verts = mesh.vertices;
-            var indices = mesh.triangles;
-            for (int i = 0; i < indices.Length; i += 3)
+            // Orient each tetrahedron at extraction time; use continuous grid gradients for shading.
+            var normals = new List<Vector3>(vertices.Count);
+            foreach (Vector3 v in vertices)
             {
-                Vector3 a = verts[indices[i]], b = verts[indices[i + 1]], c = verts[indices[i + 2]];
-                Vector3 center = (a + b + c) / 3f;
-                float epsilon = spacing * .3f;
-                Vector3 gradient = new Vector3(
-                    sample(origin + center + Vector3.right * epsilon) - sample(origin + center - Vector3.right * epsilon),
-                    sample(origin + center + Vector3.up * epsilon) - sample(origin + center - Vector3.up * epsilon),
-                    sample(origin + center + Vector3.forward * epsilon) - sample(origin + center - Vector3.forward * epsilon));
-                if (Vector3.Dot(Vector3.Cross(b - a, c - a), -gradient) < 0f)
-                    (indices[i + 1], indices[i + 2]) = (indices[i + 2], indices[i + 1]);
+                Vector3 p = origin + v;
+                Vector3 g = new Vector3(sample(p + Vector3.right * spacing) - sample(p - Vector3.right * spacing),
+                    sample(p + Vector3.up * spacing) - sample(p - Vector3.up * spacing),
+                    sample(p + Vector3.forward * spacing) - sample(p - Vector3.forward * spacing));
+                normals.Add(g.sqrMagnitude > 1e-10f ? -g.normalized : Vector3.up);
             }
-            mesh.SetTriangles(indices, 0);
-            mesh.RecalculateNormals();
+            mesh.SetNormals(normals);
             mesh.RecalculateBounds();
             return mesh;
         }
@@ -82,6 +76,10 @@ namespace DestroyTheMountain.Mountain
                 if (values[id] > 0f) inside[ni++] = id; else outside[no++] = id;
             }
             if (ni == 0 || ni == 4) return;
+            Vector3 solid = Vector3.zero, empty = Vector3.zero;
+            for (int i = 0; i < ni; i++) solid += points[inside[i]];
+            for (int i = 0; i < no; i++) empty += points[outside[i]];
+            Vector3 outward = empty / no - solid / ni;
 
             if (ni == 1 || ni == 3)
             {
@@ -91,7 +89,7 @@ namespace DestroyTheMountain.Mountain
                 Vector3 v0 = Cross(points[core], values[core], points[others[0]], values[others[0]]);
                 Vector3 v1 = Cross(points[core], values[core], points[others[1]], values[others[1]]);
                 Vector3 v2 = Cross(points[core], values[core], points[others[2]], values[others[2]]);
-                AddTriangle(v0, flip ? v2 : v1, flip ? v1 : v2, vertices, triangles);
+                AddTriangle(v0, v1, v2, outward, vertices, triangles);
             }
             else
             {
@@ -99,14 +97,17 @@ namespace DestroyTheMountain.Mountain
                 Vector3 a1 = Cross(points[inside[0]], values[inside[0]], points[outside[1]], values[outside[1]]);
                 Vector3 b0 = Cross(points[inside[1]], values[inside[1]], points[outside[0]], values[outside[0]]);
                 Vector3 b1 = Cross(points[inside[1]], values[inside[1]], points[outside[1]], values[outside[1]]);
-                AddTriangle(a0, a1, b0, vertices, triangles);
-                AddTriangle(a1, b1, b0, vertices, triangles);
+                AddTriangle(a0, a1, b0, outward, vertices, triangles);
+                AddTriangle(a1, b1, b0, outward, vertices, triangles);
             }
         }
 
-        private static void AddTriangle(Vector3 a, Vector3 b, Vector3 c,
+        private static void AddTriangle(Vector3 a, Vector3 b, Vector3 c, Vector3 outward,
             List<Vector3> vertices, List<int> triangles)
         {
+            Vector3 cross = Vector3.Cross(b - a, c - a);
+            if (cross.sqrMagnitude < 1e-12f) return;
+            if (Vector3.Dot(cross, outward) < 0f) { Vector3 temp = b; b = c; c = temp; }
             int start = vertices.Count;
             vertices.Add(a); vertices.Add(b); vertices.Add(c);
             triangles.Add(start); triangles.Add(start + 1); triangles.Add(start + 2);
