@@ -34,8 +34,13 @@ namespace DestroyTheMountain.Player
             tool = new GameObject("Prototype Pickaxe Viewmodel").transform;
             tool.SetParent(playerCamera.transform,false);
             tool.localPosition = rest;
+            if (!viewmodelPrefab) viewmodelPrefab = Resources.Load<GameObject>("Tools/Pickaxe");
             if (viewmodelPrefab)
-                Instantiate(viewmodelPrefab, tool, false);
+            {
+                var model = Instantiate(viewmodelPrefab, tool, false);
+                foreach (var col in model.GetComponentsInChildren<Collider>()) col.enabled = false;
+                foreach (var rend in model.GetComponentsInChildren<Renderer>()) rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
             else
             {
             Part(PrimitiveType.Cylinder, new Vector3(0,.04f,0), new Vector3(.034f,.31f,.034f), Quaternion.identity,wood);
