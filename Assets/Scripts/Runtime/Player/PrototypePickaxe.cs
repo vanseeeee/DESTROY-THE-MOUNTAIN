@@ -16,7 +16,7 @@ namespace DestroyTheMountain.Player
         private Material wood, steel, dust, glove;
         private Mesh headMesh;
         private ParticleSystem impact;
-        private readonly Vector3 rest = new Vector3(.30f,-.36f,.72f);
+        private readonly Vector3 rest = new Vector3(.32f,-.25f,.76f);
 
         private void Awake()
         {
@@ -90,7 +90,7 @@ namespace DestroyTheMountain.Player
             headMesh.RecalculateNormals();headMesh.RecalculateBounds();
             var obj=new GameObject("Forged steel head");
             obj.transform.SetParent(tool,false);
-            obj.transform.localRotation = Quaternion.Euler(0,90f,0);
+            obj.transform.localRotation = Quaternion.identity;
             obj.AddComponent<MeshFilter>().sharedMesh=headMesh;
             var renderer=obj.AddComponent<MeshRenderer>();
             renderer.sharedMaterial=steel;
@@ -121,7 +121,7 @@ namespace DestroyTheMountain.Player
                     t < .55f ? Mathf.Lerp(-.35f,1f,(t-.25f)/.30f) :
                     Mathf.Lerp(1f,0f,(t-.55f)/.45f);
                 tool.localPosition = rest + new Vector3(-.13f,.025f,.17f)*strike;
-                tool.localRotation = Quaternion.Euler(-12f+35f*strike, -65f-25f*strike, -22f+22f*strike);
+                tool.localRotation = Quaternion.Slerp(Quaternion.Euler(-12f, -65f, -22f), Quaternion.Euler(24f, -8f, 0f), Mathf.Clamp01(strike));
             }
             if (Cursor.lockState != CursorLockMode.Locked || Mouse.current?.leftButton.isPressed != true ||
                 Time.time < nextDigAt) return;
