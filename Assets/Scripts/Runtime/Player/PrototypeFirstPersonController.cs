@@ -19,6 +19,8 @@ namespace DestroyTheMountain.Player
         {
             controller = GetComponent<CharacterController>();
             if (!playerCamera) playerCamera = GetComponentInChildren<Camera>();
+            if (playerCamera) playerCamera.nearClipPlane = .03f;
+            controller.radius = Mathf.Max(controller.radius, .4f);
             Cursor.lockState = CursorLockMode.Locked;
         }
 
