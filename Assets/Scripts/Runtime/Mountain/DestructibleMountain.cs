@@ -91,7 +91,8 @@ namespace DestroyTheMountain.Mountain
                 Mathf.RoundToInt((position.y - localMin.y) / voxelSize),
                 Mathf.RoundToInt((position.z - localMin.z) / voxelSize));
             edits.TryGetValue(id, out float edit);
-            return MountainDensity.Evaluate(position, seed) + edit;
+            Vector3 gridPosition = SamplePosition(id);
+            return MountainDensity.Evaluate(gridPosition, seed) + edit;
         }
 
         private void Rebuild(Vector3Int index)
@@ -101,7 +102,7 @@ namespace DestroyTheMountain.Mountain
             Mesh mesh = IsoSurfaceBuilder.Build(origin, chunkResolution, voxelSize, Sample);
             chunk.Collider.sharedMesh = null;
             chunk.Filter.sharedMesh = mesh;
-            chunk.Collider.sharedMesh = mesh;
+            chunk.Collider.sharedMesh = mesh.vertexCount > 0 ? mesh : null;
             if (chunk.Mesh != null) Destroy(chunk.Mesh);
             chunk.Mesh = mesh;
             chunks[index] = chunk;
