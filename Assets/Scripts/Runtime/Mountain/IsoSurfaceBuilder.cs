@@ -41,6 +41,22 @@ namespace DestroyTheMountain.Mountain
             var mesh = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.SetVertices(vertices);
             mesh.SetTriangles(triangles, 0);
+            // Fix inconsistent tetrahedra winding and prefer flat-shaded prototype normals.
+            var verts = mesh.vertices;
+            var indices = mesh.triangles;
+            for (int i = 0; i < indices.Length; i += 3)
+            {
+                Vector3 a = verts[indices[i]], b = verts[indices[i + 1]], c = verts[indices[i + 2]];
+                Vector3 center = (a + b + c) / 3f;
+                float epsilon = spacing * .3f;
+                Vector3 gradient = new Vector3(
+                    sample(origin + center + Vector3.right * epsilon) - sample(origin + center - Vector3.right * epsilon),
+                    sample(origin + center + Vector3.up * epsilon) - sample(origin + center - Vector3.up * epsilon),
+                    sample(origin + center + Vector3.forward * epsilon) - sample(origin + center - Vector3.forward * epsilon));
+                if (Vector3.Dot(Vector3.Cross(b - a, c - a), -gradient) < 0f)
+                    (indices[i + 1], indices[i + 2]) = (indices[i + 2], indices[i + 1]);
+            }
+            mesh.SetTriangles(indices, 0);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             return mesh;
