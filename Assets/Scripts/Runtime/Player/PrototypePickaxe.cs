@@ -13,7 +13,7 @@ namespace DestroyTheMountain.Player
         [SerializeField] private float cooldown = .27f;
         private float nextDigAt, swingAt = -100f;
         private Transform tool;
-        private Material wood, steel, dust;
+        private Material wood, steel, dust, glove;
         private Mesh headMesh;
         private ParticleSystem impact;
         private readonly Vector3 rest = new Vector3(.30f,-.36f,.72f);
@@ -26,13 +26,17 @@ namespace DestroyTheMountain.Player
             if (!shader) shader = Shader.Find("Standard");
             wood = new Material(shader) { color = new Color(.35f,.19f,.08f) };
             steel = new Material(shader) { color = new Color(.35f,.4f,.44f) };
-            steel.SetFloat("_Metallic", .65f);
+            steel.SetFloat("_Metallic", .35f);
+            steel.SetFloat("_Smoothness", .28f);
+            glove = new Material(shader) { color = new Color(.12f,.15f,.17f) };
             tool = new GameObject("Prototype Pickaxe Viewmodel").transform;
             tool.SetParent(playerCamera.transform,false);
             tool.localPosition = rest;
             Part(PrimitiveType.Cylinder, new Vector3(0,.04f,0), new Vector3(.034f,.31f,.034f), Quaternion.identity,wood);
             Part(PrimitiveType.Cylinder, new Vector3(0,.30f,0), new Vector3(.052f,.045f,.052f), Quaternion.identity,steel);
             BuildHead();
+            Part(PrimitiveType.Capsule,new Vector3(.015f,-.19f,-.025f),new Vector3(.105f,.075f,.09f),Quaternion.Euler(0,0,18),glove);
+            Part(PrimitiveType.Capsule,new Vector3(.07f,-.31f,-.055f),new Vector3(.12f,.16f,.11f),Quaternion.Euler(0,0,25),glove);
             var fx = new GameObject("Rock Impact FX");
             fx.transform.SetParent(transform,false);
             impact = fx.AddComponent<ParticleSystem>();
@@ -76,8 +80,8 @@ namespace DestroyTheMountain.Player
             for(int j=0;j<4;j++)
             {
                 int a=i*4+j,b=i*4+(j+1)%4,c=a+4,d=b+4;
-                triangles.Add(a);triangles.Add(b);triangles.Add(c);
-                triangles.Add(b);triangles.Add(d);triangles.Add(c);
+                triangles.Add(a);triangles.Add(c);triangles.Add(b);
+                triangles.Add(b);triangles.Add(c);triangles.Add(d);
             }
             int k=(z.Length-1)*4;
             triangles.AddRange(new[]{0,2,1,0,3,2,k,k+1,k+2,k,k+2,k+3});
@@ -86,6 +90,7 @@ namespace DestroyTheMountain.Player
             headMesh.RecalculateNormals();headMesh.RecalculateBounds();
             var obj=new GameObject("Forged steel head");
             obj.transform.SetParent(tool,false);
+            obj.transform.localRotation = Quaternion.Euler(0,90f,0);
             obj.AddComponent<MeshFilter>().sharedMesh=headMesh;
             var renderer=obj.AddComponent<MeshRenderer>();
             renderer.sharedMaterial=steel;
@@ -116,7 +121,7 @@ namespace DestroyTheMountain.Player
                     t < .55f ? Mathf.Lerp(-.35f,1f,(t-.25f)/.30f) :
                     Mathf.Lerp(1f,0f,(t-.55f)/.45f);
                 tool.localPosition = rest + new Vector3(-.13f,.025f,.17f)*strike;
-                tool.localRotation = Quaternion.Euler(-12f+35f*strike, -24f+24f*strike, -22f+22f*strike);
+                tool.localRotation = Quaternion.Euler(-12f+35f*strike, -65f-25f*strike, -22f+22f*strike);
             }
             if (Cursor.lockState != CursorLockMode.Locked || Mouse.current?.leftButton.isPressed != true ||
                 Time.time < nextDigAt) return;
@@ -163,6 +168,7 @@ namespace DestroyTheMountain.Player
             if (wood) Destroy(wood);
             if (steel) Destroy(steel);
             if (dust) Destroy(dust);
+            if (glove) Destroy(glove);
         }
     }
 }
