@@ -11,6 +11,8 @@ namespace DestroyTheMountain.Player
         [SerializeField] private float digRadius = 2.5f;
         [SerializeField] private float digStrength = 4f;
         [SerializeField] private float cooldown = .27f;
+        [SerializeField] private GameObject viewmodelPrefab;
+        private bool pendingHit;
         private float nextDigAt, swingAt = -100f;
         private Transform tool;
         private Material wood, steel, dust, glove;
@@ -32,11 +34,16 @@ namespace DestroyTheMountain.Player
             tool = new GameObject("Prototype Pickaxe Viewmodel").transform;
             tool.SetParent(playerCamera.transform,false);
             tool.localPosition = rest;
+            if (viewmodelPrefab)
+                Instantiate(viewmodelPrefab, tool, false);
+            else
+            {
             Part(PrimitiveType.Cylinder, new Vector3(0,.04f,0), new Vector3(.034f,.31f,.034f), Quaternion.identity,wood);
             Part(PrimitiveType.Cylinder, new Vector3(0,.30f,0), new Vector3(.052f,.045f,.052f), Quaternion.identity,steel);
             BuildHead();
             Part(PrimitiveType.Capsule,new Vector3(.015f,-.19f,-.025f),new Vector3(.105f,.075f,.09f),Quaternion.Euler(0,0,18),glove);
             Part(PrimitiveType.Capsule,new Vector3(.07f,-.31f,-.055f),new Vector3(.12f,.16f,.11f),Quaternion.Euler(0,0,25),glove);
+            }
             var fx = new GameObject("Rock Impact FX");
             fx.transform.SetParent(transform,false);
             impact = fx.AddComponent<ParticleSystem>();
@@ -123,10 +130,21 @@ namespace DestroyTheMountain.Player
                 tool.localPosition = rest + new Vector3(-.13f,.025f,.17f)*strike;
                 tool.localRotation = Quaternion.Slerp(Quaternion.Euler(-12f, -65f, -22f), Quaternion.Euler(24f, -8f, 0f), Mathf.Clamp01(strike));
             }
-            if (Cursor.lockState != CursorLockMode.Locked || Mouse.current?.leftButton.isPressed != true ||
+            if (Cursor.lockState != CursorLockMode.Locked) { pendingHit = false; return; }
+            if (pendingHit && Time.time >= swingAt + Mathf.Max(.01f,cooldown)*.55f)
+            {
+                pendingHit = false;
+                Strike();
+            }
+            if (Mouse.current?.leftButton.isPressed != true ||
                 Time.time < nextDigAt) return;
             nextDigAt = Time.time + cooldown;
             swingAt = Time.time;
+            pendingHit = true;
+        }
+
+        private void Strike()
+        {
             if (Physics.Raycast(playerCamera.transform.position, playerCamera.transform.forward,
                 out RaycastHit hit, reach) &&
                 hit.collider.GetComponentInParent<DestructibleMountain>() is DestructibleMountain mountain)
