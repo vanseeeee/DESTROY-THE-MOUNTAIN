@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace DestroyTheMountain.Player
 {
@@ -23,21 +24,21 @@ namespace DestroyTheMountain.Player
 
         private void Update()
         {
-            if (Input.GetKeyDown(KeyCode.Escape)) Cursor.lockState = CursorLockMode.None;
-            if (Input.GetMouseButtonDown(0) && Cursor.lockState != CursorLockMode.Locked)
+            if (Keyboard.current?.escapeKey.wasPressedThisFrame == true) Cursor.lockState = CursorLockMode.None;
+            if (Mouse.current?.leftButton.wasPressedThisFrame == true && Cursor.lockState != CursorLockMode.Locked)
                 Cursor.lockState = CursorLockMode.Locked;
             if (Cursor.lockState == CursorLockMode.Locked && playerCamera)
             {
-                transform.Rotate(Vector3.up, Input.GetAxis("Mouse X") * mouseSensitivity);
-                pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * mouseSensitivity, -85f, 85f);
+                transform.Rotate(Vector3.up, (Mouse.current?.delta.ReadValue().x ?? 0f) * mouseSensitivity * .05f);
+                pitch = Mathf.Clamp(pitch - (Mouse.current?.delta.ReadValue().y ?? 0f) * mouseSensitivity * .05f, -85f, 85f);
                 playerCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
             }
 
-            Vector3 horizontal = transform.TransformDirection(new Vector3(Input.GetAxisRaw("Horizontal"), 0f,
-                Input.GetAxisRaw("Vertical")).normalized);
-            float speed = Input.GetKey(KeyCode.LeftShift) ? sprintSpeed : walkSpeed;
+            Vector3 horizontal = transform.TransformDirection(new Vector3(((Keyboard.current?.dKey.isPressed == true ? 1f : 0f) - (Keyboard.current?.aKey.isPressed == true ? 1f : 0f)), 0f,
+                ((Keyboard.current?.wKey.isPressed == true ? 1f : 0f) - (Keyboard.current?.sKey.isPressed == true ? 1f : 0f))).normalized);
+            float speed = Keyboard.current?.leftShiftKey.isPressed == true ? sprintSpeed : walkSpeed;
             if (controller.isGrounded && verticalSpeed < 0f) verticalSpeed = -2f;
-            if (controller.isGrounded && Input.GetKeyDown(KeyCode.Space))
+            if (controller.isGrounded && Keyboard.current?.spaceKey.wasPressedThisFrame == true)
                 verticalSpeed = Mathf.Sqrt(jumpHeight * -2f * Physics.gravity.y);
             verticalSpeed += Physics.gravity.y * Time.deltaTime;
             controller.Move((horizontal * speed + Vector3.up * verticalSpeed) * Time.deltaTime);
