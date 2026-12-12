@@ -8,11 +8,13 @@ namespace DestroyTheMountain.Player
     {
         [SerializeField] private Camera playerCamera;
         [SerializeField] private float reach = 5f;
-        [SerializeField] private float digRadius = 2.5f;
+        [SerializeField] private float digRadius = 3.2f;
         [SerializeField] private float digStrength = 4f;
         [SerializeField] private float cooldown = .27f;
         [SerializeField] private GameObject viewmodelPrefab;
         private bool pendingHit;
+        private string excavation;
+        private GUIStyle readout;
         private float nextDigAt, swingAt = -100f;
         private Transform tool;
         private Material wood, steel, glove;
@@ -146,6 +148,11 @@ namespace DestroyTheMountain.Player
                 hit.collider.GetComponentInParent<DestructibleMountain>() is DestructibleMountain mountain)
             {
                 mountain.ApplyDig(new DigCommand(hit.point,digRadius,digStrength));
+                // An early strike is too small to register on a rounded percentage.
+                double step = MountainDensity.Spacing;
+                double amount = mountain.RemovedSamples * step * step * step;
+                double percent = 100.0 * mountain.RemovedSamples / mountain.InitialSamples;
+                excavation = $"Добыто  {amount:N0} м³     ·     {percent:F5}%";
                 impact.Play(hit.point, hit.normal);
                 if (motor) motor.Kick();
             }
@@ -163,6 +170,17 @@ namespace DestroyTheMountain.Player
             GUI.DrawTexture(new Rect(x-6,y-1,12,2),Texture2D.whiteTexture);
             GUI.DrawTexture(new Rect(x-1,y-6,2,12),Texture2D.whiteTexture);
             GUI.color=previous;
+            if (excavation == null) return;
+            if (readout == null)
+            {
+                readout = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 16 };
+                readout.normal.textColor = Color.white;
+            }
+            var panel = new Rect(18, Screen.height - 61, 336, 40);
+            GUI.color = new Color(.035f, .07f, .085f, .78f);
+            GUI.DrawTexture(panel, Texture2D.whiteTexture);
+            GUI.color = previous;
+            GUI.Label(panel, excavation, readout);
         }
 
         private void OnDestroy()

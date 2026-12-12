@@ -13,19 +13,28 @@ namespace DestroyTheMountain.Editor
         {
             if (!Application.isPlaying) throw new InvalidOperationException("Enter Play Mode first.");
             var root = new GameObject("Temporary mountain test");
-            root.transform.position = Vector3.right * 200;
+            root.transform.position = Vector3.right * 2200;
             try
             {
                 var mountain = root.AddComponent<DestructibleMountain>();
+                var generation = System.Diagnostics.Stopwatch.StartNew();
                 mountain.Generate();
-                var ray = new Ray(root.transform.position + new Vector3(.2f, 1.5f, -32), Vector3.forward);
+                generation.Stop();
+                if (mountain.ModifiedPages != 0 || mountain.InitialSamples <= 0)
+                    throw new Exception("Invalid initial field.");
+                int chunks = mountain.ActiveChunks;
+                var ray = new Ray(root.transform.position + new Vector3(.2f, 1.5f, -460), Vector3.forward);
                 if (!HitsRock(root, ray)) throw new Exception("Missing initial collider.");
                 var timer = System.Diagnostics.Stopwatch.StartNew();
-                for (int z = -27; z <= 27; z += 2)
-                    mountain.ApplyDig(new DigCommand(root.transform.position + new Vector3(0, 1.5f, z), 2.5f, 4));
+                for (int z = -450; z <= 450; z += 2)
+                    mountain.ApplyDig(new DigCommand(root.transform.position + new Vector3(0, 1.5f, z), 3.2f, 4));
                 timer.Stop();
                 if (HitsRock(root, ray)) throw new Exception("Tunnel still blocked.");
-                Debug.Log($"Tunnel open. 28 synchronous digs took {timer.ElapsedMilliseconds} ms.");
+                if (mountain.RemovedSamples == 0 || mountain.ModifiedPages > 60)
+                    throw new Exception("Unexpected volume or edit memory.");
+                Debug.Log($"Generated {chunks} chunks in {generation.ElapsedMilliseconds} ms. " +
+                    $"Tunnel open after 451 digs in {timer.ElapsedMilliseconds} ms. " +
+                    $"{mountain.ModifiedPages} modified pages, {mountain.RemovedSamples} removed samples.");
             }
             finally
             {
@@ -38,7 +47,7 @@ namespace DestroyTheMountain.Editor
         {
             Physics.SyncTransforms();
             foreach (var collider in root.GetComponentsInChildren<MeshCollider>())
-                if (collider.Raycast(ray, out _, 64)) return true;
+                if (collider.Raycast(ray, out _, 920)) return true;
             return false;
         }
     }

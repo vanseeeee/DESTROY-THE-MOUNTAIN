@@ -38,8 +38,8 @@ namespace DestroyTheMountain.Editor
             foreach (Vector3 p in points)
             {
                 float radiusSquared = p.x * p.x + p.z * p.z;
-                if (!ground && radiusSquared < 28 * 28) throw new Exception($"Plant inside mountain in {mesh.name}");
-                if (ground && radiusSquared <= 30 * 30 && p.y != 0) throw new Exception("Uneven tunnel floor");
+                if (!ground && radiusSquared < 444 * 444) throw new Exception($"Plant inside mountain in {mesh.name}");
+                if (ground && radiusSquared <= 447 * 447 && p.y != 0) throw new Exception("Uneven tunnel floor");
             }
             for (int i = 0; i < indices.Length; i += 3)
             {

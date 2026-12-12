@@ -7,9 +7,10 @@ namespace DestroyTheMountain.Editor
     // Baked by the scene tool. Keep all roots beyond the editable field's footprint.
     internal static class ValleyBuilder
     {
-        private const int Edge = 80;
+        private const int Edge = 200;
+        private const int Step = 3;
         private const int Width = Edge * 2 + 1;
-        private const int Tile = 20;
+        private const int Tile = 40;
         private static readonly Color Moss = new Color(.13f, .29f, .065f);
         private static readonly Color Hay = new Color(.34f, .46f, .092f);
 
@@ -55,33 +56,33 @@ namespace DestroyTheMountain.Editor
         }
 
         private static float PathDistance(float x, float z) =>
-            Mathf.Abs(x - 1.8f * Mathf.Sin((z + 43) * .22f)) + Mathf.Max(0, Mathf.Max(z + 28, -z - 52));
+            Mathf.Abs(x - 1.8f * Mathf.Sin((z + 471) * .115f)) + Mathf.Max(0, Mathf.Max(z + 425, -z - 508));
 
         private static float Patch(float x, float z) => Mathf.PerlinNoise(13 + x * .13f, 20 + z * .13f);
 
         public static Mesh Ground()
         {
             var land = new Batch();
-            for (int z = -Edge; z <= Edge; z++)
-            for (int x = -Edge; x <= Edge; x++)
+            for (int z = -Edge*Step; z <= Edge*Step; z += Step)
+            for (int x = -Edge*Step; x <= Edge*Step; x += Step)
             {
                 float radius = Mathf.Sqrt(x * x + z * z);
-                float noise = Mathf.PerlinNoise(9 + x * .042f, 17 + z * .042f);
+                float noise = Mathf.PerlinNoise(9 + x * .012f, 17 + z * .012f);
                 float patch = Patch(x, z);
-                float rise = Mathf.SmoothStep(0, 1, (radius - 31) / 22);
-                float rim = Mathf.SmoothStep(0, 1, (radius - 60) / 19);
-                float y = rise * (.35f + noise * 5 + patch) + rim * (13 + 19 * noise + 3 * patch);
-                float path = Mathf.SmoothStep(0, 1, PathDistance(x, z) - .55f + patch * .65f);
+                float rise = Mathf.SmoothStep(0, 1, (radius - 451) / 54);
+                float rim = Mathf.SmoothStep(0, 1, (radius - 530) / 67);
+                float y = rise * (.35f + noise * 5 + patch) + rim * (38 + 46 * noise + 6 * patch);
+                float path = Mathf.SmoothStep(0, 1, PathDistance(x, z) - 1.8f + patch * .65f);
                 y *= Mathf.Lerp(.12f, 1, Mathf.SmoothStep(0, 1, PathDistance(x, z) / 9));
                 Color meadow = Color.Lerp(Moss, Hay, patch);
                 Color color = Color.Lerp(new Color(.48f, .32f, .15f), meadow, path);
                 // Excavation exposes the valley floor. Leave bare gravel within the footprint.
                 Color gravel = Color.Lerp(new Color(.145f, .103f, .09f), new Color(.31f, .23f, .17f), patch);
-                float edge = Mathf.SmoothStep(0, 1, (radius + 2 * patch - 26) / 4);
+                float edge = Mathf.SmoothStep(0, 1, (radius + 2 * patch - 429) / 17);
                 color = Color.Lerp(gravel, color, edge);
                 color = Color.Lerp(color, new Color(.09f, .18f, .17f), rim);
                 int i = land.Vertex(new Vector3(x, y, z), color);
-                if (x == -Edge || z == -Edge) continue;
+                if (x == -Edge*Step || z == -Edge*Step) continue;
                 land.Triangle(i - Width - 1, i - 1, i - Width);
                 land.Triangle(i, i - Width, i - 1);
             }
@@ -91,6 +92,8 @@ namespace DestroyTheMountain.Editor
         // Match the exact diagonal and barycentric heights of the collision mesh.
         private static float Height(Vector3[] ground, float x, float z)
         {
+            x /= Step;
+            z /= Step;
             int u = Mathf.FloorToInt(x), v = Mathf.FloorToInt(z);
             int i = (v + Edge) * Width + u + Edge;
             float a = x - u, b = z - v;
@@ -105,34 +108,38 @@ namespace DestroyTheMountain.Editor
             Vector3[] grid = ground.vertices;
             var roots = new List<Vector3>();
             var entrance = new Batch();
-            Fir(entrance, new Vector3(-9, Height(grid, -9, -34), -34), 6.8f, .29f);
-            Fir(entrance, new Vector3(-11, Height(grid, -11, -32), -32), 4.4f, .99f);
-            Fir(entrance, new Vector3(12, Height(grid, 12, -32), -32), 8.1f, .51f);
+            Fir(entrance, new Vector3(-9, Height(grid, -9, -462), -462), 6.8f, .29f);
+            Fir(entrance, new Vector3(-11, Height(grid, -11, -460), -460), 4.4f, .99f);
+            Fir(entrance, new Vector3(12, Height(grid, 12, -460), -460), 8.1f, .51f);
             yield return entrance.Finish("Firs_trail");
-            for (int z = -Edge; z < Edge; z += Tile)
-            for (int x = -Edge; x < Edge; x += Tile)
+            for (int z = -Edge*Step; z < Edge*Step; z += Tile)
+            for (int x = -Edge*Step; x < Edge*Step; x += Tile)
             {
+                float distance = Mathf.Sqrt((x + 20)*(x + 20) + (z + 20)*(z + 20));
+                if (distance < 420 || distance > 570) continue;
+                bool trail = x >= -40 && x < 40 && z >= -520 && z < -440;
+                roots.Clear();
                 var grass = new Batch();
                 var forest = new Batch();
-                for (int i = 0; i < Tile * Tile * 3; i++)
+                for (int i = 0; i < (trail ? 3500 : 55); i++)
                 {
                     float u = x + (float)rng.NextDouble() * Tile;
                     float v = z + (float)rng.NextDouble() * Tile;
                     float r = Mathf.Sqrt(u * u + v * v);
-                    if (r < 29 || r > 68 || PathDistance(u, v) < 1.3f) continue;
+                    if (r < 448 || r > 535 || PathDistance(u, v) < 1.3f) continue;
                     float patch = Patch(u, v);
                     var p = new Vector3(u, Height(grid, u, v), v);
-                    if (r > 37 && PathDistance(u, v) > 6 && rng.NextDouble() < .013 * patch * patch * 4)
+                    if (r > 458 && PathDistance(u, v) > 8 && rng.NextDouble() < (trail ? .006 : .35) * patch * patch * 4)
                     {
                         bool crowded = false;
                         foreach (var root in roots)
-                            if (Vector3.Distance(root, p) < 2.6f) { crowded = true; break; }
+                            if (Vector3.Distance(root, p) < 4.2f) { crowded = true; break; }
                         if (crowded) continue;
                         roots.Add(p);
-                        float size = 3.8f + (float)rng.NextDouble() * 5.3f;
+                        float size = 5f + (float)rng.NextDouble() * 9f;
                         Fir(forest, p, size, (float)rng.NextDouble());
                     }
-                    else if (r < 54 && rng.NextDouble() < patch + .16f)
+                    else if (trail && r < 499 && rng.NextDouble() < patch + .16f)
                         Tuft(grass, p, patch, (float)rng.NextDouble());
                 }
                 if (forest.Points.Count > 0) yield return forest.Finish($"Firs_{x}_{z}");

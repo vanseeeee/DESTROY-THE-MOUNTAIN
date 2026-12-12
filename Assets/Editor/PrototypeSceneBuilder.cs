@@ -29,7 +29,7 @@ namespace DestroyTheMountain.Editor
             RenderSettings.fog = true;
             RenderSettings.fogColor = new Color(.73f, .84f, .92f);
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = .011f;
+            RenderSettings.fogDensity = .0009f;
             RenderSettings.skybox = MakeMaterial("SummerSky", "Mountain/Summer Sky", Color.white);
             sun.intensity = 1.6f;
             sun.color = new Color(1f, .91f, .76f);
@@ -50,7 +50,7 @@ namespace DestroyTheMountain.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             var player = new GameObject("Player");
-            player.transform.position = new Vector3(0f, 1f, -43f);
+            player.transform.position = new Vector3(0f, 2f, -471f);
             var controller = player.AddComponent<CharacterController>();
             controller.height = 1.8f;
             controller.radius = .35f;
@@ -59,6 +59,7 @@ namespace DestroyTheMountain.Editor
             cameraObject.transform.SetParent(player.transform);
             cameraObject.transform.localPosition = new Vector3(0f, 1.6f, 0f);
             var camera = cameraObject.AddComponent<Camera>();
+            camera.farClipPlane = 1800f;
             camera.tag = "MainCamera";
             cameraObject.AddComponent<AudioListener>();
             player.AddComponent<PrototypeFirstPersonController>();
