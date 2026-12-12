@@ -15,7 +15,11 @@ namespace DestroyTheMountain.Mountain
             crest = Blend(crest, Peak(u - 9, v, 12, 19, 26));
             crest = Blend(crest, Peak(u + 11, v + 6, 12, 14, 19));
             float skirt = 27f - Mathf.Sqrt(x * x + z * z);
-            float height = Mathf.Max(crest, skirt * .65f) + 5f * broad + 1.6f * detail;
+            // Eroded shelves expose stone faces along the approach from the meadow.
+            float ledge = skirt + 2.2f * broad + detail + 1.2f * Mathf.Sin(.41f * x + .18f * z);
+            float slope = .21f * skirt + 3.8f * Mathf.SmoothStep(0, 1, (ledge - 1) / 2.4f)
+                + 4.2f * Mathf.SmoothStep(0, 1, (ledge - 8) / 3);
+            float height = Blend(crest + 5f * broad, slope + 1.6f * broad) + 1.6f * detail;
             return Mathf.Min(height, (skirt + 2f * broad) * 1.6f);
         }
 

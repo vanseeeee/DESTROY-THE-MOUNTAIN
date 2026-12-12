@@ -42,7 +42,7 @@ Shader "Mountain/Strata"
                 half layer = smoothstep(-.2,.3,sin(bed*1.9 + .55*sin(bed*3.2)));
                 half3 stone = lerp(half3(.24,.175,.16),half3(.38,.285,.23),layer);
                 stone += .08*smoothstep(12,28,bed);
-                half turf = smoothstep(.72,.88,n.y + .07*ripple) * (1-smoothstep(9,17,bed));
+                half turf = smoothstep(.77,.92,n.y + .07*ripple) * (1-smoothstep(6,14,bed));
                 half3 color = lerp(stone,half3(.18,.37,.075) * (1+.16*ripple),turf);
                 Light sun = GetMainLight(TransformWorldToShadowCoord(p));
                 half3 ambient = lerp(half3(.19,.16,.18),half3(.49,.57,.72),n.y*.5+.5);

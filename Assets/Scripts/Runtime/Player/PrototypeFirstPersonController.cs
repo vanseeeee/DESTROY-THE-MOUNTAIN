@@ -12,7 +12,7 @@ namespace DestroyTheMountain.Player
         [SerializeField] private float mouseSensitivity = 1.8f;
         [SerializeField] private float jumpHeight = 1.2f;
         private CharacterController controller;
-        private float pitch;
+        [SerializeField] private float pitch = -14f;
         private float verticalSpeed;
 
         private void Awake()

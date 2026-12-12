@@ -5,6 +5,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace DestroyTheMountain.Editor
 {
@@ -14,9 +15,10 @@ namespace DestroyTheMountain.Editor
         public static void Create()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            if (!GraphicsSettings.currentRenderPipeline)
+            if (!GraphicsSettings.currentRenderPipeline) CreatePipeline();
+            else if (!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset))
             {
-                Debug.LogError("Assign a URP asset in Graphics settings before creating the scene.");
+                Debug.LogError("The active pipeline is incompatible. Select URP in Graphics and Quality settings.");
                 return;
             }
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -27,7 +29,8 @@ namespace DestroyTheMountain.Editor
             RenderSettings.fog = true;
             RenderSettings.fogColor = new Color(.73f, .84f, .92f);
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = .009f;
+            RenderSettings.fogDensity = .011f;
+            RenderSettings.skybox = MakeMaterial("SummerSky", "Mountain/Summer Sky", Color.white);
             sun.intensity = 1.6f;
             sun.color = new Color(1f, .91f, .76f);
             lightObject.transform.rotation = Quaternion.Euler(42f, -35f, 0f);
@@ -35,11 +38,9 @@ namespace DestroyTheMountain.Editor
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(.48f, .64f, .74f);
 
-            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.name = "Prototype Ground";
-            ground.transform.localScale = Vector3.one * 12f;
-            var groundRenderer = ground.GetComponent<Renderer>();
-            groundRenderer.sharedMaterial = MakeMaterial("Meadow", "Universal Render Pipeline/Lit", new Color(.48f, .69f, .31f));
+            const string folder = "Assets/Scenes";
+            if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder("Assets", "Scenes");
+            BuildValley(folder);
 
             var mountain = new GameObject("Destructible Mountain");
             var component = mountain.AddComponent<DestructibleMountain>();
@@ -49,7 +50,7 @@ namespace DestroyTheMountain.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             var player = new GameObject("Player");
-            player.transform.position = new Vector3(0f, 2f, -34f);
+            player.transform.position = new Vector3(0f, 1f, -43f);
             var controller = player.AddComponent<CharacterController>();
             controller.height = 1.8f;
             controller.radius = .35f;
@@ -63,11 +64,54 @@ namespace DestroyTheMountain.Editor
             player.AddComponent<PrototypeFirstPersonController>();
             player.AddComponent<PrototypePickaxe>();
 
-            var folder = "Assets/Scenes";
-            if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder("Assets", "Scenes");
             EditorSceneManager.SaveScene(scene, AssetDatabase.GenerateUniqueAssetPath(folder + "/Prototype.unity"));
             Selection.activeObject = player;
             Debug.Log("Prototype scene created. Press Play to test terrain digging.");
+        }
+
+        private static void CreatePipeline()
+        {
+            var renderer = ScriptableObject.CreateInstance<UniversalRendererData>();
+            AssetDatabase.CreateAsset(renderer, AssetDatabase.GenerateUniqueAssetPath("Assets/ValleyRenderer.asset"));
+            var pipeline = UniversalRenderPipelineAsset.Create(renderer);
+            pipeline.shadowDistance = 70;
+            pipeline.shadowCascadeCount = 3;
+            var settings = new SerializedObject(pipeline);
+            var soft = settings.FindProperty("m_SoftShadowsSupported");
+            if (soft != null) soft.boolValue = true;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.CreateAsset(pipeline, AssetDatabase.GenerateUniqueAssetPath("Assets/ValleyPipeline.asset"));
+            GraphicsSettings.defaultRenderPipeline = pipeline;
+        }
+
+        private static void BuildValley(string folder)
+        {
+            var land = MakeMaterial("Valley", "Mountain/Valley", Color.white);
+            var grass = MakeMaterial("Grass", "Mountain/Valley", Color.white);
+            grass.SetFloat("_Cull", (float)CullMode.Off);
+            grass.SetFloat("_Wind", .068f);
+            EditorUtility.SetDirty(grass);
+
+            Mesh ground = ValleyBuilder.Ground();
+            AssetDatabase.CreateAsset(ground, AssetDatabase.GenerateUniqueAssetPath(folder + "/Valley.asset"));
+            var valley = new GameObject("Summer valley");
+            valley.AddComponent<MeshFilter>().sharedMesh = ground;
+            valley.AddComponent<MeshRenderer>().sharedMaterial = land;
+            valley.AddComponent<MeshCollider>().sharedMesh = ground;
+            foreach (var mesh in ValleyBuilder.Vegetation(ground))
+            {
+                AssetDatabase.AddObjectToAsset(mesh, ground);
+                var tile = new GameObject(mesh.name);
+                tile.transform.SetParent(valley.transform, false);
+                tile.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var renderer = tile.AddComponent<MeshRenderer>();
+                bool isGrass = mesh.name.StartsWith("Grass_");
+                renderer.sharedMaterial = isGrass ? grass : land;
+                if (isGrass) renderer.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            EditorUtility.SetDirty(ground);
+            AssetDatabase.SaveAssetIfDirty(ground);
+            AssetDatabase.SaveAssetIfDirty(grass);
         }
 
         private static Material MakeMaterial(string name, string shaderName, Color color)
