@@ -26,6 +26,7 @@ namespace DestroyTheMountain.Mountain
         private const int N = Resolution;
         private static readonly Vector3 Origin = new Vector3(-HalfWidth, 0, -HalfWidth);
         private readonly Dictionary<Vector3Int, MeshFilter> chunks = new Dictionary<Vector3Int, MeshFilter>();
+        private readonly Dictionary<Vector3Int, MeshFilter> ores = new Dictionary<Vector3Int, MeshFilter>();
         private readonly HashSet<Vector3Int> dirty = new HashSet<Vector3Int>();
         private readonly IsoSurfaceBuilder builder = new IsoSurfaceBuilder();
         private RockField field;
@@ -186,6 +187,7 @@ namespace DestroyTheMountain.Mountain
             if (physics.TryGetValue(index, out var collider)) collider.sharedMesh = null;
             Mesh owned = runtimeMeshes.Contains(index) ? filter.sharedMesh : null;
             var mesh = builder.Build(index, field, owned, seed);
+            UpdateOre(index, mesh);
             if (!mesh)
             {
                 if (filter)
@@ -206,20 +208,44 @@ namespace DestroyTheMountain.Mountain
             }
         }
 
-        private void Attach(Vector3Int index, Mesh mesh)
+        private void UpdateOre(Vector3Int index, Mesh rock)
         {
-            var child = new GameObject($"Rock_{index.x}_{index.y}_{index.z}");
+            ores.TryGetValue(index, out var filter);
+            Mesh mesh = rock ? builder.Ore.Finish(filter ? filter.sharedMesh : null) : null;
+            if (mesh)
+            {
+                if (!filter) ores.Add(index, CreateRenderer(index, mesh, "Ore"));
+            }
+            else if (filter)
+            {
+                ores.Remove(index);
+                Destroy(filter.sharedMesh);
+                Destroy(filter.gameObject);
+            }
+        }
+
+        private MeshFilter CreateRenderer(Vector3Int index, Mesh mesh, string prefix)
+        {
+            var child = new GameObject($"{prefix}_{index.x}_{index.y}_{index.z}");
             child.transform.SetParent(transform, false);
             child.transform.localPosition = Origin + new Vector3(index.x,index.y,index.z) * (N * Spacing);
             var filter = child.AddComponent<MeshFilter>();
             filter.sharedMesh = mesh;
             child.AddComponent<MeshRenderer>().sharedMaterial = surfaceMaterial;
+            return filter;
+        }
+
+        private void Attach(Vector3Int index, Mesh mesh)
+        {
+            var filter = CreateRenderer(index, mesh, "Rock");
             chunks.Add(index, filter);
             SyncCollider(index, filter);
         }
 
         private void OnDestroy()
         {
+            foreach (var ore in ores.Values)
+                if (ore) Destroy(ore.sharedMesh);
             foreach (var index in runtimeMeshes)
             {
                 var filter = chunks[index];

@@ -30,6 +30,19 @@ namespace DestroyTheMountain.Editor
                     mountain.ApplyDig(new DigCommand(root.transform.position + new Vector3(0, 1.5f, z), 3.2f, 4));
                 timer.Stop();
                 if (HitsRock(root, ray)) throw new Exception("Tunnel still blocked.");
+                int deposits = 0;
+                foreach (var filter in root.GetComponentsInChildren<MeshFilter>())
+                {
+                    if (!filter.name.StartsWith("Ore_", StringComparison.Ordinal)) continue;
+                    var mesh = filter.sharedMesh;
+                    if (!mesh || mesh.vertexCount == 0 || filter.GetComponent<Collider>() ||
+                        !mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord0) ||
+                        !mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color) ||
+                        !mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Normal))
+                        throw new Exception("Invalid ore batch or unexpected collider.");
+                    deposits++;
+                }
+                if (deposits == 0) throw new Exception("Tunnel exposed no ore.");
                 if (mountain.RemovedSamples == 0 || mountain.ModifiedPages > 60)
                     throw new Exception("Unexpected volume or edit memory.");
                 var probe = new GameObject("Collision probe").transform;
@@ -47,7 +60,7 @@ namespace DestroyTheMountain.Editor
                 if (mountain.ActiveColliders != mountain.ActiveChunks || HitsRock(root, ray))
                     throw new Exception("Invalid collision state after leaving and returning.");
                 Debug.Log($"Bake {mountain.UsingBake}, peak nearby colliders {peak}. Loaded {chunks} chunks in {generation.ElapsedMilliseconds} ms. " +
-                    $"Tunnel open after 451 digs in {timer.ElapsedMilliseconds} ms. " +
+                    $"Tunnel open after 451 digs in {timer.ElapsedMilliseconds} ms, {deposits} ore batches. " +
                     $"{mountain.ModifiedPages} modified pages, {mountain.RemovedSamples} removed samples.");
             }
             finally
@@ -76,6 +89,12 @@ namespace DestroyTheMountain.Editor
         public static void CheckTrade()
         {
             if (!Application.isPlaying) throw new InvalidOperationException("Enter Play Mode first.");
+            foreach (string atlas in new[] { "Station/Upgrades", "Station/Inventory" })
+            {
+                var texture = Resources.Load<Texture2D>(atlas);
+                if (!texture || texture.width != texture.height)
+                    throw new Exception($"Missing or invalid station art at {atlas}.");
+            }
             var root = new GameObject("Temporary mining test");
             root.transform.position = Vector3.right * 2200;
             try

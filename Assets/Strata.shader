@@ -8,6 +8,7 @@ Shader "Mountain/Strata"
             Tags { "LightMode"="UniversalForwardOnly" }
             HLSLPROGRAM
             #pragma vertex Vert
+            #pragma target 3.0
             #pragma fragment Frag
             #pragma multi_compile_fog
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
@@ -22,14 +23,16 @@ Shader "Mountain/Strata"
                 half3 normal : TEXCOORD1;
                 half fog : TEXCOORD2;
                 half4 rock : TEXCOORD3;
+                half2 facet : TEXCOORD4;
             };
 
-            Varyings Vert(float3 position : POSITION, float3 normal : NORMAL, half4 color : COLOR)
+            Varyings Vert(float3 position : POSITION, float3 normal : NORMAL, half4 color : COLOR, float2 facet : TEXCOORD0)
             {
                 Varyings o;
                 o.world = TransformObjectToWorld(position);
                 o.clip = TransformWorldToHClip(o.world);
                 o.rock = color;
+                o.facet = facet;
                 o.normal = TransformObjectToWorldNormal(normal);
                 o.fog = ComputeFogFactor(o.clip.z);
                 return o;
@@ -56,6 +59,24 @@ Shader "Mountain/Strata"
             {
                 float3 p = i.world;
                 half3 n = normalize(i.normal);
+                float3 toEye = _WorldSpaceCameraPos-p;
+                float range = length(toEye);
+                float lamp = 1-smoothstep(1,11,range);
+                if (i.facet.x > .5)
+                {
+                    float3 view = toEye / max(.01,range);
+                    half facing = saturate(dot(n,view));
+                    half gem = i.facet.y;
+                    half rim = pow(1-facing,3);
+                    half glint = pow(saturate(dot(n,normalize(view+float3(-.32,.42,.13)))),32);
+                    half exposure = saturate(i.facet.x-1);
+                    half3 pigment = i.rock.rgb;
+                    half3 reflected = lerp(half3(.78,.86,1),pigment,.38);
+                    half3 facetColor = pigment * (.22+.19*gem+.2*n.y+lamp*(.17+.77*facing));
+                    facetColor *= .22+1.15*exposure*exposure;
+                    facetColor += reflected * lamp * exposure * (.12*rim+glint*(.95+.42*gem)+.24*gem*pow(exposure,6));
+                    return half4(MixFog(facetColor,i.fog),1);
+                }
                 float2 uv = p.xz + p.y * float2(.51,-.82);
                 float seams = Noise(uv*.041);
                 float flecks = Noise(uv*.29);
@@ -78,28 +99,25 @@ Shader "Mountain/Strata"
                 slate = lerp(slate,half3(.54,.42,.29),vein*.71);
                 half3 mineral = i.rock.rgb;
                 half ore = 1-smoothstep(.33,.86,min(mineral.r,min(mineral.g,mineral.b)));
-                float3 toEye = _WorldSpaceCameraPos-p;
-                float range = length(toEye);
-                float lamp = 1-smoothstep(1,11,range);
                 float2 chipUV = (p.xy+p.z*float2(.37,.71))*float2(5,8);
                 float chips = 0;
                 if (range < 18)
                 {
-                    float grit = Noise(chipUV);
+                    float grit = .57*Noise(chipUV) + .43*Noise(p.xz*6-p.y*float2(3.2,2.1));
                     float facets = Noise(chipUV*2.7 + fine);
                     float fade = 1-smoothstep(9,18,range);
                     chips = smoothstep(.47,.57,grit*.65+facets*.35)*fade;
                     slate *= 1 + (grit*.51+facets*.36-.435)*fade;
                     ore = smoothstep(.29,.79,ore+(grit-.5)*.49);
                 }
-                slate = lerp(slate,mineral,ore*saturate(.18+.64*chips+.33*vein));
+                slate = lerp(slate,mineral,ore*saturate(.055+.21*chips+.49*vein));
                 color = lerp(color,slate,smoothstep(.04,.9,i.rock.a));
                 Light sun = GetMainLight(TransformWorldToShadowCoord(p));
                 half3 ambient = lerp(half3(.19,.16,.18),half3(.49,.57,.72),n.y*.5+.5);
                 half3 lit = color * (ambient + sun.color * saturate(dot(n,sun.direction)) * sun.shadowAttenuation);
                 half incidence = saturate(dot(n,toEye/max(.01,range)));
                 lit += color * half3(.88,.81,.70) * lamp * (.22+.78*incidence) * i.rock.a;
-                lit += mineral * ore * chips * lamp * .17 * i.rock.a;
+                lit += mineral * ore * chips * lamp * .055 * i.rock.a;
                 return half4(MixFog(lit,i.fog),1);
             }
             ENDHLSL

@@ -8,6 +8,7 @@ namespace DestroyTheMountain.Mountain
     // halo supplies the shared vertices for faces crossing a chunk boundary.
     internal sealed class IsoSurfaceBuilder
     {
+        internal readonly OreClusters Ore = new OreClusters();
         private const int N = Resolution;
         private const int Row = N + 2;
         private const int Slice = Row * Row;
@@ -21,6 +22,7 @@ namespace DestroyTheMountain.Mountain
 
         public Mesh Build(Vector3Int chunk, RockField field, Mesh reuse, int seed)
         {
+            Ore.Clear();
             vertices.Clear();
             indices.Clear();
             normals.Clear();
@@ -60,6 +62,7 @@ namespace DestroyTheMountain.Mountain
                 ids[i] = vertices.Count;
                 bool exposed = cuts[i] || cuts[i+1] || cuts[i+Row] || cuts[i+Row+1] ||
                     cuts[i+Slice] || cuts[i+Slice+1] || cuts[i+Slice+Row] || cuts[i+Slice+Row+1];
+                Mineral mineral = Mineral.Stone;
                 if (exposed)
                 {
                     // Sample the remaining wall, not the contents of the previous strike.
@@ -67,7 +70,8 @@ namespace DestroyTheMountain.Mountain
                     int sx = chunk.x*N + x-1 + (corner & 1);
                     int sy = Mathf.Max(0, chunk.y*N + y-1 + ((corner >> 1) & 1));
                     int sz = chunk.z*N + z-1 + (corner >> 2);
-                    colors.Add(OreTint(field.MaterialAt(sx,sy,sz,seed)));
+                    mineral = field.MaterialAt(sx,sy,sz,seed);
+                    colors.Add(OreTint(mineral));
                 }
                 else colors.Add(new Color32(255,255,255,0));
                 // Round the cell-relative offset before adding the integer lattice
@@ -79,6 +83,9 @@ namespace DestroyTheMountain.Mountain
                 normals.Add(normal.sqrMagnitude > 0 ? normal.normalized : Vector3.up);
 
                 if (x == 0 || y == 0 || z == 0) continue;
+                // Only the owning cell emits a cluster. Halo copies just close the rock surface.
+                if (mineral != Mineral.Stone && mineral != Mineral.Soil && (chunk.y > 0 || vertices[ids[i]].y > .15f))
+                    Ore.Add(vertices[ids[i]], normals[ids[i]], mineral, chunk.x*N+x-1, chunk.y*N+y-1, chunk.z*N+z-1, seed);
                 if ((a^b) < 0) Face(i, Row, Slice, a > 0);
                 if ((a^c) < 0) Face(i, Slice, 1, a > 0);
                 if ((a^e) < 0) Face(i, 1, Row, a > 0);
