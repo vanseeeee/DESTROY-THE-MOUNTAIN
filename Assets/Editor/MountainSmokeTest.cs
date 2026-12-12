@@ -89,7 +89,7 @@ namespace DestroyTheMountain.Editor
         public static void CheckTrade()
         {
             if (!Application.isPlaying) throw new InvalidOperationException("Enter Play Mode first.");
-            foreach (string atlas in new[] { "Station/Upgrades", "Station/Inventory" })
+            foreach (string atlas in new[] { "Station/Upgrades", "Station/Inventory", "Station/Coin" })
             {
                 var texture = Resources.Load<Texture2D>(atlas);
                 if (!texture || texture.width != texture.height)

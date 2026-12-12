@@ -22,13 +22,16 @@ namespace DestroyTheMountain.Player
         private static readonly Color[] Accents = { new Color(.45f,.8f,1), Gold, Jade };
         private static readonly float[] UpgradeRows = { 0, 412, 788, 1254 };
         private static readonly float[] MiningRows = { 0, 410, 801, 1254 };
-        private Texture2D tools, minerals;
+        private Texture2D tools, minerals, coin;
+        private readonly GUIContent priceLabel = new GUIContent();
+        private bool noticeWithCoin;
         private GUIStyle label;
         private int purchased = -1;
         private float purchaseTime;
 
         private void Awake()
         {
+            coin = Resources.Load<Texture2D>("Station/Coin");
             tools = Resources.Load<Texture2D>("Station/Upgrades");
             minerals = Resources.Load<Texture2D>("Station/Inventory");
         }
@@ -56,8 +59,9 @@ namespace DestroyTheMountain.Player
             Notify($"+{amount} ед. добычи");
         }
 
-        public void Notify(string text)
+        public void Notify(string text, bool money = false)
         {
+            noticeWithCoin = money;
             notice = text;
             expires = Time.unscaledTime + 2.2f;
         }
@@ -96,7 +100,7 @@ namespace DestroyTheMountain.Player
         {
             if (!InReach) return;
             long revenue = Bag.Sell(Rules);
-            Notify(revenue == 0 ? "Рюкзак пуст" : $"Продано  +{revenue:N0} мон.");
+            Notify(revenue == 0 ? "Рюкзак пуст" : $"Продано  +{revenue:N0}", revenue > 0);
         }
 
         private void Buy(Upgrade item)
@@ -110,7 +114,7 @@ namespace DestroyTheMountain.Player
                 purchaseTime = Time.unscaledTime;
                 Notify($"{Upgrades[purchased]}   ·   открыт уровень {Bag.Level(item)}");
             }
-            else Notify($"Не хватает {cost - Bag.Coins:N0} мон.");
+            else Notify($"Не хватает {cost - Bag.Coins:N0}", true);
         }
 
         private static void Fill(Rect area, Color tint, float radius = 0)
@@ -142,11 +146,36 @@ namespace DestroyTheMountain.Player
             GUI.Label(area, value, label);
         }
 
-        private bool Action(Rect area, string text, bool available, Color accent)
+        // Measure the whole price so the coin stays next to the last digit in every locale.
+        private void Money(Rect area, string text, Color tint, int size, TextAnchor align = TextAnchor.MiddleCenter)
+        {
+            float diameter = size + 5;
+            if (!coin) text += " мон.";
+            priceLabel.text = text;
+            label.fontStyle = FontStyle.Bold;
+            label.fontSize = size;
+            float space = coin ? diameter + 5 : 0;
+            float width = label.CalcSize(priceLabel).x;
+            while (width + space > area.width && label.fontSize > 10)
+            {
+                label.fontSize--;
+                width = label.CalcSize(priceLabel).x;
+            }
+            float remaining = Mathf.Max(0, area.width - space - width);
+            float left = area.x + (align == TextAnchor.MiddleRight ? remaining :
+                align == TextAnchor.MiddleCenter ? remaining/2 : 0);
+            Text(new Rect(left,area.y,width+2,area.height), text, tint, label.fontSize, TextAnchor.MiddleLeft, true);
+            if (coin)
+                GUI.DrawTextureWithTexCoords(new Rect(left+width+5,area.y+(area.height-diameter)/2,diameter,diameter),
+                    coin,new Rect(0,0,1,1));
+        }
+
+        private bool Action(Rect area, string text, bool available, Color accent, bool money = false)
         {
             bool hover = area.Contains(Event.current.mousePosition);
             Fill(area, available ? (hover ? Color.Lerp(accent, Color.white, .2f) : accent) : Rule, 10);
-            Text(area,text,available ? Panel : Muted,16,TextAnchor.MiddleCenter,true);
+            if (money) Money(area,text,available ? Panel : Muted,16);
+            else Text(area,text,available ? Panel : Muted,16,TextAnchor.MiddleCenter,true);
             return GUI.Button(area, GUIContent.none, GUIStyle.none);
         }
 
@@ -166,7 +195,8 @@ namespace DestroyTheMountain.Player
             {
                 var bar = new Rect(w/2-206,h-48,412,36);
                 Fill(bar,Ink,10);
-                Text(bar,notice,Gold,16,TextAnchor.MiddleCenter);
+                if (noticeWithCoin) Money(bar,notice,Gold,16);
+                else Text(bar,notice,Gold,16,TextAnchor.MiddleCenter);
             }
             GUI.matrix = previous;
         }
@@ -174,8 +204,7 @@ namespace DestroyTheMountain.Player
         private void DrawHud(float w, float h, float scale)
         {
             Fill(new Rect(22,22,248,81),Ink,14);
-            Icon(7,50,42,26);
-            Text(new Rect(69,28,142,27),$"{Bag.Coins:N0} мон.",Gold,19);
+            Money(new Rect(38,28,174,27),$"{Bag.Coins:N0}",Gold,19,TextAnchor.MiddleLeft);
             Text(new Rect(197,28,56,27),"TAB",Muted,13,TextAnchor.MiddleRight);
             Text(new Rect(38,55,218,24),$"Рюкзак    {Bag.Load:N0} / {Capacity:N0}",Color.white,15);
             Fill(new Rect(38,86,216,5),new Color(.2f,.29f,.31f));
@@ -213,8 +242,7 @@ namespace DestroyTheMountain.Player
             Text(new Rect(x+106,y+49,510,25),InReach ? "Продажа добычи и улучшения" :
                 $"До станции {Distance:F0} м  ·  подойди, чтобы торговать",Muted,15);
             Fill(new Rect(x+701,y+22,185,46),Card,23);
-            Icon(7,x+730,y+45,34);
-            Text(new Rect(x+751,y+22,116,46),$"{Bag.Coins:N0}",Gold,Bag.Coins<100000000 ? 21 : 15,TextAnchor.MiddleRight,true);
+            Money(new Rect(x+711,y+22,165,46),$"{Bag.Coins:N0}",Gold,21);
             if (Action(new Rect(x+906,y+22,81,46),"ESC   ×",false,Jade)) Close();
             Fill(new Rect(x+24,y+91,964,1),Rule);
             DrawCargo(x+26,y+110);
@@ -239,12 +267,18 @@ namespace DestroyTheMountain.Player
                 var kind = (Mineral)i;
                 int count = Bag.Amount(kind), price = Rules.Price(kind);
                 Icon(i,x+20,row+21,42);
-                Text(new Rect(x+49,row,109,42),Names[i],count>0 ? Color.white : Muted,16);
-                Text(new Rect(x+151,row,90,42),$"{count} × {price}",Muted,count<10000 ? 14 : 11,TextAnchor.MiddleRight);
-                Text(new Rect(x+246,row,78,42),$"{(long)count*price:N0}",count>0 ? Gold : Muted,15,TextAnchor.MiddleRight,true);
+                long total = (long)count*price;
+                bool stacked = total >= 10000 || price >= 10000;
+                Text(new Rect(x+49,row,109,stacked ? 20 : 42),Names[i],count>0 ? Color.white : Muted,16);
+                var unit = stacked ? new Rect(x+49,row+21,152,20) : new Rect(x+148,row,100,42);
+                Money(unit,$"{count} × {price:N0}",Muted,stacked ? 12 : 14,
+                    stacked ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight);
+                if (count > 0)
+                    Money(new Rect(x+204,row,120,42),$"{total:N0}",Gold,15,TextAnchor.MiddleRight);
+                else Text(new Rect(x+254,row,70,42),"—",Muted,15,TextAnchor.MiddleRight);
             }
-            string sale = InReach ? $"[ R ]   Продать за {Bag.Value(Rules):N0} мон." : $"Стоимость   {Bag.Value(Rules):N0} мон.";
-            if (Action(new Rect(x,y+405,324,48),sale,InReach && Bag.Load>0,Gold) && InReach) Sell();
+            string sale = InReach ? $"[ R ]   Продать за {Bag.Value(Rules):N0}" : $"Стоимость   {Bag.Value(Rules):N0}";
+            if (Action(new Rect(x,y+405,324,48),sale,InReach && Bag.Load>0,Gold,true) && InReach) Sell();
         }
 
         private void DrawUpgrade(Upgrade item, float x, float y)
@@ -276,8 +310,9 @@ namespace DestroyTheMountain.Player
             Text(new Rect(x+8,y+283,176,22),benefit,Muted,15,TextAnchor.MiddleCenter);
             Text(new Rect(x+8,y+304,176,22),detail,Muted,15,TextAnchor.MiddleCenter);
             Fill(new Rect(x+12,y+345,168,46), available ? accent : Rule,10);
-            string action = max ? "Улучшено" : fresh ? $"Далее  {price:N0} мон." : $"[{i+1}]   {price:N0} мон.";
-            Text(new Rect(x+12,y+345,168,46),action,available ? Panel : Muted,15,TextAnchor.MiddleCenter,true);
+            var button = new Rect(x+18,y+345,156,46);
+            if (max) Text(button,"Улучшено",Muted,15,TextAnchor.MiddleCenter,true);
+            else Money(button,fresh ? $"Далее  {price:N0}" : $"[{i+1}]   {price:N0}",available ? Panel : Muted,16);
             if (GUI.Button(area,GUIContent.none,GUIStyle.none))
             {
                 if (InReach) Buy(item);
