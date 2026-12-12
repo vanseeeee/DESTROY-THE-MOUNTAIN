@@ -13,6 +13,8 @@ namespace DestroyTheMountain.Player
         [SerializeField] private float cooldown = .27f;
         [SerializeField] private GameObject viewmodelPrefab;
         private bool pendingHit;
+        [SerializeField] private DestructibleMountain progressSource;
+        private int displayedSamples;
         private string excavation;
         private GUIStyle readout;
         private float nextDigAt, swingAt = -100f;
@@ -148,11 +150,7 @@ namespace DestroyTheMountain.Player
                 hit.collider.GetComponentInParent<DestructibleMountain>() is DestructibleMountain mountain)
             {
                 mountain.ApplyDig(new DigCommand(hit.point,digRadius,digStrength));
-                // An early strike is too small to register on a rounded percentage.
-                double step = MountainDensity.Spacing;
-                double amount = mountain.RemovedSamples * step * step * step;
-                double percent = 100.0 * mountain.RemovedSamples / mountain.InitialSamples;
-                excavation = $"Добыто  {amount:N0} м³     ·     {percent:F5}%";
+                progressSource = mountain;
                 impact.Play(hit.point, hit.normal);
                 if (motor) motor.Kick();
             }
@@ -170,7 +168,15 @@ namespace DestroyTheMountain.Player
             GUI.DrawTexture(new Rect(x-6,y-1,12,2),Texture2D.whiteTexture);
             GUI.DrawTexture(new Rect(x-1,y-6,2,12),Texture2D.whiteTexture);
             GUI.color=previous;
-            if (excavation == null) return;
+            if (!progressSource || progressSource.RemovedSamples == 0) return;
+            if (displayedSamples != progressSource.RemovedSamples)
+            {
+                displayedSamples = progressSource.RemovedSamples;
+                double step = MountainDensity.Spacing;
+                double amount = displayedSamples * step * step * step;
+                double percent = 100.0 * displayedSamples / progressSource.InitialSamples;
+                excavation = $"Добыто  {amount:N0} м³     ·     {percent:F5}%";
+            }
             if (readout == null)
             {
                 readout = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 16 };

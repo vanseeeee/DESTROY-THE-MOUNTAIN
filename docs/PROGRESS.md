@@ -9,11 +9,12 @@
 - [ ] Unity Editor compilation and Play Mode verification (must run locally).
 - [ ] Review the pickaxe, animation, lighting and impact effects in Play Mode.
 - [ ] Profiling and async chunk regeneration.
-- [ ] Multiplayer prototype and save/load.
+- [x] Local excavation save/load in newly generated scenes.
+- [ ] Multiplayer prototype and host saves.
 
 ## Known limitations
 - Main-thread generation and collider rebuilding; expect noticeable spikes at scale.
-- No distance LOD or persistence yet.
+- No distance LOD. Persistence only covers excavations.
 - No network replication, despite host-friendly command format.
 - Uses the new Input System. See README for first-run URP setup.
 - Keep mountain transform unrotated at unit scale for this first test.
@@ -39,9 +40,18 @@ The host should validate reach and tool cooldown, assign a sequence number and b
 
 ## Stage 1 — alpine scale
 
-- [x] Asymmetric ridges, branching spurs, weathered rock, fractures, altitude and slope tinting, snow and a resized valley. See [five offline renders](previews/README.md).
+- [x] Asymmetric ridges, branching spurs, weathered rock, fractures, altitude and slope tinting, snow and a resized valley. See [offline renders](previews/README.md).
 - [x] Switched from marching tetrahedra to surface nets. One shared cell vertex, faces owned by lattice edges, sub-millimetre offsets rounded consistently at chunk seams. Split ambiguous checkerboard faces around solid corners.
 - [x] Initial rock comes from 673² height samples (~1.73 MiB). Each modified 24³ page adds 13.5 KiB of payload. Mesh, collider and object memory are additional. A sample turned from solid to air counts once toward estimated excavation volume, displayed after hitting rock.
 - [x] Temporary .NET 8 test with substitute engine APIs and noise measured ~863 m × 852 m footprint, 527 m high, ~90.15 million m³, 1,237 active chunks and 1,572,506 initial rock triangles. One internal strike at a chunk corner and 451 axial digs left 52 modified pages and 1,582,590 triangles. Three test rays each had two intersections before and zero after. A separate triangle-edge audit found no unpaired edges or edges shared by more than two triangles above the floor on either mesh. This does not measure Unity performance, collision cooking or all possible edit configurations.
-- [ ] Verify actual dimensions, material import, physics, frame times and memory in Unity. Recreate the scene before testing. All initial meshes and colliders currently build in one pass on the main thread.
+- [ ] Verify actual dimensions, material import, physics, frame times and memory in Unity. Recreate the scene before testing. The original uncached path remains available as a fallback.
 - [ ] Balance equipment in playtests. Clearing 90.15 million m³ in 2–3 hours would require an average of ~8,350–12,520 m³/s including time spent outside mining. Hand tools alone cannot achieve this. The late game will need high-throughput automation and bulk edits, plus tools for reaching isolated remnants. No playtime claim yet.
+
+## Stage 1 — startup, fresh cuts and local saves
+
+- [x] Editor prepares a binary MountainBake asset. Runtime uses shared immutable heights and meshes. The first edit to a surface creates a runtime mesh. Incompatible or missing caches fall back to generating the mountain from the seed.
+- [x] A single player activates collision within a 3 × 3 × 3 chunk window. Removing the observer restores all colliders for tests. Future vehicles, long-range tools and multiple players will need additional collision coverage.
+- [x] Vertex alpha tracks exposed rock. The shader replaces turf and snow with fresh stone and decorative veins. Three [fixed-camera previews](previews/README.md) show 0, 1 and 12 prescribed strikes.
+- [x] Local dig journal with manual save, timed autosave, previous-file backup, SHA-256 integrity check and read-only recovery. Reload applies edits in order and rebuilds the union of affected chunks. Current limits are 500,000 commands, radius up to 64 m and one slot per seed. Replay and disk I/O remain synchronous.
+- [x] Temporary .NET 8 harness using substitute engine APIs and noise. In-memory bake reuse required zero new mesh builds for 1,237 surfaces. A 151-position traversal reached 16 active colliders at peak. The original baked meshes stayed unchanged. Twelve strikes restored 378 m³ from 284 bytes. A longer test restored 439 effective commands from 8,824 bytes and matched all vertices, triangle indices and cut masks. Wrong seed, truncated data, a corrupt byte and read-only recovery were checked. These checks do not exercise Unity asset serialization, PhysX or the actual renderer.
+- [ ] Run the updated tunnel test in Unity after closing and reopening a new scene. Verify the Console reports a cache hit, test automatic restoration and time Windows startup, movement across chunk boundaries, excavation and long save replay.

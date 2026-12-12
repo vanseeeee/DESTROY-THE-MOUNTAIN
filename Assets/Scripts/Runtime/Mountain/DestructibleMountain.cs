@@ -23,6 +23,9 @@ namespace DestroyTheMountain.Mountain
         private readonly IsoSurfaceBuilder builder = new IsoSurfaceBuilder();
         private RockField field;
 
+        internal int Seed => seed;
+        internal event System.Action<DigCommand> Dug;
+
         public int InitialSamples => field?.InitialSamples ?? 0;
         public int RemovedSamples => field?.RemovedSamples ?? 0;
         public int ActiveChunks => chunks.Count;
@@ -99,12 +102,30 @@ namespace DestroyTheMountain.Mountain
         public void ApplyDig(DigCommand command)
         {
             if (field == null || command.Strength <= 0f) return;
-            Vector3 center = (transform.InverseTransformPoint(command.Center) - Origin) / Spacing;
+            var local = new DigCommand(transform.InverseTransformPoint(command.Center), command.Radius, command.Strength);
+            dirty.Clear();
+            Carve(local);
+            if (dirty.Count == 0) return;
+            foreach (var index in dirty) Rebuild(index);
+            Dug?.Invoke(local);
+        }
+
+        internal void Restore(IReadOnlyList<DigCommand> journal)
+        {
+            if (field == null || ModifiedPages != 0)
+                throw new System.InvalidOperationException("Restore needs a fresh mountain.");
+            dirty.Clear();
+            foreach (var command in journal) Carve(command);
+            foreach (var index in dirty) Rebuild(index);
+        }
+
+        private void Carve(DigCommand command)
+        {
+            Vector3 center = (command.Center - Origin) / Spacing;
             float radius = command.Radius / Spacing;
             var min = Vector3Int.Max(Vector3Int.zero, Vector3Int.FloorToInt(center - Vector3.one * radius));
             var max = Vector3Int.Min(new Vector3Int(Across, Layers, Across) * N,
                 Vector3Int.FloorToInt(center + Vector3.one * radius));
-            dirty.Clear();
             for (int z = min.z; z <= max.z; z++)
             for (int y = min.y; y <= max.y; y++)
             for (int x = min.x; x <= max.x; x++)
@@ -117,7 +138,6 @@ namespace DestroyTheMountain.Mountain
                 for (int cx = (x-1)/N; cx <= Mathf.Min(Across-1, (x+1)/N); cx++)
                     dirty.Add(new Vector3Int(cx,cy,cz));
             }
-            foreach (var index in dirty) Rebuild(index);
         }
 
         private void Rebuild(Vector3Int index)

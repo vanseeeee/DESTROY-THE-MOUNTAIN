@@ -1,0 +1,84 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Security.Cryptography;
+using UnityEngine;
+
+namespace DestroyTheMountain.Mountain
+{
+    // Commands are stored in mountain-local metres. Bump the format when changing
+    // the generator, density rules, spacing or the interpretation of a strike.
+    internal static class DigJournal
+    {
+        private const int Magic = 0x314D5444; // DTM1
+        private const int Header = 12;
+        private const int Record = 20;
+        private const int Digest = 32;
+        private const int MaxCommands = 500000;
+
+        public static void Write(string path, int seed, IReadOnlyList<DigCommand> commands)
+        {
+            if (commands.Count > MaxCommands) throw new InvalidDataException("Excavation journal is full.");
+            using var buffer = new MemoryStream(Header + Record * commands.Count + Digest);
+            using var writer = new BinaryWriter(buffer);
+            writer.Write(Magic);
+            writer.Write(seed);
+            writer.Write(commands.Count);
+            foreach (var command in commands)
+            {
+                Validate(command.Center, command.Radius, command.Strength);
+                writer.Write(command.Center.x);
+                writer.Write(command.Center.y);
+                writer.Write(command.Center.z);
+                writer.Write(command.Radius);
+                writer.Write(command.Strength);
+            }
+            using var sha = SHA256.Create();
+            writer.Write(sha.ComputeHash(buffer.GetBuffer(), 0, (int)buffer.Length));
+            writer.Flush();
+            string temp = path + ".tmp";
+            using (var file = File.Create(temp))
+            {
+                buffer.WriteTo(file);
+                file.Flush(true);
+            }
+            if (File.Exists(path)) File.Replace(temp, path, path + ".bak");
+            else File.Move(temp, path);
+        }
+
+        public static List<DigCommand> Read(string path, int seed)
+        {
+            long length = new FileInfo(path).Length;
+            if (length < Header + Digest || length > Header + Digest + MaxCommands * Record)
+                throw new InvalidDataException("Invalid excavation file size.");
+            var bytes = File.ReadAllBytes(path);
+            int payload = bytes.Length - Digest;
+            using var sha = SHA256.Create();
+            var hash = sha.ComputeHash(bytes, 0, payload);
+            for (int i = 0; i < hash.Length; i++)
+                if (hash[i] != bytes[payload+i]) throw new InvalidDataException("Damaged excavation data.");
+
+            using var reader = new BinaryReader(new MemoryStream(bytes));
+            if (reader.ReadInt32() != Magic || reader.ReadInt32() != seed)
+                throw new InvalidDataException("Incompatible mountain or seed.");
+            int count = reader.ReadInt32();
+            if ((uint)count > MaxCommands || payload != Header + count * Record)
+                throw new InvalidDataException("Invalid strike count.");
+            var commands = new List<DigCommand>(count);
+            for (int i = 0; i < count; i++)
+            {
+                var point = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+                float radius = reader.ReadSingle(), strength = reader.ReadSingle();
+                Validate(point, radius, strength);
+                commands.Add(new DigCommand(point, radius, strength));
+            }
+            return commands;
+        }
+
+        private static void Validate(Vector3 point, float radius, float strength)
+        {
+            if (!(Mathf.Abs(point.x) <= 600 && Mathf.Abs(point.z) <= 600 && point.y >= -64 &&
+                point.y <= 700 && radius >= .05f && radius <= 64 && strength > 0 && strength <= 10000))
+                throw new InvalidDataException("Invalid excavation command.");
+        }
+    }
+}

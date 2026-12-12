@@ -44,6 +44,7 @@ namespace DestroyTheMountain.Editor
 
             var mountain = new GameObject("Destructible Mountain");
             var component = mountain.AddComponent<DestructibleMountain>();
+            mountain.AddComponent<MountainSave>();
             var mountainMaterial = MakeMaterial("Strata", "Mountain/Strata", Color.white);
             var serialized = new SerializedObject(component);
             serialized.FindProperty("surfaceMaterial").objectReferenceValue = mountainMaterial;
@@ -66,7 +67,9 @@ namespace DestroyTheMountain.Editor
             camera.tag = "MainCamera";
             cameraObject.AddComponent<AudioListener>();
             player.AddComponent<PrototypeFirstPersonController>();
-            player.AddComponent<PrototypePickaxe>();
+            var pickaxe = new SerializedObject(player.AddComponent<PrototypePickaxe>());
+            pickaxe.FindProperty("progressSource").objectReferenceValue = component;
+            pickaxe.ApplyModifiedPropertiesWithoutUndo();
             component.SetObserver(player.transform);
             EditorUtility.SetDirty(component);
 
