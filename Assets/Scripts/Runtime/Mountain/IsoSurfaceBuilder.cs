@@ -12,6 +12,8 @@ namespace DestroyTheMountain.Mountain
         private const int Row = N + 2;
         private const int Slice = Row * Row;
         private readonly int[] samples = new int[Row * Slice];
+        private readonly bool[] cuts = new bool[Row * Slice];
+        private readonly List<Color32> colors = new List<Color32>();
         private readonly int[] ids = new int[Row * Slice];
         private readonly List<Vector3> vertices = new List<Vector3>();
         private readonly List<Vector3> normals = new List<Vector3>();
@@ -22,11 +24,15 @@ namespace DestroyTheMountain.Mountain
             vertices.Clear();
             indices.Clear();
             normals.Clear();
+            colors.Clear();
             int k = 0;
             for (int z = -1; z <= N; z++)
             for (int y = -1; y <= N; y++)
             for (int x = -1; x <= N; x++)
+            {
+                cuts[k] = field.IsCut(chunk.x*N+x, chunk.y*N+y, chunk.z*N+z);
                 samples[k++] = field.Read(chunk.x*N+x, chunk.y*N+y, chunk.z*N+z);
+            }
 
             for (int z = 0; z <= N; z++)
             for (int y = 0; y <= N; y++)
@@ -52,6 +58,9 @@ namespace DestroyTheMountain.Mountain
                 Cross(ref p, ref count, c,g, 0,1,0, 2);
                 Cross(ref p, ref count, d,h, 1,1,0, 2);
                 ids[i] = vertices.Count;
+                bool exposed = cuts[i] || cuts[i+1] || cuts[i+Row] || cuts[i+Row+1] ||
+                    cuts[i+Slice] || cuts[i+Slice+1] || cuts[i+Slice+Row] || cuts[i+Slice+Row+1];
+                colors.Add(new Color32(255,255,255, exposed ? (byte)255 : (byte)0));
                 // Round the cell-relative offset before adding the integer lattice
                 // position. Neighbours then agree bit-for-bit even 500 m from zero.
                 p *= Spacing * 1024 / count;
@@ -71,6 +80,7 @@ namespace DestroyTheMountain.Mountain
             mesh.SetVertices(vertices);
             mesh.SetTriangles(indices, 0);
             mesh.SetNormals(normals);
+            mesh.SetColors(colors);
             return mesh;
         }
 
@@ -106,6 +116,7 @@ namespace DestroyTheMountain.Mountain
             Vector3 step = Direction(axis) * Spacing;
             int center = vertices.Count;
             vertices.Add(start + step * ((float)samples[i] / (samples[i] - samples[i+axis])));
+            colors.Add(Color32.Lerp(Color32.Lerp(colors[a],colors[c],.5f),Color32.Lerp(colors[b],colors[d],.5f),.5f));
             normals.Add(outward ? step.normalized : -step.normalized);
             Vector3 anchor = start + step * (outward ? .25f : .75f);
             Fan(center,a,b,ab,anchor,v);
@@ -133,6 +144,7 @@ namespace DestroyTheMountain.Mountain
             }
             int mid = vertices.Count;
             vertices.Add(anchor + Direction(side) * (.25f * Spacing));
+            colors.Add(Color32.Lerp(colors[a],colors[b],.5f));
             var average = normals[a] + normals[b];
             normals.Add(average.sqrMagnitude > 0 ? average.normalized : normals[center]);
             Triangle(center,a,mid);

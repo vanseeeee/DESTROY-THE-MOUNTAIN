@@ -8,7 +8,7 @@ namespace DestroyTheMountain.Mountain
     public sealed class MountainBake : ScriptableObject
     {
         // Increment for incompatible generator or surface extraction changes.
-        private const int Version = 1;
+        private const int Version = 2;
         [SerializeField] private int version;
         [SerializeField] private int seed;
         [SerializeField] private float[] heights;

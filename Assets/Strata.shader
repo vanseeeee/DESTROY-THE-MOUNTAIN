@@ -21,13 +21,15 @@ Shader "Mountain/Strata"
                 float3 world : TEXCOORD0;
                 half3 normal : TEXCOORD1;
                 half fog : TEXCOORD2;
+                half cut : TEXCOORD3;
             };
 
-            Varyings Vert(float3 position : POSITION, float3 normal : NORMAL)
+            Varyings Vert(float3 position : POSITION, float3 normal : NORMAL, half4 color : COLOR)
             {
                 Varyings o;
                 o.world = TransformObjectToWorld(position);
                 o.clip = TransformWorldToHClip(o.world);
+                o.cut = color.a;
                 o.normal = TransformObjectToWorldNormal(normal);
                 o.fog = ComputeFogFactor(o.clip.z);
                 return o;
@@ -69,6 +71,12 @@ Shader "Mountain/Strata"
                 half3 color = lerp(stone,lerp(half3(.095,.185,.05),half3(.27,.365,.086),seams),turf);
                 float snow = smoothstep(328,405,p.y + 71*(seams-.5) + 32*(flecks-.5)) * smoothstep(.24,.62,n.y);
                 color = lerp(color,half3(.77,.85,.94),snow);
+                // Exposed rock keeps its world-space veins as the cavity widens.
+                float band = abs(sin(1.45*p.y + .32*p.x - .43*p.z + 1.7*flecks + .24*fine));
+                float vein = 1-smoothstep(.02,.075 + fwidth(band),band);
+                half3 slate = lerp(half3(.09,.092,.115),half3(.295,.236,.195),flecks) * (.74+.46*fine);
+                slate = lerp(slate,half3(.54,.42,.29),vein*.71);
+                color = lerp(color,slate,smoothstep(.04,.9,i.cut));
                 Light sun = GetMainLight(TransformWorldToShadowCoord(p));
                 half3 ambient = lerp(half3(.19,.16,.18),half3(.49,.57,.72),n.y*.5+.5);
                 half3 lit = color * (ambient + sun.color * saturate(dot(n,sun.direction)) * sun.shadowAttenuation);

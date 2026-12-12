@@ -83,6 +83,14 @@ namespace DestroyTheMountain.Mountain
             return Original(x,y,z);
         }
 
+        public bool IsCut(int x, int y, int z)
+        {
+            if (AllocatedPages == 0 || (uint)x >= Width || (uint)z >= Width || y >= Depth) return false;
+            if (y < 0) y = 0;
+            var page = pages[Page(x,y,z)];
+            return page != null && page[Slot(x,y,z)] < 0 && heights[z * (Width + 1) + x] > y;
+        }
+
         public bool Remove(int x, int y, int z, float amount)
         {
             if ((uint)x >= Width || (uint)y >= Depth || (uint)z >= Width) return false;
