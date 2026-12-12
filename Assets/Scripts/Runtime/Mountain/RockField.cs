@@ -91,6 +91,29 @@ namespace DestroyTheMountain.Mountain
             return page != null && page[Slot(x,y,z)] < 0 && heights[z * (Width + 1) + x] > y;
         }
 
+        // Tilt the ore bands so nearby samples form continuous pockets.
+        // Overburden is measured against the original surface, even inside a tunnel.
+        public Mineral MaterialAt(int x, int y, int z, int seed)
+        {
+            float depth = (heights[z * (Width + 1) + x] - y) * Spacing;
+            if (depth < 1.8f) return Mineral.Soil;
+            uint h = unchecked((uint)((x/4)*73856093 ^ ((y+x/3+z/5)/2)*19349663 ^ (z/5)*83492791 ^ seed));
+            h = unchecked((h ^ (h >> 16)) * 0x7feb352du);
+            h = unchecked((h ^ (h >> 15)) * 0x846ca68bu);
+            uint roll = (h ^ (h >> 16)) % 1000;
+            if (depth >= 110 && roll < 9) return Mineral.Crystal;
+            if (depth >= 65 && roll < 26) return Mineral.Diamond;
+            if (depth >= 32 && roll < 65) return Mineral.Gold;
+            if (depth >= 10 && roll < 154) return Mineral.Iron;
+            return roll < 305 ? Mineral.Coal : Mineral.Stone;
+        }
+
+        public bool WouldBreak(int x, int y, int z, float amount)
+        {
+            int current = Read(x,y,z);
+            return current > 0 && current <= Mathf.RoundToInt(127 * amount / Spacing);
+        }
+
         public bool Remove(int x, int y, int z, float amount)
         {
             if ((uint)x >= Width || (uint)y >= Depth || (uint)z >= Width) return false;

@@ -12,7 +12,7 @@ namespace DestroyTheMountain.Mountain
         private DestructibleMountain mountain;
         private readonly List<DigCommand> journal = new List<DigCommand>();
         private string path, message;
-        private int savedCount;
+        private int savedCount, savedRevision;
         private float nextSave, hideMessage;
         private bool writable;
 
@@ -27,8 +27,8 @@ namespace DestroyTheMountain.Mountain
                     throw new FileNotFoundException("Primary save missing.");
                 if (File.Exists(path))
                 {
-                    journal.AddRange(DigJournal.Read(path, mountain.Seed));
-                    mountain.Restore(journal);
+                    journal.AddRange(DigJournal.Read(path, mountain.Seed, out var inventory));
+                    mountain.Restore(journal, inventory);
                     savedCount = journal.Count;
                     Notify($"Гора загружена · {savedCount} ударов");
                 }
@@ -50,8 +50,8 @@ namespace DestroyTheMountain.Mountain
             if (!File.Exists(path + ".bak")) return;
             try
             {
-                var backup = DigJournal.Read(path + ".bak", mountain.Seed);
-                mountain.Restore(backup);
+                var backup = DigJournal.Read(path + ".bak", mountain.Seed, out var inventory);
+                mountain.Restore(backup, inventory);
                 Notify("Загружена резервная копия. Сохранение отключено.", true);
             }
             catch (Exception error) when (IsFileError(error)) { Debug.LogError(error); }
@@ -72,14 +72,15 @@ namespace DestroyTheMountain.Mountain
         private void Save(bool manual)
         {
             if (!writable) return;
-            if (journal.Count == savedCount)
+            if (journal.Count == savedCount && mountain.Inventory.Revision == savedRevision)
             {
                 if (manual) Notify("Нет новых изменений");
                 return;
             }
             try
             {
-                DigJournal.Write(path, mountain.Seed, journal);
+                DigJournal.Write(path, mountain.Seed, journal, mountain.Inventory);
+                savedRevision = mountain.Inventory.Revision;
                 savedCount = journal.Count;
                 if (manual) Notify("Гора сохранена");
             }

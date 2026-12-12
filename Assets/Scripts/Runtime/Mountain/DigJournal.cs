@@ -9,16 +9,17 @@ namespace DestroyTheMountain.Mountain
     // the generator, density rules, spacing or the interpretation of a strike.
     internal static class DigJournal
     {
-        private const int Magic = 0x314D5444; // DTM1
+        private const int LegacyMagic = 0x314D5444; // DTM1
+        private const int Magic = 0x324D5444; // DTM2 with mining inventory
         private const int Header = 12;
         private const int Record = 20;
         private const int Digest = 32;
         private const int MaxCommands = 500000;
 
-        public static void Write(string path, int seed, IReadOnlyList<DigCommand> commands)
+        public static void Write(string path, int seed, IReadOnlyList<DigCommand> commands, MiningState inventory)
         {
             if (commands.Count > MaxCommands) throw new InvalidDataException("Excavation journal is full.");
-            using var buffer = new MemoryStream(Header + Record * commands.Count + Digest);
+            using var buffer = new MemoryStream(Header + Record * commands.Count + MiningState.SaveBytes + Digest);
             using var writer = new BinaryWriter(buffer);
             writer.Write(Magic);
             writer.Write(seed);
@@ -32,6 +33,7 @@ namespace DestroyTheMountain.Mountain
                 writer.Write(command.Radius);
                 writer.Write(command.Strength);
             }
+            inventory.Write(writer);
             using var sha = SHA256.Create();
             writer.Write(sha.ComputeHash(buffer.GetBuffer(), 0, (int)buffer.Length));
             writer.Flush();
@@ -45,10 +47,10 @@ namespace DestroyTheMountain.Mountain
             else File.Move(temp, path);
         }
 
-        public static List<DigCommand> Read(string path, int seed)
+        public static List<DigCommand> Read(string path, int seed, out MiningState inventory)
         {
             long length = new FileInfo(path).Length;
-            if (length < Header + Digest || length > Header + Digest + MaxCommands * Record)
+            if (length < Header + Digest || length > Header + Digest + MaxCommands * Record + MiningState.SaveBytes)
                 throw new InvalidDataException("Invalid excavation file size.");
             var bytes = File.ReadAllBytes(path);
             int payload = bytes.Length - Digest;
@@ -58,10 +60,12 @@ namespace DestroyTheMountain.Mountain
                 if (hash[i] != bytes[payload+i]) throw new InvalidDataException("Damaged excavation data.");
 
             using var reader = new BinaryReader(new MemoryStream(bytes));
-            if (reader.ReadInt32() != Magic || reader.ReadInt32() != seed)
+            int format = reader.ReadInt32();
+            if ((format != Magic && format != LegacyMagic) || reader.ReadInt32() != seed)
                 throw new InvalidDataException("Incompatible mountain or seed.");
             int count = reader.ReadInt32();
-            if ((uint)count > MaxCommands || payload != Header + count * Record)
+            int extra = format == Magic ? MiningState.SaveBytes : 0;
+            if ((uint)count > MaxCommands || payload != Header + count * Record + extra)
                 throw new InvalidDataException("Invalid strike count.");
             var commands = new List<DigCommand>(count);
             for (int i = 0; i < count; i++)
@@ -71,6 +75,7 @@ namespace DestroyTheMountain.Mountain
                 Validate(point, radius, strength);
                 commands.Add(new DigCommand(point, radius, strength));
             }
+            inventory = format == Magic ? MiningState.Read(reader) : new MiningState();
             return commands;
         }
 

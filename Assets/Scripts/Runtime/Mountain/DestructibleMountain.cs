@@ -16,6 +16,11 @@ namespace DestroyTheMountain.Mountain
         private readonly HashSet<Vector3Int> runtimeMeshes = new HashSet<Vector3Int>();
         private readonly Dictionary<Vector3Int, MeshCollider> physics = new Dictionary<Vector3Int, MeshCollider>();
 
+        [SerializeField] private MiningBalance balance = new MiningBalance();
+        public MiningBalance Balance => balance;
+        public MiningState Inventory { get; private set; } = new MiningState();
+        private readonly int[] loot = new int[MiningState.Kinds];
+
         private const int N = Resolution;
         private static readonly Vector3 Origin = new Vector3(-HalfWidth, 0, -HalfWidth);
         private readonly Dictionary<Vector3Int, MeshFilter> chunks = new Dictionary<Vector3Int, MeshFilter>();
@@ -99,28 +104,45 @@ namespace DestroyTheMountain.Mountain
             }
         }
 
-        public void ApplyDig(DigCommand command)
+        // Unrestricted world edits are reserved for terrain tests and scripted operations.
+        public void ApplyDig(DigCommand command) => Apply(command, false);
+
+        public enum StrikeResult { Miss, Full, Hit }
+
+        public StrikeResult Mine(DigCommand command) => Apply(command, true);
+
+        private StrikeResult Apply(DigCommand command, bool collect)
         {
-            if (field == null || command.Strength <= 0f) return;
+            if (field == null || command.Strength <= 0f) return StrikeResult.Miss;
             var local = new DigCommand(transform.InverseTransformPoint(command.Center), command.Radius, command.Strength);
+            if (collect)
+            {
+                System.Array.Clear(loot, 0, loot.Length);
+                int free = Inventory.Capacity(balance) - Inventory.Load;
+                if (free <= 0 || Carve(local, true) > free) return StrikeResult.Full;
+            }
             dirty.Clear();
             Carve(local);
-            if (dirty.Count == 0) return;
+            if (dirty.Count == 0) return StrikeResult.Miss;
+            if (collect) Inventory.Collect(loot);
             foreach (var index in dirty) Rebuild(index);
             Dug?.Invoke(local);
+            return StrikeResult.Hit;
         }
 
-        internal void Restore(IReadOnlyList<DigCommand> journal)
+        internal void Restore(IReadOnlyList<DigCommand> journal, MiningState inventory)
         {
             if (field == null || ModifiedPages != 0)
                 throw new System.InvalidOperationException("Restore needs a fresh mountain.");
             dirty.Clear();
+            Inventory = inventory;
             foreach (var command in journal) Carve(command);
             foreach (var index in dirty) Rebuild(index);
         }
 
-        private void Carve(DigCommand command)
+        private int Carve(DigCommand command, bool preview = false)
         {
+            int count = 0;
             Vector3 center = (command.Center - Origin) / Spacing;
             float radius = command.Radius / Spacing;
             var min = Vector3Int.Max(Vector3Int.zero, Vector3Int.FloorToInt(center - Vector3.one * radius));
@@ -131,13 +153,25 @@ namespace DestroyTheMountain.Mountain
             for (int x = min.x; x <= max.x; x++)
             {
                 float distance = Vector3.Distance(new Vector3(x,y,z), center);
-                if (distance >= radius || !field.Remove(x,y,z,command.Strength * (1 - distance/radius))) continue;
+                if (distance >= radius) continue;
+                float amount = command.Strength * (1 - distance/radius);
+                if (preview)
+                {
+                    if (field.WouldBreak(x,y,z,amount))
+                    {
+                        loot[(int)field.MaterialAt(x,y,z,seed)]++;
+                        count++;
+                    }
+                    continue;
+                }
+                if (!field.Remove(x,y,z,amount)) continue;
                 // Each sample contributes to the cells on either side of each axis.
                 for (int cz = (z-1)/N; cz <= Mathf.Min(Across-1, (z+1)/N); cz++)
                 for (int cy = (y-1)/N; cy <= Mathf.Min(Layers-1, (y+1)/N); cy++)
                 for (int cx = (x-1)/N; cx <= Mathf.Min(Across-1, (x+1)/N); cx++)
                     dirty.Add(new Vector3Int(cx,cy,cz));
             }
+            return count;
         }
 
         private void Rebuild(Vector3Int index)
