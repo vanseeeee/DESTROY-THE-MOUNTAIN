@@ -21,6 +21,8 @@ namespace DestroyTheMountain.Mountain
         public MiningState Inventory { get; private set; } = new MiningState();
         private readonly int[] loot = new int[MiningState.Kinds];
 
+        public int LastYield(Mineral kind) => loot[(int)kind];
+
         private const int N = Resolution;
         private static readonly Vector3 Origin = new Vector3(-HalfWidth, 0, -HalfWidth);
         private readonly Dictionary<Vector3Int, MeshFilter> chunks = new Dictionary<Vector3Int, MeshFilter>();
@@ -119,7 +121,11 @@ namespace DestroyTheMountain.Mountain
             {
                 System.Array.Clear(loot, 0, loot.Length);
                 int free = Inventory.Capacity(balance) - Inventory.Load;
-                if (free <= 0 || Carve(local, true) > free) return StrikeResult.Full;
+                if (free <= 0 || Carve(local, true) > free)
+                {
+                    System.Array.Clear(loot, 0, loot.Length);
+                    return StrikeResult.Full;
+                }
             }
             dirty.Clear();
             Carve(local);
@@ -179,7 +185,7 @@ namespace DestroyTheMountain.Mountain
             chunks.TryGetValue(index, out var filter);
             if (physics.TryGetValue(index, out var collider)) collider.sharedMesh = null;
             Mesh owned = runtimeMeshes.Contains(index) ? filter.sharedMesh : null;
-            var mesh = builder.Build(index, field, owned);
+            var mesh = builder.Build(index, field, owned, seed);
             if (!mesh)
             {
                 if (filter)

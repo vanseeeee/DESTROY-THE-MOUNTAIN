@@ -14,7 +14,7 @@ namespace DestroyTheMountain.Editor
         private static readonly Color Moss = new Color(.13f, .29f, .065f);
         private static readonly Color Hay = new Color(.34f, .46f, .092f);
 
-        private sealed class Batch
+        internal sealed class Batch
         {
             public readonly List<Vector3> Points = new List<Vector3>();
             public readonly List<Color> Colors = new List<Color>();

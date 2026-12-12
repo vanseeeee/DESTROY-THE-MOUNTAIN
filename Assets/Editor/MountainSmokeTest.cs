@@ -16,16 +16,7 @@ namespace DestroyTheMountain.Editor
             root.transform.position = Vector3.right * 2200;
             try
             {
-                var source = UnityEngine.Object.FindFirstObjectByType<DestructibleMountain>();
-                var mountain = root.AddComponent<DestructibleMountain>();
-                if (source)
-                {
-                    var current = new SerializedObject(source);
-                    var temporary = new SerializedObject(mountain);
-                    temporary.CopyFromSerializedProperty(current.FindProperty("seed"));
-                    temporary.CopyFromSerializedProperty(current.FindProperty("bake"));
-                    temporary.ApplyModifiedPropertiesWithoutUndo();
-                }
+                var mountain = CreateTestMountain(root);
                 var generation = System.Diagnostics.Stopwatch.StartNew();
                 mountain.Generate();
                 generation.Stop();
@@ -58,6 +49,69 @@ namespace DestroyTheMountain.Editor
                 Debug.Log($"Bake {mountain.UsingBake}, peak nearby colliders {peak}. Loaded {chunks} chunks in {generation.ElapsedMilliseconds} ms. " +
                     $"Tunnel open after 451 digs in {timer.ElapsedMilliseconds} ms. " +
                     $"{mountain.ModifiedPages} modified pages, {mountain.RemovedSamples} removed samples.");
+            }
+            finally
+            {
+                root.SetActive(false);
+                UnityEngine.Object.Destroy(root);
+            }
+        }
+
+        private static DestructibleMountain CreateTestMountain(GameObject root)
+        {
+            var source = UnityEngine.Object.FindFirstObjectByType<DestructibleMountain>();
+            var mountain = root.AddComponent<DestructibleMountain>();
+            if (source)
+            {
+                var current = new SerializedObject(source);
+                var temporary = new SerializedObject(mountain);
+                temporary.CopyFromSerializedProperty(current.FindProperty("seed"));
+                temporary.CopyFromSerializedProperty(current.FindProperty("bake"));
+                temporary.ApplyModifiedPropertiesWithoutUndo();
+            }
+            return mountain;
+        }
+
+        [MenuItem("Tools/Destroy the Mountain/Test mining and trade (Play Mode)")]
+        public static void CheckTrade()
+        {
+            if (!Application.isPlaying) throw new InvalidOperationException("Enter Play Mode first.");
+            var root = new GameObject("Temporary mining test");
+            root.transform.position = Vector3.right * 2200;
+            try
+            {
+                var mountain = CreateTestMountain(root);
+                mountain.SetObserver(root.transform);
+                mountain.Generate();
+                var bag = mountain.Inventory;
+                var rules = mountain.Balance;
+                if (bag.Buy(Upgrade.Head, rules)) throw new Exception("Free upgrade.");
+
+                // A fully enclosed sample at the core is removed exactly once.
+                var small = new DigCommand(root.transform.position + Vector3.up * 36, .5f, 4);
+                mountain.Mine(small);
+                if (bag.Load != 1 || mountain.Mine(small) != DestructibleMountain.StrikeResult.Miss ||
+                    bag.Load != 1) throw new Exception("Duplicate or missing loot.");
+
+                bool blocked = false;
+                for (int z = -120; z <= 120; z += 2)
+                {
+                    int before = mountain.RemovedSamples;
+                    var result = mountain.Mine(new DigCommand(root.transform.position + new Vector3(0,12,z), 3.2f,4));
+                    if (mountain.RemovedSamples != bag.Load || bag.Load > bag.Capacity(rules))
+                        throw new Exception("Removed volume and inventory disagree.");
+                    if (result != DestructibleMountain.StrikeResult.Full) continue;
+                    if (before != mountain.RemovedSamples) throw new Exception("Blocked swing edited terrain.");
+                    blocked = true;
+                    break;
+                }
+                if (!blocked) throw new Exception("Backpack never filled.");
+                long price = bag.Value(rules);
+                if (bag.Sell(rules) != price || bag.Sell(rules) != 0 || bag.Load != 0 || bag.Coins != price)
+                    throw new Exception("Sale failed or paid twice.");
+                if (!bag.Buy(Upgrade.Head, rules) || bag.Coins != price - rules.headCosts[0] || bag.RadiusFactor <= 1)
+                    throw new Exception("Head upgrade failed.");
+                Debug.Log($"Mining and trade OK. Sold for {price}, remaining balance {bag.Coins}.");
             }
             finally
             {

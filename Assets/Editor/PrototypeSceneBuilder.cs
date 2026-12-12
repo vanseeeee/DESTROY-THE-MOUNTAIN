@@ -41,6 +41,7 @@ namespace DestroyTheMountain.Editor
             const string folder = "Assets/Scenes";
             if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder("Assets", "Scenes");
             BuildValley(folder);
+            var counter = BuildDepot(folder);
 
             var mountain = new GameObject("Destructible Mountain");
             var component = mountain.AddComponent<DestructibleMountain>();
@@ -67,6 +68,11 @@ namespace DestroyTheMountain.Editor
             camera.tag = "MainCamera";
             cameraObject.AddComponent<AudioListener>();
             player.AddComponent<PrototypeFirstPersonController>();
+            var panel = new SerializedObject(player.AddComponent<MiningPanel>());
+            panel.FindProperty("mountain").objectReferenceValue = component;
+            panel.FindProperty("counter").objectReferenceValue = counter;
+            panel.FindProperty("view").objectReferenceValue = camera;
+            panel.ApplyModifiedPropertiesWithoutUndo();
             var pickaxe = new SerializedObject(player.AddComponent<PrototypePickaxe>());
             pickaxe.FindProperty("progressSource").objectReferenceValue = component;
             pickaxe.ApplyModifiedPropertiesWithoutUndo();
@@ -91,6 +97,21 @@ namespace DestroyTheMountain.Editor
             settings.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.CreateAsset(pipeline, AssetDatabase.GenerateUniqueAssetPath("Assets/ValleyPipeline.asset"));
             GraphicsSettings.defaultRenderPipeline = pipeline;
+        }
+
+        private static Transform BuildDepot(string folder)
+        {
+            var mesh = new DepotBuilder().Build();
+            AssetDatabase.CreateAsset(mesh, AssetDatabase.GenerateUniqueAssetPath(folder + "/Depot.asset"));
+            var depot = new GameObject("Trailhead depot");
+            depot.transform.position = new Vector3(6,0,-441);
+            depot.AddComponent<MeshFilter>().sharedMesh = mesh;
+            depot.AddComponent<MeshRenderer>().sharedMaterial = MakeMaterial("Valley", "Mountain/Valley", Color.white);
+            depot.AddComponent<MeshCollider>().sharedMesh = mesh;
+            var counter = new GameObject("Trade counter").transform;
+            counter.SetParent(depot.transform, false);
+            counter.localPosition = new Vector3(-.85f,1.1f,-2.5f);
+            return counter;
         }
 
         private static void BuildValley(string folder)

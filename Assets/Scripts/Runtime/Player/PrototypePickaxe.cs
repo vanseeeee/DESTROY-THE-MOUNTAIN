@@ -12,6 +12,9 @@ namespace DestroyTheMountain.Player
         [SerializeField] private float digStrength = 4f;
         [SerializeField] private float cooldown = .27f;
         [SerializeField] private GameObject viewmodelPrefab;
+        private MiningPanel panel;
+        private int headLevel = -1;
+        private float SwingDuration => cooldown / (progressSource ? progressSource.Inventory.SpeedFactor : 1);
         private bool pendingHit;
         [SerializeField] private DestructibleMountain progressSource;
         private int displayedSamples;
@@ -65,6 +68,7 @@ namespace DestroyTheMountain.Player
             }
             impact = new RockImpact(transform, shader);
             motor = GetComponent<PrototypeFirstPersonController>();
+            panel = GetComponent<MiningPanel>();
         }
 
         private void BuildHead()
@@ -121,9 +125,20 @@ namespace DestroyTheMountain.Player
         private void Update()
         {
             if (!playerCamera) return;
+            if (panel && panel.BlocksInput)
+            {
+                pendingHit = false;
+                swingAt = -100f;
+                return;
+            }
+            if (progressSource && headLevel != progressSource.Inventory.Level(Upgrade.Head))
+            {
+                headLevel = progressSource.Inventory.Level(Upgrade.Head);
+                steel.color = Color.Lerp(new Color(.35f,.4f,.44f), new Color(.92f,.65f,.24f), headLevel / 3f);
+            }
             if (tool)
             {
-                float t = Mathf.Clamp01((Time.time-swingAt)/Mathf.Max(.01f,cooldown));
+                float t = Mathf.Clamp01((Time.time-swingAt)/Mathf.Max(.01f,SwingDuration));
                 float strike = t < .25f ? Mathf.SmoothStep(0f,-.35f,t/.25f) :
                     t < .55f ? Mathf.SmoothStep(-.35f,1f,(t-.25f)/.30f) :
                     Mathf.SmoothStep(1f,0f,(t-.55f)/.45f);
@@ -131,14 +146,14 @@ namespace DestroyTheMountain.Player
                 tool.localRotation = Quaternion.SlerpUnclamped(Quaternion.Euler(-12f, -65f, -22f), Quaternion.Euler(24f, -8f, 0f), strike);
             }
             if (Cursor.lockState != CursorLockMode.Locked) { pendingHit = false; return; }
-            if (pendingHit && Time.time >= swingAt + Mathf.Max(.01f,cooldown)*.55f)
+            if (pendingHit && Time.time >= swingAt + Mathf.Max(.01f,SwingDuration)*.55f)
             {
                 pendingHit = false;
                 Strike();
             }
             if (Mouse.current?.leftButton.isPressed != true ||
                 Time.time < nextDigAt) return;
-            nextDigAt = Time.time + cooldown;
+            nextDigAt = Time.time + SwingDuration;
             swingAt = Time.time;
             pendingHit = true;
         }
@@ -149,11 +164,33 @@ namespace DestroyTheMountain.Player
                 out RaycastHit hit, reach) &&
                 hit.collider.GetComponentInParent<DestructibleMountain>() is DestructibleMountain mountain)
             {
-                mountain.ApplyDig(new DigCommand(hit.point,digRadius,digStrength));
-                progressSource = mountain;
-                impact.Play(hit.point, hit.normal);
-                if (motor) motor.Kick();
+                // Previously generated scenes have no station to empty a backpack.
+                if (!panel)
+                {
+                    mountain.ApplyDig(new DigCommand(hit.point, digRadius, digStrength));
+                    PlayImpact(mountain, hit);
+                    return;
+                }
+                var bag = mountain.Inventory;
+                int before = bag.Load;
+                var result = mountain.Mine(new DigCommand(hit.point, digRadius * bag.RadiusFactor,
+                    digStrength * bag.StrengthFactor));
+                if (result == DestructibleMountain.StrikeResult.Full)
+                {
+                    panel.Notify("Не хватает места · сдайте добычу на станции");
+                    return;
+                }
+                if (result != DestructibleMountain.StrikeResult.Hit) return;
+                if (bag.Load > before) panel.ShowYield(bag.Load - before);
+                PlayImpact(mountain, hit);
             }
+        }
+
+        private void PlayImpact(DestructibleMountain mountain, RaycastHit hit)
+        {
+            progressSource = mountain;
+            impact.Play(hit.point, hit.normal);
+            if (motor) motor.Kick();
         }
 
         private void OnGUI()

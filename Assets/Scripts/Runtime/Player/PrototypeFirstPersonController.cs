@@ -12,6 +12,7 @@ namespace DestroyTheMountain.Player
         [SerializeField] private float mouseSensitivity = 1.8f;
         [SerializeField] private float jumpHeight = 1.2f;
         private CharacterController controller;
+        private MiningPanel panel;
         [SerializeField] private float pitch = -24f;
         [SerializeField, Range(0, .05f)] private float impactMotion = .023f;
         private float verticalSpeed;
@@ -21,6 +22,7 @@ namespace DestroyTheMountain.Player
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
+            panel = GetComponent<MiningPanel>();
             if (!playerCamera) playerCamera = GetComponentInChildren<Camera>();
             if (playerCamera)
             {
@@ -43,6 +45,7 @@ namespace DestroyTheMountain.Player
 
         private void Update()
         {
+            if (panel && panel.BlocksInput) return;
             if (Keyboard.current?.escapeKey.wasPressedThisFrame == true) Cursor.lockState = CursorLockMode.None;
             if (Mouse.current?.leftButton.wasPressedThisFrame == true && Cursor.lockState != CursorLockMode.Locked)
                 Cursor.lockState = CursorLockMode.Locked;

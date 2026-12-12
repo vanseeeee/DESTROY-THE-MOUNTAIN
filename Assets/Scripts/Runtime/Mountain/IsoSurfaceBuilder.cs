@@ -19,7 +19,7 @@ namespace DestroyTheMountain.Mountain
         private readonly List<Vector3> normals = new List<Vector3>();
         private readonly List<int> indices = new List<int>();
 
-        public Mesh Build(Vector3Int chunk, RockField field, Mesh reuse)
+        public Mesh Build(Vector3Int chunk, RockField field, Mesh reuse, int seed)
         {
             vertices.Clear();
             indices.Clear();
@@ -60,7 +60,16 @@ namespace DestroyTheMountain.Mountain
                 ids[i] = vertices.Count;
                 bool exposed = cuts[i] || cuts[i+1] || cuts[i+Row] || cuts[i+Row+1] ||
                     cuts[i+Slice] || cuts[i+Slice+1] || cuts[i+Slice+Row] || cuts[i+Slice+Row+1];
-                colors.Add(new Color32(255,255,255, exposed ? (byte)255 : (byte)0));
+                if (exposed)
+                {
+                    // Sample the remaining wall, not the contents of the previous strike.
+                    int corner = a>0 ? 0 : b>0 ? 1 : c>0 ? 2 : d>0 ? 3 : e>0 ? 4 : f>0 ? 5 : g>0 ? 6 : 7;
+                    int sx = chunk.x*N + x-1 + (corner & 1);
+                    int sy = Mathf.Max(0, chunk.y*N + y-1 + ((corner >> 1) & 1));
+                    int sz = chunk.z*N + z-1 + (corner >> 2);
+                    colors.Add(OreTint(field.MaterialAt(sx,sy,sz,seed)));
+                }
+                else colors.Add(new Color32(255,255,255,0));
                 // Round the cell-relative offset before adding the integer lattice
                 // position. Neighbours then agree bit-for-bit even 500 m from zero.
                 p *= Spacing * 1024 / count;
@@ -83,6 +92,16 @@ namespace DestroyTheMountain.Mountain
             mesh.SetColors(colors);
             return mesh;
         }
+
+        private static Color32 OreTint(Mineral kind) => kind switch
+        {
+            Mineral.Coal => new Color32(11,14,20,255),
+            Mineral.Iron => new Color32(155,49,21,255),
+            Mineral.Gold => new Color32(255,157,12,255),
+            Mineral.Diamond => new Color32(58,217,243,255),
+            Mineral.Crystal => new Color32(181,67,255,255),
+            _ => new Color32(255,255,255,255)
+        };
 
         private static void Cross(ref Vector3 sum, ref int count, int a, int b, int x, int y, int z, int axis)
         {

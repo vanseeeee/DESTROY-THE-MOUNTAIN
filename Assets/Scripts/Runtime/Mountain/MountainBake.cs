@@ -46,7 +46,7 @@ namespace DestroyTheMountain.Mountain
             UnityEditor.AssetDatabase.CreateAsset(data, assetPath);
             foreach (var index in field.SurfaceChunks())
             {
-                Mesh mesh = builder.Build(index, field, null);
+                Mesh mesh = builder.Build(index, field, null, worldSeed);
                 if (!mesh) continue;
                 mesh.name = $"Rock_{index.x}_{index.y}_{index.z}";
                 UnityEditor.AssetDatabase.AddObjectToAsset(mesh, data);
