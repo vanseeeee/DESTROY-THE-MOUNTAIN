@@ -8,19 +8,21 @@ namespace DestroyTheMountain.Mountain
     public sealed class MountainBake : ScriptableObject
     {
         // Increment for incompatible generator or surface extraction changes.
-        private const int Version = 2;
+        private const int Version = 3;
         [SerializeField] private int version;
         [SerializeField] private int seed;
         [SerializeField] private float[] heights;
         [SerializeField] private int total;
         [SerializeField] private Vector3Int[] indices;
         [SerializeField] private Mesh[] surfaces;
+        [SerializeField] private Mesh[] outcrops;
 
         internal bool Matches(int worldSeed)
         {
             int side = Across * Resolution + 1;
             if (version != Version || seed != worldSeed || heights == null || heights.Length != side * side ||
                 total <= 0 || indices == null || surfaces == null || surfaces.Length == 0 ||
+                outcrops == null || outcrops.Length != indices.Length ||
                 indices.Length != surfaces.Length) return false;
             foreach (var mesh in surfaces)
                 if (!mesh) return false;
@@ -31,6 +33,7 @@ namespace DestroyTheMountain.Mountain
         internal int Count => surfaces.Length;
         internal Vector3Int Index(int i) => indices[i];
         internal Mesh Surface(int i) => surfaces[i];
+        internal Mesh Outcrop(int i) => outcrops[i];
 
 #if UNITY_EDITOR
         public static MountainBake Create(int worldSeed, string assetPath)
@@ -43,6 +46,7 @@ namespace DestroyTheMountain.Mountain
             var builder = new IsoSurfaceBuilder();
             var keys = new System.Collections.Generic.List<Vector3Int>();
             var meshes = new System.Collections.Generic.List<Mesh>();
+            var deposits = new System.Collections.Generic.List<Mesh>();
             UnityEditor.AssetDatabase.CreateAsset(data, assetPath);
             foreach (var index in field.SurfaceChunks())
             {
@@ -50,11 +54,19 @@ namespace DestroyTheMountain.Mountain
                 if (!mesh) continue;
                 mesh.name = $"Rock_{index.x}_{index.y}_{index.z}";
                 UnityEditor.AssetDatabase.AddObjectToAsset(mesh, data);
+                Mesh crystal = builder.Ore.Finish(null);
+                if (crystal)
+                {
+                    crystal.name = $"Ore_{index.x}_{index.y}_{index.z}";
+                    UnityEditor.AssetDatabase.AddObjectToAsset(crystal, data);
+                }
+                deposits.Add(crystal);
                 keys.Add(index);
                 meshes.Add(mesh);
             }
             data.indices = keys.ToArray();
             data.surfaces = meshes.ToArray();
+            data.outcrops = deposits.ToArray();
             data.version = Version;
             UnityEditor.EditorUtility.SetDirty(data);
             UnityEditor.AssetDatabase.SaveAssetIfDirty(data);

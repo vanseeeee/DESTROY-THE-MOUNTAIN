@@ -8,7 +8,7 @@ namespace DestroyTheMountain.Mountain
     // halo supplies the shared vertices for faces crossing a chunk boundary.
     internal sealed class IsoSurfaceBuilder
     {
-        internal readonly OreClusters Ore = new OreClusters();
+        internal readonly OreCrystals Ore = new OreCrystals();
         private const int N = Resolution;
         private const int Row = N + 2;
         private const int Slice = Row * Row;
@@ -62,18 +62,8 @@ namespace DestroyTheMountain.Mountain
                 ids[i] = vertices.Count;
                 bool exposed = cuts[i] || cuts[i+1] || cuts[i+Row] || cuts[i+Row+1] ||
                     cuts[i+Slice] || cuts[i+Slice+1] || cuts[i+Slice+Row] || cuts[i+Slice+Row+1];
-                Mineral mineral = Mineral.Stone;
-                if (exposed)
-                {
-                    // Sample the remaining wall, not the contents of the previous strike.
-                    int corner = a>0 ? 0 : b>0 ? 1 : c>0 ? 2 : d>0 ? 3 : e>0 ? 4 : f>0 ? 5 : g>0 ? 6 : 7;
-                    int sx = chunk.x*N + x-1 + (corner & 1);
-                    int sy = Mathf.Max(0, chunk.y*N + y-1 + ((corner >> 1) & 1));
-                    int sz = chunk.z*N + z-1 + (corner >> 2);
-                    mineral = field.MaterialAt(sx,sy,sz,seed);
-                    colors.Add(OreTint(mineral));
-                }
-                else colors.Add(new Color32(255,255,255,0));
+                // Alpha alone marks cuts. Ore never tints the underlying terrain.
+                colors.Add(new Color32(255,255,255,exposed ? (byte)255 : (byte)0));
                 // Round the cell-relative offset before adding the integer lattice
                 // position. Neighbours then agree bit-for-bit even 500 m from zero.
                 p *= Spacing * 1024 / count;
@@ -83,9 +73,17 @@ namespace DestroyTheMountain.Mountain
                 normals.Add(normal.sqrMagnitude > 0 ? normal.normalized : Vector3.up);
 
                 if (x == 0 || y == 0 || z == 0) continue;
-                // Only the owning cell emits a cluster. Halo copies just close the rock surface.
-                if (mineral != Mineral.Stone && mineral != Mineral.Soil && (chunk.y > 0 || vertices[ids[i]].y > .15f))
-                    Ore.Add(vertices[ids[i]], normals[ids[i]], mineral, chunk.x*N+x-1, chunk.y*N+y-1, chunk.z*N+z-1, seed);
+                // Ignore halo copies. Use the same solid sample for the marker and mining reward.
+                if (chunk.y > 0 || vertices[ids[i]].y > .35f)
+                {
+                    int corner = a>0 ? 0 : b>0 ? 1 : c>0 ? 2 : d>0 ? 3 : e>0 ? 4 : f>0 ? 5 : g>0 ? 6 : 7;
+                    int sx = chunk.x*N + x-1 + (corner & 1);
+                    int sy = chunk.y*N + y-1 + ((corner >> 1) & 1);
+                    int sz = chunk.z*N + z-1 + (corner >> 2);
+                    var mineral = field.MaterialAt(sx,sy,sz,seed);
+                    if (mineral != Mineral.Stone && mineral != Mineral.Soil)
+                        Ore.Consider(vertices[ids[i]], normals[ids[i]], mineral, sx,sy,sz, seed, exposed);
+                }
                 if ((a^b) < 0) Face(i, Row, Slice, a > 0);
                 if ((a^c) < 0) Face(i, Slice, 1, a > 0);
                 if ((a^e) < 0) Face(i, 1, Row, a > 0);
@@ -99,16 +97,6 @@ namespace DestroyTheMountain.Mountain
             mesh.SetColors(colors);
             return mesh;
         }
-
-        private static Color32 OreTint(Mineral kind) => kind switch
-        {
-            Mineral.Coal => new Color32(11,14,20,255),
-            Mineral.Iron => new Color32(155,49,21,255),
-            Mineral.Gold => new Color32(255,157,12,255),
-            Mineral.Diamond => new Color32(58,217,243,255),
-            Mineral.Crystal => new Color32(181,67,255,255),
-            _ => new Color32(255,255,255,255)
-        };
 
         private static void Cross(ref Vector3 sum, ref int count, int a, int b, int x, int y, int z, int axis)
         {

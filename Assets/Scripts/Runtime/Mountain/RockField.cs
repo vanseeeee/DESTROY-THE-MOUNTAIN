@@ -92,12 +92,28 @@ namespace DestroyTheMountain.Mountain
         }
 
         // Tilt the ore bands so nearby samples form continuous pockets.
+        internal static Vector3Int Pocket(int x, int y, int z) => new Vector3Int(x/4, (y+x/3+z/5)/2, z/5);
+
+        internal static uint OutcropRank(int x, int y, int z, int seed)
+        {
+            uint rank = unchecked((uint)(x*73856093 ^ y*19349663 ^ z*83492791 ^ seed));
+            rank = unchecked((rank ^ (rank >> 16)) * 0x7feb352du);
+            return rank ^ (rank >> 15);
+        }
+
         // Overburden is measured against the original surface, even inside a tunnel.
         public Mineral MaterialAt(int x, int y, int z, int seed)
         {
             float depth = (heights[z * (Width + 1) + x] - y) * Spacing;
-            if (depth < 1.8f) return Mineral.Soil;
-            uint h = unchecked((uint)((x/4)*73856093 ^ ((y+x/3+z/5)/2)*19349663 ^ (z/5)*83492791 ^ seed));
+            if (depth < 1.8f)
+            {
+                // Sparse surface samples carry real loot, even before a tunnel is opened.
+                uint rank = OutcropRank(x,y,z,seed);
+                if ((rank & 511) != 0) return Mineral.Soil;
+                return (rank & 3584) == 0 ? Mineral.Gold : Mineral.Iron;
+            }
+            var pocket = Pocket(x,y,z);
+            uint h = unchecked((uint)(pocket.x*73856093 ^ pocket.y*19349663 ^ pocket.z*83492791 ^ seed));
             h = unchecked((h ^ (h >> 16)) * 0x7feb352du);
             h = unchecked((h ^ (h >> 15)) * 0x846ca68bu);
             uint roll = (h ^ (h >> 16)) % 1000;

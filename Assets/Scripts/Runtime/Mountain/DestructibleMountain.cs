@@ -45,12 +45,12 @@ namespace DestroyTheMountain.Mountain
         public void SetObserver(Transform target)
         {
             observer = target;
-            RefreshPhysics();
+            RefreshNearbyChunks();
         }
 
-        private void Update() => RefreshPhysics();
+        private void Update() => RefreshNearbyChunks();
 
-        private void RefreshPhysics()
+        private void RefreshNearbyChunks()
         {
             if (field == null) return;
             bool tracking = observer != null;
@@ -60,6 +60,15 @@ namespace DestroyTheMountain.Mountain
             observerChunk = center;
             trackObserver = tracking;
             foreach (var entry in chunks) SyncCollider(entry.Key, entry.Value);
+            foreach (var entry in ores) SyncOreVisibility(entry.Key, entry.Value);
+        }
+
+        private void SyncOreVisibility(Vector3Int index, MeshFilter filter)
+        {
+            // Keep at least 72 m of lead and avoid submitting distant outcrop batches.
+            bool visible = !trackObserver || (Mathf.Abs(index.x-observerChunk.x) <= 2 &&
+                Mathf.Abs(index.y-observerChunk.y) <= 2 && Mathf.Abs(index.z-observerChunk.z) <= 2);
+            if (filter.gameObject.activeSelf != visible) filter.gameObject.SetActive(visible);
         }
 
         private void SyncCollider(Vector3Int index, MeshFilter filter)
@@ -95,11 +104,15 @@ namespace DestroyTheMountain.Mountain
             if (field != null) return;
             UsingBake = bake && bake.Matches(seed);
             field = UsingBake ? bake.Open() : new RockField(seed);
-            RefreshPhysics();
+            RefreshNearbyChunks();
             if (UsingBake)
             {
                 for (int i = 0; i < bake.Count; i++)
-                    Attach(bake.Index(i), bake.Surface(i));
+                {
+                    var index = bake.Index(i);
+                    Attach(index, bake.Surface(i));
+                    if (bake.Outcrop(i)) AttachOre(index, bake.Outcrop(i));
+                }
             }
             else
             {
@@ -187,7 +200,7 @@ namespace DestroyTheMountain.Mountain
             if (physics.TryGetValue(index, out var collider)) collider.sharedMesh = null;
             Mesh owned = runtimeMeshes.Contains(index) ? filter.sharedMesh : null;
             var mesh = builder.Build(index, field, owned, seed);
-            UpdateOre(index, mesh);
+            UpdateOre(index, mesh, owned != null);
             if (!mesh)
             {
                 if (filter)
@@ -208,18 +221,22 @@ namespace DestroyTheMountain.Mountain
             }
         }
 
-        private void UpdateOre(Vector3Int index, Mesh rock)
+        private void UpdateOre(Vector3Int index, Mesh rock, bool runtime)
         {
             ores.TryGetValue(index, out var filter);
-            Mesh mesh = rock ? builder.Ore.Finish(filter ? filter.sharedMesh : null) : null;
+            // Rock and ore transition from shared assets to runtime meshes together.
+            Mesh previous = runtime && filter ? filter.sharedMesh : null;
+            Mesh mesh = rock ? builder.Ore.Finish(previous) : null;
             if (mesh)
             {
-                if (!filter) ores.Add(index, CreateRenderer(index, mesh, "Ore"));
+                if (!filter) AttachOre(index, mesh);
+                else filter.sharedMesh = mesh;
             }
             else if (filter)
             {
                 ores.Remove(index);
-                Destroy(filter.sharedMesh);
+                filter.gameObject.SetActive(false);
+                if (previous) Destroy(previous);
                 Destroy(filter.gameObject);
             }
         }
@@ -235,6 +252,13 @@ namespace DestroyTheMountain.Mountain
             return filter;
         }
 
+        private void AttachOre(Vector3Int index, Mesh mesh)
+        {
+            var filter = CreateRenderer(index, mesh, "Ore");
+            ores.Add(index, filter);
+            SyncOreVisibility(index, filter);
+        }
+
         private void Attach(Vector3Int index, Mesh mesh)
         {
             var filter = CreateRenderer(index, mesh, "Rock");
@@ -244,10 +268,9 @@ namespace DestroyTheMountain.Mountain
 
         private void OnDestroy()
         {
-            foreach (var ore in ores.Values)
-                if (ore) Destroy(ore.sharedMesh);
             foreach (var index in runtimeMeshes)
             {
+                if (ores.TryGetValue(index, out var ore) && ore) Destroy(ore.sharedMesh);
                 var filter = chunks[index];
                 if (filter) Destroy(filter.sharedMesh);
             }

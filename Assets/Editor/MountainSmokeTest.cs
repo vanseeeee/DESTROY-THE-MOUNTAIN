@@ -23,6 +23,9 @@ namespace DestroyTheMountain.Editor
                 if (mountain.ModifiedPages != 0 || mountain.InitialSamples <= 0)
                     throw new Exception("Invalid initial field.");
                 int chunks = mountain.ActiveChunks;
+                if (!Array.Exists(root.GetComponentsInChildren<MeshFilter>(),
+                    filter => filter.name.StartsWith("Ore_", StringComparison.Ordinal)))
+                    throw new Exception("No natural outcrops before excavation.");
                 var ray = new Ray(root.transform.position + new Vector3(.2f, 1.5f, -460), Vector3.forward);
                 if (!HitsRock(root, ray)) throw new Exception("Missing initial collider.");
                 var timer = System.Diagnostics.Stopwatch.StartNew();
@@ -30,7 +33,7 @@ namespace DestroyTheMountain.Editor
                     mountain.ApplyDig(new DigCommand(root.transform.position + new Vector3(0, 1.5f, z), 3.2f, 4));
                 timer.Stop();
                 if (HitsRock(root, ray)) throw new Exception("Tunnel still blocked.");
-                int deposits = 0;
+                var deposits = new System.Collections.Generic.List<GameObject>();
                 foreach (var filter in root.GetComponentsInChildren<MeshFilter>())
                 {
                     if (!filter.name.StartsWith("Ore_", StringComparison.Ordinal)) continue;
@@ -40,27 +43,34 @@ namespace DestroyTheMountain.Editor
                         !mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color) ||
                         !mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Normal))
                         throw new Exception("Invalid ore batch or unexpected collider.");
-                    deposits++;
+                    deposits.Add(filter.gameObject);
                 }
-                if (deposits == 0) throw new Exception("Tunnel exposed no ore.");
+                if (deposits.Count == 0) throw new Exception("Tunnel exposed no ore.");
                 if (mountain.RemovedSamples == 0 || mountain.ModifiedPages > 60)
                     throw new Exception("Unexpected volume or edit memory.");
                 var probe = new GameObject("Collision probe").transform;
                 probe.SetParent(root.transform, false);
-                int peak = 0;
+                int peak = 0, peakOre = 0;
                 for (int z = -450; z <= 450; z += 6)
                 {
                     probe.localPosition = new Vector3(0, 1.5f, z);
                     mountain.SetObserver(probe);
                     peak = Mathf.Max(peak, mountain.ActiveColliders);
+                    int visible = 0;
+                    foreach (var deposit in deposits) if (deposit.activeSelf) visible++;
+                    peakOre = Mathf.Max(peakOre, visible);
+                    if (visible > 125) throw new Exception("Distant outcrops stayed active.");
                     if (mountain.ActiveColliders > 27) throw new Exception("Collision window too large.");
                 }
+                if (peakOre == 0) throw new Exception("No ore activated along the tunnel.");
                 if (peak == 0) throw new Exception("No tunnel collisions activated.");
                 mountain.SetObserver(null);
+                if (deposits.Exists(deposit => !deposit.activeSelf))
+                    throw new Exception("Some outcrops stayed disabled after removing the observer.");
                 if (mountain.ActiveColliders != mountain.ActiveChunks || HitsRock(root, ray))
                     throw new Exception("Invalid collision state after leaving and returning.");
                 Debug.Log($"Bake {mountain.UsingBake}, peak nearby colliders {peak}. Loaded {chunks} chunks in {generation.ElapsedMilliseconds} ms. " +
-                    $"Tunnel open after 451 digs in {timer.ElapsedMilliseconds} ms, {deposits} ore batches. " +
+                    $"Tunnel open after 451 digs in {timer.ElapsedMilliseconds} ms, {deposits.Count} ore batches, peak {peakOre} active. " +
                     $"{mountain.ModifiedPages} modified pages, {mountain.RemovedSamples} removed samples.");
             }
             finally

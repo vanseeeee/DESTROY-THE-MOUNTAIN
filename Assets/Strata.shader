@@ -75,6 +75,12 @@ Shader "Mountain/Strata"
                     half3 facetColor = pigment * (.22+.19*gem+.2*n.y+lamp*(.17+.77*facing));
                     facetColor *= .22+1.15*exposure*exposure;
                     facetColor += reflected * lamp * exposure * (.12*rim+glint*(.95+.42*gem)+.24*gem*pow(exposure,6));
+                    // A luminous core and a narrow rim stay visible without bloom or point lights.
+                    half3 glow = pigment + half3(.018,.03,.052);
+                    facetColor += glow * (.16+.14*gem) * exposure * (.5+exposure+rim);
+                    facetColor += reflected * (.08+.13*gem) * pow(exposure,5);
+                    half edge = 1-smoothstep(.003,.065,min(i.rock.a,1-i.rock.a));
+                    facetColor += reflected * edge * exposure * (.24+.36*gem) * (1-smoothstep(5,16,range));
                     return half4(MixFog(facetColor,i.fog),1);
                 }
                 float2 uv = p.xz + p.y * float2(.51,-.82);
@@ -97,27 +103,20 @@ Shader "Mountain/Strata"
                 float vein = 1-smoothstep(.02,.075 + fwidth(band),band);
                 half3 slate = lerp(half3(.09,.092,.115),half3(.295,.236,.195),flecks) * (.74+.46*fine);
                 slate = lerp(slate,half3(.54,.42,.29),vein*.71);
-                half3 mineral = i.rock.rgb;
-                half ore = 1-smoothstep(.33,.86,min(mineral.r,min(mineral.g,mineral.b)));
                 float2 chipUV = (p.xy+p.z*float2(.37,.71))*float2(5,8);
-                float chips = 0;
                 if (range < 18)
                 {
                     float grit = .57*Noise(chipUV) + .43*Noise(p.xz*6-p.y*float2(3.2,2.1));
                     float facets = Noise(chipUV*2.7 + fine);
                     float fade = 1-smoothstep(9,18,range);
-                    chips = smoothstep(.47,.57,grit*.65+facets*.35)*fade;
                     slate *= 1 + (grit*.51+facets*.36-.435)*fade;
-                    ore = smoothstep(.29,.79,ore+(grit-.5)*.49);
                 }
-                slate = lerp(slate,mineral,ore*saturate(.055+.21*chips+.49*vein));
                 color = lerp(color,slate,smoothstep(.04,.9,i.rock.a));
                 Light sun = GetMainLight(TransformWorldToShadowCoord(p));
                 half3 ambient = lerp(half3(.19,.16,.18),half3(.49,.57,.72),n.y*.5+.5);
                 half3 lit = color * (ambient + sun.color * saturate(dot(n,sun.direction)) * sun.shadowAttenuation);
                 half incidence = saturate(dot(n,toEye/max(.01,range)));
                 lit += color * half3(.88,.81,.70) * lamp * (.22+.78*incidence) * i.rock.a;
-                lit += mineral * ore * chips * lamp * .055 * i.rock.a;
                 return half4(MixFog(lit,i.fog),1);
             }
             ENDHLSL
