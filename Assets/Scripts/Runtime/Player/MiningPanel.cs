@@ -11,12 +11,28 @@ namespace DestroyTheMountain.Player
         [SerializeField] private Transform counter;
         [SerializeField] private Camera view;
         private static readonly string[] Names = { "Земля", "Камень", "Уголь", "Железо", "Золото", "Алмазы", "Кристаллы" };
-        private static readonly string[] Upgrades = { "Головка кирки", "Скорость", "Рюкзак" };
+        private static readonly string[] Upgrades = { "Кирка", "Скорость", "Рюкзак" };
         private static readonly Color Ink = new Color(.035f,.09f,.116f,.96f);
         private static readonly Color Jade = new Color(.47f,.92f,.77f);
         private static readonly Color Gold = new Color(1,.76f,.36f);
         private static readonly Color Muted = new Color(.71f,.79f,.8f);
+        private static readonly Color Panel = new Color(.034f,.096f,.129f);
+        private static readonly Color Card = new Color(.04f,.16f,.21f);
+        private static readonly Color Rule = new Color(.12f,.25f,.29f);
+        private static readonly Color[] Accents = { new Color(.45f,.8f,1), Gold, Jade };
+        private static readonly float[] UpgradeRows = { 0, 412, 788, 1254 };
+        private static readonly float[] MiningRows = { 0, 410, 801, 1254 };
+        private Texture2D tools, minerals;
         private GUIStyle label;
+        private int purchased = -1;
+        private float purchaseTime;
+
+        private void Awake()
+        {
+            tools = Resources.Load<Texture2D>("Station/Upgrades");
+            minerals = Resources.Load<Texture2D>("Station/Inventory");
+        }
+
         private string notice;
         private float expires;
         private bool open;
@@ -88,32 +104,49 @@ namespace DestroyTheMountain.Player
             if (!InReach) return;
             int cost = Bag.NextCost(item, Rules);
             if (cost == 0) Notify("Максимальный уровень");
-            else if (Bag.Buy(item, Rules)) Notify($"{Upgrades[(int)item]}  ·  ур. {Bag.Level(item)}");
+            else if (Bag.Buy(item, Rules))
+            {
+                purchased = (int)item;
+                purchaseTime = Time.unscaledTime;
+                Notify($"{Upgrades[purchased]}   ·   открыт уровень {Bag.Level(item)}");
+            }
             else Notify($"Не хватает {cost - Bag.Coins:N0} мон.");
         }
 
-        private static void Fill(Rect area, Color tint)
+        private static void Fill(Rect area, Color tint, float radius = 0)
         {
-            var previous = GUI.color;
-            GUI.color = tint;
-            GUI.DrawTexture(area, Texture2D.whiteTexture);
-            GUI.color = previous;
+            GUI.DrawTexture(area, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, tint, 0, radius);
         }
 
-        private void Text(Rect area, string value, Color tint, int size = 16, TextAnchor align = TextAnchor.MiddleLeft)
+        // Atlas rows are measured from the top of the original 1254px illustrations.
+        private static void Art(Texture2D atlas, float[] rows, int tile, float cx, float cy, float size)
+        {
+            if (!atlas) return;
+            int row = tile / 3;
+            float top = rows[row] + 4, bottom = rows[row+1] - 4;
+            var uv = new Rect((tile % 3 * 418 + 4)/1254f, 1-bottom/1254f, 410/1254f, (bottom-top)/1254f);
+            float width = size * Mathf.Min(1,410/(bottom-top));
+            float height = size * Mathf.Min(1,(bottom-top)/410);
+            GUI.DrawTextureWithTexCoords(new Rect(cx-width/2,cy-height/2,width,height),atlas,uv);
+        }
+
+        private void Icon(int tile, float x, float y, float size) => Art(minerals, MiningRows, tile,x,y,size);
+
+        private void Text(Rect area, string value, Color tint, int size = 16,
+            TextAnchor align = TextAnchor.MiddleLeft, bool bold = false)
         {
             label.fontSize = size;
+            label.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
             label.alignment = align;
             label.normal.textColor = tint;
             GUI.Label(area, value, label);
         }
 
-        private bool Action(Rect area, string text, bool available)
+        private bool Action(Rect area, string text, bool available, Color accent)
         {
             bool hover = area.Contains(Event.current.mousePosition);
-            Fill(area, available ? (hover ? new Color(.19f,.53f,.43f) : new Color(.105f,.36f,.3f)) :
-                new Color(.13f,.19f,.22f));
-            Text(area, text, available ? Color.white : Muted, 15, TextAnchor.MiddleCenter);
+            Fill(area, available ? (hover ? Color.Lerp(accent, Color.white, .2f) : accent) : Rule, 10);
+            Text(area,text,available ? Panel : Muted,16,TextAnchor.MiddleCenter,true);
             return GUI.Button(area, GUIContent.none, GUIStyle.none);
         }
 
@@ -123,7 +156,7 @@ namespace DestroyTheMountain.Player
             if (!open && Event.current.type != EventType.Repaint) return;
             if (label == null) label = new GUIStyle(GUI.skin.label) { padding = new RectOffset() };
             var previous = GUI.matrix;
-            float scale = Mathf.Min(1.35f, Mathf.Min(Screen.width / 960f, Screen.height / 620f));
+            float scale = Mathf.Min(1.35f, Mathf.Min(Screen.width / 1080f, Screen.height / 706f));
             if (scale <= 0) return;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale,scale,1));
             float w = Screen.width / scale, h = Screen.height / scale;
@@ -131,8 +164,8 @@ namespace DestroyTheMountain.Player
             else DrawHud(w,h,scale);
             if (Time.unscaledTime < expires)
             {
-                var bar = new Rect(w/2-206,h-62,412,39);
-                Fill(bar,Ink);
+                var bar = new Rect(w/2-206,h-48,412,36);
+                Fill(bar,Ink,10);
                 Text(bar,notice,Gold,16,TextAnchor.MiddleCenter);
             }
             GUI.matrix = previous;
@@ -140,8 +173,9 @@ namespace DestroyTheMountain.Player
 
         private void DrawHud(float w, float h, float scale)
         {
-            Fill(new Rect(22,22,248,81),Ink);
-            Text(new Rect(38,28,185,27),$"{Bag.Coins:N0} мон.",Gold,19);
+            Fill(new Rect(22,22,248,81),Ink,14);
+            Icon(7,50,42,26);
+            Text(new Rect(69,28,142,27),$"{Bag.Coins:N0} мон.",Gold,19);
             Text(new Rect(197,28,56,27),"TAB",Muted,13,TextAnchor.MiddleRight);
             Text(new Rect(38,55,218,24),$"Рюкзак    {Bag.Load:N0} / {Capacity:N0}",Color.white,15);
             Fill(new Rect(38,86,216,5),new Color(.2f,.29f,.31f));
@@ -150,7 +184,7 @@ namespace DestroyTheMountain.Player
             if (InReach)
             {
                 var prompt = new Rect(w/2-146,h*.68f,292,42);
-                Fill(prompt,Ink);
+                Fill(prompt,Ink,10);
                 Text(prompt,"[ E ]   Продажа и мастерская",Jade,17,TextAnchor.MiddleCenter);
             }
             else if (Distance < 65 || fraction > .7f)
@@ -159,7 +193,7 @@ namespace DestroyTheMountain.Player
                 float x = p.z > 0 ? Mathf.Clamp(p.x/scale,103,w-103) : p.x < Screen.width*.5f ? w-103 : 103;
                 float y = p.z > 0 ? Mathf.Clamp(h-p.y/scale,128,h-96) : h/2;
                 var marker = new Rect(x-87,y-16,174,32);
-                Fill(marker, Ink);
+                Fill(marker, Ink,10);
                 string location = $"Станция  {Distance:F0} м";
                 if (x <= 103) location = "<  " + location;
                 if (x >= w-103) location += "  >";
@@ -169,43 +203,86 @@ namespace DestroyTheMountain.Player
 
         private void DrawPack(float w, float h)
         {
-            Fill(new Rect(0,0,w,h),new Color(.013f,.04f,.05f,.52f));
-            float x = w/2-392, y = h/2-242;
-            Fill(new Rect(x,y,784,484),Ink);
-            Fill(new Rect(x,y,784,4),Jade);
-            Text(new Rect(x+28,y+20,410,40),InReach ? "Горная станция" : "Рюкзак",Color.white,26);
-            Text(new Rect(x+400,y+20,240,40),$"{Bag.Coins:N0} мон.",Gold,20,TextAnchor.MiddleRight);
-            if (Action(new Rect(x+671,y+23,85,34),"ESC   ×",true)) Close();
-            Text(new Rect(x+28,y+82,325,24),$"ДОБЫЧА      {Bag.Load} / {Capacity}",Jade,15);
-            Text(new Rect(x+412,y+82,335,24),"МАСТЕРСКАЯ",Jade,15);
-            Fill(new Rect(x+383,y+84,1,359),new Color(.18f,.31f,.32f));
+            Fill(new Rect(0,0,w,h),new Color(.01f,.035f,.055f,.57f));
+            float x = w/2-506, y = h/2-294;
+            Fill(new Rect(x-3,y+6,1018,592),new Color(0,0,0,.26f),26);
+            Fill(new Rect(x,y,1012,588),Panel,24);
+            Icon(8,x+59,y+48,70);
+            Text(new Rect(x+105,y+12,440,36),InReach ? "Горная станция" : "Снаряжение",
+                Color.white,28,TextAnchor.MiddleLeft,true);
+            Text(new Rect(x+106,y+49,510,25),InReach ? "Продажа добычи и улучшения" :
+                $"До станции {Distance:F0} м  ·  подойди, чтобы торговать",Muted,15);
+            Fill(new Rect(x+701,y+22,185,46),Card,23);
+            Icon(7,x+730,y+45,34);
+            Text(new Rect(x+751,y+22,116,46),$"{Bag.Coins:N0}",Gold,Bag.Coins<100000000 ? 21 : 15,TextAnchor.MiddleRight,true);
+            if (Action(new Rect(x+906,y+22,81,46),"ESC   ×",false,Jade)) Close();
+            Fill(new Rect(x+24,y+91,964,1),Rule);
+            DrawCargo(x+26,y+110);
+            Text(new Rect(x+386,y+110,285,30),"Мастерская",Color.white,21,TextAnchor.MiddleLeft,true);
+            bool complete = Bag.NextCost(Upgrade.Head,Rules) == 0 && Bag.NextCost(Upgrade.Speed,Rules) == 0 &&
+                Bag.NextCost(Upgrade.Pack,Rules) == 0;
+            string hint = complete ? "Все улучшения открыты" : InReach ? "Нажми на карточку для покупки" : "Покупка на станции";
+            Text(new Rect(x+663,y+110,320,30),hint,Muted,14,TextAnchor.MiddleRight);
+            for (int i = 0; i < 3; i++) DrawUpgrade((Upgrade)i,x+386+i*204,y+158);
+        }
+
+        private void DrawCargo(float x, float y)
+        {
+            Text(new Rect(x,y,161,30),"Добыча",Color.white,21,TextAnchor.MiddleLeft,true);
+            Text(new Rect(x+160,y,164,30),$"{Bag.Load:N0} / {Capacity:N0}",Jade,16,TextAnchor.MiddleRight,true);
+            Fill(new Rect(x,y+40,324,6),Rule,3);
+            float ratio = Mathf.Clamp01((float)Bag.Load / Capacity);
+            if (ratio > 0) Fill(new Rect(x,y+40,324*ratio,6),ratio > .9f ? Gold : Jade,3);
             for (int i = 0; i < Names.Length; i++)
             {
-                float row = y+120+i*38;
+                float row = y+57+i*48;
                 var kind = (Mineral)i;
-                Text(new Rect(x+28,row,120,28),Names[i],Bag.Amount(kind)>0 ? Color.white : Muted);
-                Text(new Rect(x+148,row,120,28),$"{Bag.Amount(kind)} × {Rules.Price(kind)}",Muted,15,TextAnchor.MiddleRight);
-                Text(new Rect(x+275,row,80,28),$"{(long)Bag.Amount(kind)*Rules.Price(kind):N0}",Gold,15,TextAnchor.MiddleRight);
+                int count = Bag.Amount(kind), price = Rules.Price(kind);
+                Icon(i,x+20,row+21,42);
+                Text(new Rect(x+49,row,109,42),Names[i],count>0 ? Color.white : Muted,16);
+                Text(new Rect(x+151,row,90,42),$"{count} × {price}",Muted,count<10000 ? 14 : 11,TextAnchor.MiddleRight);
+                Text(new Rect(x+246,row,78,42),$"{(long)count*price:N0}",count>0 ? Gold : Muted,15,TextAnchor.MiddleRight,true);
             }
-            for (int i = 0; i < 3; i++)
+            string sale = InReach ? $"[ R ]   Продать за {Bag.Value(Rules):N0} мон." : $"Стоимость   {Bag.Value(Rules):N0} мон.";
+            if (Action(new Rect(x,y+405,324,48),sale,InReach && Bag.Load>0,Gold) && InReach) Sell();
+        }
+
+        private void DrawUpgrade(Upgrade item, float x, float y)
+        {
+            int i = (int)item, level = Bag.Level(item), price = Bag.NextCost(item,Rules);
+            bool max = price == 0;
+            bool available = InReach && !max && Bag.Coins >= price;
+            var area = new Rect(x,y,192,405);
+            bool hover = area.Contains(Event.current.mousePosition);
+            float age = Time.unscaledTime - purchaseTime;
+            bool fresh = purchased == i && age < 1.4f;
+            var accent = Accents[i];
+            Fill(area, fresh || hover ? accent : Rule,16);
+            Fill(new Rect(x+2,y+2,188,401),Card,15);
+            Fill(new Rect(x+4,y+4,184,199),new Color(.039f,.157f,.208f),13);
+            int tier = Mathf.Clamp(max || fresh ? level : level+1, 1, 3);
+            float pulse = fresh ? Mathf.Sin(Mathf.Clamp01(age/.5f)*Mathf.PI)*8 : 0;
+            Art(tools,UpgradeRows,i*3+tier-1,x+96,y+102,167+pulse+(hover ? 4 : 0));
+            for (int dot=0; dot<3; dot++)
+                Fill(new Rect(x+23+50*dot,y+198,46,5), dot < level ? accent : Rule,2);
+            Text(new Rect(x+10,y+216,172,30),Upgrades[i],Color.white,20,TextAnchor.MiddleCenter,true);
+            string status = fresh ? $"Уровень {level} открыт!" : max ? "Максимум" : $"Ур. {level}   →   {level+1}";
+            Text(new Rect(x+8,y+250,176,24),status,accent,15,TextAnchor.MiddleCenter,true);
+            bool current = fresh || max;
+            string benefit = item == Upgrade.Head ? (current ? $"Радиус ×{Bag.RadiusFactor:F2}" : "+22% радиуса") :
+                item == Upgrade.Speed ? (current ? $"Темп ×{Bag.SpeedFactor:F1}" : "+40% к темпу") : "Вместимость";
+            string detail = item == Upgrade.Head ? (current ? $"Сила ×{Bag.StrengthFactor:F2}" : "+25% силы") : item == Upgrade.Speed ? "ударов" :
+                current ? $"{Capacity:N0} ед." : $"{Capacity:N0} → {Capacity*2:N0}";
+            Text(new Rect(x+8,y+283,176,22),benefit,Muted,15,TextAnchor.MiddleCenter);
+            Text(new Rect(x+8,y+304,176,22),detail,Muted,15,TextAnchor.MiddleCenter);
+            Fill(new Rect(x+12,y+345,168,46), available ? accent : Rule,10);
+            string action = max ? "Улучшено" : fresh ? $"Далее  {price:N0} мон." : $"[{i+1}]   {price:N0} мон.";
+            Text(new Rect(x+12,y+345,168,46),action,available ? Panel : Muted,15,TextAnchor.MiddleCenter,true);
+            if (GUI.Button(area,GUIContent.none,GUIStyle.none))
             {
-                float row = y+119+i*88;
-                var item = (Upgrade)i;
-                int cost = Bag.NextCost(item,Rules);
-                Text(new Rect(x+412,row,216,28),$"{Upgrades[i]}   ·   ур. {Bag.Level(item)}",Color.white,17);
-                string benefit = i == 0 ? "+22% радиуса, +25% силы" : i == 1 ? "+40% к темпу ударов" : "Вдвое больше места";
-                Text(new Rect(x+412,row+30,230,25),benefit,Muted,14);
-                string price = cost == 0 ? "Макс." : $"[{i+1}]  {cost:N0}";
-                if (Action(new Rect(x+650,row+5,106,42),price,InReach && cost > 0 && Bag.Coins>=cost))
-                {
-                    if (InReach) Buy(item);
-                    else Notify("Улучшения доступны на станции");
-                }
+                if (InReach) Buy(item);
+                else Notify("Улучшения доступны на станции");
             }
-            string sale = InReach ? $"[ R ]   Продать всё за {Bag.Value(Rules):N0} мон." : $"Стоимость   {Bag.Value(Rules):N0} мон.";
-            if (Action(new Rect(x+28,y+405,327,48),sale,InReach && Bag.Load>0) && InReach) Sell();
-            Text(new Rect(x+412,y+403,350,48), InReach ? "Улучшения действуют сразу" :
-                $"До станции {Distance:F0} м  ·  продажа и улучшения",Muted,15);
         }
     }
 }
