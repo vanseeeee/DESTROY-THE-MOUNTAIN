@@ -24,9 +24,11 @@ Create a fresh prototype scene for the station, new HUD and inventory. Older sce
 | Esc | Close the panel |
 | F5 | Save terrain, money, cargo and upgrades |
 
-Click an illustrated card at the station or use its number key. The card briefly displays the purchased item and its total stats, then previews the next tier. The inventory and equipment atlases live in `Assets/Resources/Station`.
+Click an illustrated card at the station or use its number key. The card briefly displays the purchased item and its total stats, then previews the next tier. Prices, sale totals and balances show the amount followed by a coin. The inventory, equipment and coin artwork live in `Assets/Resources/Station`.
 
-Exposed coal, iron, gold, diamonds and purple crystals grow in batches on the remaining rock. They are visual indicators. Aim at the underlying wall to mine. Only the terrain has collision. Replaying a save reconstructs the deposits from the edited field and seed. Existing scenes with the trading panel and Strata shader pick up these visuals automatically.
+Look for single glowing crystals on the slopes and freshly dug walls. Aim at the base to mine the underlying rock. Each pocket can display one marker per mineral per chunk. Only the terrain has collision. Rare shallow samples now yield iron or gold. Diamond and purple crystal still require depth.
+
+MountainBake v3 caches surface outcrops and terrain. A scene with an older cache builds both at runtime until you use **Tools > Destroy the Mountain > Create Prototype Scene** to prepare a new scene. This can slow down startup in older scenes. Excavation saves and the existing inventory remain compatible. Newly exposed ore is reconstructed from the edited field and seed.
 
 One newly emptied solid sample grants one inventory unit. A swing that would exceed capacity is rejected before changing the terrain. Higher overburden unlocks richer ore. Inspect **Destructible Mountain → Balance** to adjust the seven sale prices, initial pack size and three price lists. Default pack capacity is 180. Each upgrade track has three levels. A head level adds 22% of base radius and 25% of base strength, a speed level adds 40% of base swing frequency, and a pack level doubles capacity.
 

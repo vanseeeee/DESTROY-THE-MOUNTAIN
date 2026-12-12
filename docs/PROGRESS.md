@@ -71,3 +71,11 @@ The host should validate reach and tool cooldown, assign a sequence number and b
 - [x] Added deterministic, faceted coal, iron, gold, diamond and crystal clusters. A single reusable visual mesh per affected chunk keeps decorations out of the collision and reward paths. The mining and save formats are unchanged.
 - [x] A temporary .NET 8 harness with substitute Unity APIs exercised the panel hotkeys, sale, upgrade cap, save and recovery paths. After 263 scripted digs it found 14 ore batches with 58,905 triangles. Restoring those digs reproduced the same vertex positions, colors, UVs and indices. Excavating a complete chunk removed its batch. Roslyn parsed all 20 C# files as C# 9 with UNITY_EDITOR enabled.
 - [ ] Run both updated Play Mode checks in Unity 6.6. Inspect atlas import, Cyrillic text, pointer interaction, shader compilation, highlights and clipping at sharp cuts. Measure mesh memory and dig cost in longer sessions.
+
+## Single crystals and coin prices
+
+- [x] Replaced ore clusters and wall tinting with a single faceted marker per mineral pocket within each chunk. The crystal shader adds emission along edges and tips. No extra light sources or colliders are created.
+- [x] Surface samples in the top 1.8 m have a 1/512 chance of iron or gold, with gold accounting for 1/8 of these outcrops. Coal can emerge on steep faces. MountainBake v3 stores initial ore meshes. Earlier caches trigger runtime generation. The save format is unchanged.
+- [x] Prices, balances and transaction messages use a transparent gold coin. The inventory stacks large rows. See [offline previews](previews/README.md).
+- [x] In a temporary .NET harness using substitute engine APIs and noise, seed 42 produced 1,773 surface markers. After 263 scripted digs the full field had 763 ore batches and 33,480 ore triangles. A 150-position route activated at most 29 batches simultaneously. Reload reproduced positions, colors, UVs and indices. Checks also covered neutral wall colors, mining one visible iron and one gold outcrop, clearing a chunk, immutable baked data, trade, upgrade limits, old saves and backup recovery. The C# 9 syntax check covered all 20 files.
+- [ ] Run the expanded tunnel and mining checks in Unity 6.6. Check actual shader output, near-wall camera interaction, cache serialization, menu scaling and frame times on Windows.
