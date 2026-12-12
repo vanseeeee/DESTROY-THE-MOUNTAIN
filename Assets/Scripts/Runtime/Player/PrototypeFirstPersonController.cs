@@ -13,15 +13,32 @@ namespace DestroyTheMountain.Player
         [SerializeField] private float jumpHeight = 1.2f;
         private CharacterController controller;
         [SerializeField] private float pitch = -14f;
+        [SerializeField, Range(0, .05f)] private float impactMotion = .023f;
         private float verticalSpeed;
+        private float impactAt = -1;
+        private Vector3 eye;
 
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
             if (!playerCamera) playerCamera = GetComponentInChildren<Camera>();
-            if (playerCamera) playerCamera.nearClipPlane = .03f;
+            if (playerCamera)
+            {
+                playerCamera.nearClipPlane = .03f;
+                eye = playerCamera.transform.localPosition;
+            }
             controller.radius = Mathf.Max(controller.radius, .4f);
             Cursor.lockState = CursorLockMode.Locked;
+        }
+
+        public void Kick() => impactAt = Time.time;
+
+        private void LateUpdate()
+        {
+            if (!playerCamera) return;
+            float t = Mathf.Clamp01((Time.time - impactAt) / .145f);
+            float offset = impactMotion * (1 - t) * (1 - t) * Mathf.Cos(10 * t);
+            playerCamera.transform.localPosition = eye + new Vector3(0, offset * .55f, -offset);
         }
 
         private void Update()

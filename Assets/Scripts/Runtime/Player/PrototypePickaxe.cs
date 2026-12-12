@@ -15,9 +15,10 @@ namespace DestroyTheMountain.Player
         private bool pendingHit;
         private float nextDigAt, swingAt = -100f;
         private Transform tool;
-        private Material wood, steel, dust, glove;
+        private Material wood, steel, glove;
         private Mesh headMesh;
-        private ParticleSystem impact;
+        private RockImpact impact;
+        private PrototypeFirstPersonController motor;
         private readonly Vector3 rest = new Vector3(.32f,-.25f,.76f);
 
         private void Awake()
@@ -34,42 +35,32 @@ namespace DestroyTheMountain.Player
             tool = new GameObject("Prototype Pickaxe Viewmodel").transform;
             tool.SetParent(playerCamera.transform,false);
             tool.localPosition = rest;
-            if (!viewmodelPrefab) viewmodelPrefab = Resources.Load<GameObject>("Tools/Pickaxe");
+            bool useBundledModel = !viewmodelPrefab;
+            if (useBundledModel) viewmodelPrefab = Resources.Load<GameObject>("Tools/Pickaxe");
             if (viewmodelPrefab)
             {
                 var model = Instantiate(viewmodelPrefab, tool, false);
                 foreach (var col in model.GetComponentsInChildren<Collider>()) col.enabled = false;
-                foreach (var rend in model.GetComponentsInChildren<Renderer>()) rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                foreach (var rend in model.GetComponentsInChildren<Renderer>())
+                {
+                    rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    if (!useBundledModel) continue;
+                    var materials = rend.sharedMaterials;
+                    for (int i = 0; i < materials.Length; i++)
+                        materials[i] = materials[i] && materials[i].name.Contains("Steel") ? steel : wood;
+                    rend.sharedMaterials = materials;
+                }
             }
             else
             {
-            Part(PrimitiveType.Cylinder, new Vector3(0,.04f,0), new Vector3(.034f,.31f,.034f), Quaternion.identity,wood);
-            Part(PrimitiveType.Cylinder, new Vector3(0,.30f,0), new Vector3(.052f,.045f,.052f), Quaternion.identity,steel);
-            BuildHead();
-            Part(PrimitiveType.Capsule,new Vector3(.015f,-.19f,-.025f),new Vector3(.105f,.075f,.09f),Quaternion.Euler(0,0,18),glove);
-            Part(PrimitiveType.Capsule,new Vector3(.07f,-.31f,-.055f),new Vector3(.12f,.16f,.11f),Quaternion.Euler(0,0,25),glove);
+                Part(PrimitiveType.Cylinder, new Vector3(0,.04f,0), new Vector3(.034f,.31f,.034f), Quaternion.identity,wood);
+                Part(PrimitiveType.Cylinder, new Vector3(0,.30f,0), new Vector3(.052f,.045f,.052f), Quaternion.identity,steel);
+                BuildHead();
+                Part(PrimitiveType.Capsule,new Vector3(.015f,-.19f,-.025f),new Vector3(.105f,.075f,.09f),Quaternion.Euler(0,0,18),glove);
+                Part(PrimitiveType.Capsule,new Vector3(.07f,-.31f,-.055f),new Vector3(.12f,.16f,.11f),Quaternion.Euler(0,0,25),glove);
             }
-            var fx = new GameObject("Rock Impact FX");
-            fx.transform.SetParent(transform,false);
-            impact = fx.AddComponent<ParticleSystem>();
-            impact.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main = impact.main;
-            main.loop = false; main.playOnAwake = false;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(.25f,.65f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(1.5f,4f);
-            main.startSize = new ParticleSystem.MinMaxCurve(.035f,.12f);
-            main.startColor = new Color(.64f,.55f,.43f);
-            main.gravityModifier = .65f; main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = 256;
-            var emission = impact.emission; emission.enabled = false;
-            var shape = impact.shape; shape.enabled = false;
-            dust = new Material(shader) { color = Color.white };
-            var renderer = impact.GetComponent<ParticleSystemRenderer>();
-            renderer.renderMode = ParticleSystemRenderMode.Mesh;
-            var temporary = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            renderer.mesh = temporary.GetComponent<MeshFilter>().sharedMesh;
-            Destroy(temporary);
-            renderer.sharedMaterial = dust;
+            impact = new RockImpact(transform, shader);
+            motor = GetComponent<PrototypeFirstPersonController>();
         }
 
         private void BuildHead()
@@ -129,11 +120,11 @@ namespace DestroyTheMountain.Player
             if (tool)
             {
                 float t = Mathf.Clamp01((Time.time-swingAt)/Mathf.Max(.01f,cooldown));
-                float strike = t < .25f ? Mathf.Lerp(0f,-.35f,t/.25f) :
-                    t < .55f ? Mathf.Lerp(-.35f,1f,(t-.25f)/.30f) :
-                    Mathf.Lerp(1f,0f,(t-.55f)/.45f);
+                float strike = t < .25f ? Mathf.SmoothStep(0f,-.35f,t/.25f) :
+                    t < .55f ? Mathf.SmoothStep(-.35f,1f,(t-.25f)/.30f) :
+                    Mathf.SmoothStep(1f,0f,(t-.55f)/.45f);
                 tool.localPosition = rest + new Vector3(-.13f,.025f,.17f)*strike;
-                tool.localRotation = Quaternion.Slerp(Quaternion.Euler(-12f, -65f, -22f), Quaternion.Euler(24f, -8f, 0f), Mathf.Clamp01(strike));
+                tool.localRotation = Quaternion.SlerpUnclamped(Quaternion.Euler(-12f, -65f, -22f), Quaternion.Euler(24f, -8f, 0f), strike);
             }
             if (Cursor.lockState != CursorLockMode.Locked) { pendingHit = false; return; }
             if (pendingHit && Time.time >= swingAt + Mathf.Max(.01f,cooldown)*.55f)
@@ -155,17 +146,8 @@ namespace DestroyTheMountain.Player
                 hit.collider.GetComponentInParent<DestructibleMountain>() is DestructibleMountain mountain)
             {
                 mountain.ApplyDig(new DigCommand(hit.point,digRadius,digStrength));
-                if (impact)
-                {
-                    for (int i=0;i<16;i++)
-                    {
-                        var particle = new ParticleSystem.EmitParams {
-                            position = hit.point + hit.normal*.05f,
-                            velocity = hit.normal*Random.Range(1f,3f)+Random.insideUnitSphere*2f
-                        };
-                        impact.Emit(particle,1);
-                    }
-                }
+                impact.Play(hit.point, hit.normal);
+                if (motor) motor.Kick();
             }
         }
 
@@ -186,11 +168,10 @@ namespace DestroyTheMountain.Player
         private void OnDestroy()
         {
             if (tool) Destroy(tool.gameObject);
-            if (impact) Destroy(impact.gameObject);
+            impact?.Dispose();
             if (headMesh) Destroy(headMesh);
             if (wood) Destroy(wood);
             if (steel) Destroy(steel);
-            if (dust) Destroy(dust);
             if (glove) Destroy(glove);
         }
     }
