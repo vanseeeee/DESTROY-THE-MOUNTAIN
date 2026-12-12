@@ -47,6 +47,9 @@ namespace DestroyTheMountain.Editor
             var mountainMaterial = MakeMaterial("Strata", "Mountain/Strata", Color.white);
             var serialized = new SerializedObject(component);
             serialized.FindProperty("surfaceMaterial").objectReferenceValue = mountainMaterial;
+            var path = AssetDatabase.GenerateUniqueAssetPath(folder + "/Mountain.asset");
+            var bake = MountainBake.Create(serialized.FindProperty("seed").intValue, path);
+            serialized.FindProperty("bake").objectReferenceValue = bake;
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             var player = new GameObject("Player");
@@ -64,6 +67,8 @@ namespace DestroyTheMountain.Editor
             cameraObject.AddComponent<AudioListener>();
             player.AddComponent<PrototypeFirstPersonController>();
             player.AddComponent<PrototypePickaxe>();
+            component.SetObserver(player.transform);
+            EditorUtility.SetDirty(component);
 
             EditorSceneManager.SaveScene(scene, AssetDatabase.GenerateUniqueAssetPath(folder + "/Prototype.unity"));
             Selection.activeObject = player;

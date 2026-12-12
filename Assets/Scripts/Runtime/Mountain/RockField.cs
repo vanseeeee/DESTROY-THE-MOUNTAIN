@@ -9,7 +9,8 @@ namespace DestroyTheMountain.Mountain
         private const int N = Resolution;
         private const int Width = Across * N;
         private const int Depth = Layers * N;
-        private readonly float[,] heights = new float[Width + 1, Width + 1];
+        private readonly float[] heights;
+        internal float[] Heights => heights;
         private readonly sbyte[][] pages = new sbyte[Across * Layers * Across][];
         public int InitialSamples { get; }
         public int RemovedSamples { get; private set; }
@@ -17,24 +18,41 @@ namespace DestroyTheMountain.Mountain
 
         public RockField(int seed)
         {
+            heights = new float[(Width + 1) * (Width + 1)];
             int total = 0;
             for (int z = 0; z <= Width; z++)
             for (int x = 0; x <= Width; x++)
             {
                 float height = Height(x * Spacing - HalfWidth, z * Spacing - HalfWidth, seed) / Spacing;
-                heights[x,z] = height;
+                heights[z * (Width + 1) + x] = height;
                 total += Mathf.Max(0, Mathf.CeilToInt(height));
             }
             InitialSamples = total;
         }
 
-        public void SurfaceRange(int cx, int cz, out int bottom, out int top)
+        internal RockField(float[] baseHeights, int initialSamples)
+        {
+            heights = baseHeights;
+            InitialSamples = initialSamples;
+        }
+
+        internal System.Collections.Generic.IEnumerable<Vector3Int> SurfaceChunks()
+        {
+            for (int z = 0; z < Across; z++)
+            for (int x = 0; x < Across; x++)
+            {
+                SurfaceRange(x, z, out int bottom, out int top);
+                for (int y = bottom; y <= top; y++) yield return new Vector3Int(x,y,z);
+            }
+        }
+
+        private void SurfaceRange(int cx, int cz, out int bottom, out int top)
         {
             float low = Depth, high = 0;
             for (int z = Mathf.Max(0, cz*N-1); z <= (cz+1)*N; z++)
             for (int x = Mathf.Max(0, cx*N-1); x <= (cx+1)*N; x++)
             {
-                float h = heights[x,z];
+                float h = heights[z * (Width + 1) + x];
                 low = Mathf.Min(low, h);
                 high = Mathf.Max(high, h);
             }
@@ -48,7 +66,7 @@ namespace DestroyTheMountain.Mountain
         // Zero in a page means untouched. A narrow signed band smooths steep faces.
         private int Original(int x, int y, int z)
         {
-            float d = (heights[x,z] - y) * 54;
+            float d = (heights[z * (Width + 1) + x] - y) * 54;
             return d > 0 ? Mathf.Clamp((int)d, 1, 127) : Mathf.Clamp((int)d, -127, -1);
         }
 
