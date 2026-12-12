@@ -12,7 +12,9 @@ namespace DestroyTheMountain.Mountain
         [SerializeField] private int seed = 42;
         [SerializeField] private Material surfaceMaterial;
 
-        private readonly Dictionary<Vector3Int, float> edits = new Dictionary<Vector3Int, float>();
+        // Shared samples plus a one-cell halo for normals at the world boundary.
+        private float[,,] field;
+        private readonly HashSet<Vector3Int> dirty = new HashSet<Vector3Int>();
         private readonly Dictionary<Vector3Int, Chunk> chunks = new Dictionary<Vector3Int, Chunk>();
         private Vector3 localMin;
         private struct Chunk { public GameObject GameObject; public MeshFilter Filter; public MeshCollider Collider; public Mesh Mesh; }
@@ -23,6 +25,18 @@ namespace DestroyTheMountain.Mountain
         {
             Clear();
             localMin = -new Vector3(chunkCounts.x, 0f, chunkCounts.z) * (chunkResolution * voxelSize * .5f);
+            if (field == null)
+            {
+                Vector3Int size = chunkCounts * chunkResolution;
+                field = new float[size.x + 3, size.y + 3, size.z + 3];
+                for (int x = -1; x <= size.x + 1; x++)
+                for (int z = -1; z <= size.z + 1; z++)
+                {
+                    float height = MountainDensity.Height(localMin.x + x * voxelSize, localMin.z + z * voxelSize, seed);
+                    for (int y = -1; y <= size.y + 1; y++)
+                        field[x + 1, y + 1, z + 1] = MountainDensity.Sample(height, y * voxelSize, voxelSize);
+                }
+            }
             for (int x = 0; x < chunkCounts.x; x++)
             for (int y = 0; y < chunkCounts.y; y++)
             for (int z = 0; z < chunkCounts.z; z++)
@@ -42,7 +56,7 @@ namespace DestroyTheMountain.Mountain
 
         public void ApplyDig(DigCommand command)
         {
-            if (command.Strength <= 0f) return;
+            if (field == null || command.Strength <= 0f) return;
             Vector3 localCenter = transform.InverseTransformPoint(command.Center);
             // World-aligned grids and uniform object scale only; see docs.
             float radius = command.Radius;
@@ -50,7 +64,7 @@ namespace DestroyTheMountain.Mountain
             Vector3Int max = SampleIndex(localCenter + Vector3.one * radius);
             min = Vector3Int.Max(min, Vector3Int.zero);
             max = Vector3Int.Min(max, chunkCounts * chunkResolution);
-            HashSet<Vector3Int> dirty = new HashSet<Vector3Int>();
+            dirty.Clear();
             for (int x = min.x; x <= max.x; x++)
             for (int y = Mathf.Max(0, min.y); y <= max.y; y++)
             for (int z = min.z; z <= max.z; z++)
@@ -60,15 +74,16 @@ namespace DestroyTheMountain.Mountain
                 float distance = Vector3.Distance(position, localCenter);
                 if (distance > radius) continue;
                 float delta = command.Strength * (1f - distance / radius);
-                edits.TryGetValue(sampleId, out float existing);
-                edits[sampleId] = existing - delta;
-                var owner = new Vector3Int(Mathf.FloorToInt((float)x / chunkResolution),
-                    Mathf.FloorToInt((float)y / chunkResolution), Mathf.FloorToInt((float)z / chunkResolution));
-                for (int dx = x % chunkResolution == 0 ? -1 : 0; dx <= 0; dx++)
-                for (int dy = y % chunkResolution == 0 ? -1 : 0; dy <= 0; dy++)
-                for (int dz = z % chunkResolution == 0 ? -1 : 0; dz <= 0; dz++)
+                ref float density = ref field[x + 1, y + 1, z + 1];
+                float next = Mathf.Max(-voxelSize, density - delta);
+                if (next >= density) continue;
+                density = next;
+                // Include one extra sample for central differences across seams.
+                for (int cx = (x - 2) / chunkResolution; cx <= (x + 1) / chunkResolution; cx++)
+                for (int cy = (y - 2) / chunkResolution; cy <= (y + 1) / chunkResolution; cy++)
+                for (int cz = (z - 2) / chunkResolution; cz <= (z + 1) / chunkResolution; cz++)
                 {
-                    var key = owner + new Vector3Int(dx,dy,dz);
+                    var key = new Vector3Int(cx, cy, cz);
                     if (chunks.ContainsKey(key)) dirty.Add(key);
                 }
             }
@@ -86,22 +101,10 @@ namespace DestroyTheMountain.Mountain
         private Vector3 SamplePosition(Vector3Int index) => localMin +
             new Vector3(index.x, index.y, index.z) * voxelSize;
 
-        private float Sample(Vector3 position)
-        {
-            Vector3Int id = new Vector3Int(
-                Mathf.RoundToInt((position.x - localMin.x) / voxelSize),
-                Mathf.RoundToInt((position.y - localMin.y) / voxelSize),
-                Mathf.RoundToInt((position.z - localMin.z) / voxelSize));
-            edits.TryGetValue(id, out float edit);
-            Vector3 gridPosition = SamplePosition(id);
-            return MountainDensity.Evaluate(gridPosition, seed) + edit;
-        }
-
         private void Rebuild(Vector3Int index)
         {
             Chunk chunk = chunks[index];
-            Vector3 origin = ChunkOrigin(index);
-            Mesh mesh = IsoSurfaceBuilder.Build(origin, chunkResolution, voxelSize, Sample);
+            Mesh mesh = IsoSurfaceBuilder.Build(index * chunkResolution, chunkResolution, voxelSize, field);
             chunk.Collider.sharedMesh = null;
             chunk.Filter.sharedMesh = mesh;
             chunk.Collider.sharedMesh = mesh.vertexCount > 0 ? mesh : null;

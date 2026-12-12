@@ -4,16 +4,36 @@ namespace DestroyTheMountain.Mountain
 {
     public static class MountainDensity
     {
-        // Positive = solid, negative = empty.
-        public static float Evaluate(Vector3 p, int seed)
+        // Overlapping glacial peaks, tapering into the meadow before the grid edge.
+        public static float Height(float x, float z, int seed)
         {
-            float normalizedX = p.x / 27f;
-            float normalizedZ = p.z / 27f;
-            float radial = Mathf.Sqrt(normalizedX * normalizedX + normalizedZ * normalizedZ);
-            float mountainHeight = 2f + 27f * Mathf.Pow(Mathf.Clamp01(1f - radial), 1.5f);
-            float ridges = (Mathf.PerlinNoise((p.x + seed) * 0.055f, (p.z + seed) * 0.055f) - .5f) * 5f;
-            mountainHeight += ridges * Mathf.Clamp01(1.3f - radial);
-            return Mathf.Min(mountainHeight - p.y, (28f - Mathf.Abs(p.x)), (28f - Mathf.Abs(p.z)));
+            float broad = Mathf.PerlinNoise((x + seed) * .09f, (z - seed) * .09f) - .5f;
+            float detail = Mathf.PerlinNoise((x - seed) * .24f, (z + seed) * .24f) - .5f;
+            float u = x + 3f * broad;
+            float v = z + 2f * detail;
+            float crest = Peak(u + 4, v - 4, 17, 20, 35);
+            crest = Blend(crest, Peak(u - 9, v, 12, 19, 26));
+            crest = Blend(crest, Peak(u + 11, v + 6, 12, 14, 19));
+            float skirt = 27f - Mathf.Sqrt(x * x + z * z);
+            float height = Mathf.Max(crest, skirt * .65f) + 5f * broad + 1.6f * detail;
+            return Mathf.Min(height, (skirt + 2f * broad) * 1.6f);
         }
+
+        private static float Peak(float x, float z, float width, float depth, float height)
+        {
+            x /= width;
+            z /= depth;
+            return height * (1f - Mathf.Sqrt(.009f + x * x + z * z));
+        }
+
+        private static float Blend(float a, float b)
+        {
+            float overlap = Mathf.Max(0, 4f - Mathf.Abs(a - b));
+            return Mathf.Max(a, b) + overlap * overlap / 16f;
+        }
+
+        // Bound both sides of the surface so a strike works even under a tall roof.
+        public static float Sample(float height, float y, float spacing) =>
+            Mathf.Clamp(height - y, -spacing, spacing);
     }
 }

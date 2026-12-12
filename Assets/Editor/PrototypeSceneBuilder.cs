@@ -13,10 +13,21 @@ namespace DestroyTheMountain.Editor
         [MenuItem("Tools/Destroy the Mountain/Create Prototype Scene")]
         public static void Create()
         {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            if (!GraphicsSettings.currentRenderPipeline)
+            {
+                Debug.LogError("Assign a URP asset in Graphics settings before creating the scene.");
+                return;
+            }
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var lightObject = new GameObject("Sun");
             var sun = lightObject.AddComponent<Light>();
             sun.type = LightType.Directional;
+            sun.shadows = LightShadows.Soft;
+            RenderSettings.fog = true;
+            RenderSettings.fogColor = new Color(.73f, .84f, .92f);
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogDensity = .009f;
             sun.intensity = 1.6f;
             sun.color = new Color(1f, .91f, .76f);
             lightObject.transform.rotation = Quaternion.Euler(42f, -35f, 0f);
@@ -28,11 +39,11 @@ namespace DestroyTheMountain.Editor
             ground.name = "Prototype Ground";
             ground.transform.localScale = Vector3.one * 12f;
             var groundRenderer = ground.GetComponent<Renderer>();
-            groundRenderer.sharedMaterial = MakeMaterial(new Color(.29f, .53f, .24f));
+            groundRenderer.sharedMaterial = MakeMaterial("Meadow", "Universal Render Pipeline/Lit", new Color(.48f, .69f, .31f));
 
             var mountain = new GameObject("Destructible Mountain");
             var component = mountain.AddComponent<DestructibleMountain>();
-            var mountainMaterial = MakeMaterial(new Color(.58f, .54f, .5f));
+            var mountainMaterial = MakeMaterial("Strata", "Mountain/Strata", Color.white);
             var serialized = new SerializedObject(component);
             serialized.FindProperty("surfaceMaterial").objectReferenceValue = mountainMaterial;
             serialized.ApplyModifiedPropertiesWithoutUndo();
@@ -54,18 +65,21 @@ namespace DestroyTheMountain.Editor
 
             var folder = "Assets/Scenes";
             if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder("Assets", "Scenes");
-            EditorSceneManager.SaveScene(scene, folder + "/Prototype.unity");
+            EditorSceneManager.SaveScene(scene, AssetDatabase.GenerateUniqueAssetPath(folder + "/Prototype.unity"));
             Selection.activeObject = player;
             Debug.Log("Prototype scene created. Press Play to test terrain digging.");
         }
 
-        private static Material MakeMaterial(Color color)
+        private static Material MakeMaterial(string name, string shaderName, Color color)
         {
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (!shader) shader = Shader.Find("Standard");
-            var material = new Material(shader);
-            material.color = color;
+            string path = $"Assets/{name}.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material) return material;
+            material = new Material(Shader.Find(shaderName));
+            if (material.HasProperty("_BaseColor")) material.color = color;
+            AssetDatabase.CreateAsset(material, path);
             return material;
         }
     }
 }
+#endif

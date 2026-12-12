@@ -3,10 +3,10 @@
 Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain game.
 
 ## Bootstrap
-1. In Unity Hub, create a **Universal 3D (URP)** project using Unity 6.6.
-2. Copy this repository's `Assets` and `Packages` contents into the project (or clone this repository and open it in Unity Hub).
-3. Once scripts compile, select **Tools > Destroy the Mountain > Create Prototype Scene**.
-4. Open `Assets/Scenes/Prototype.unity` and press Play.
+1. Open the clone with Unity 6000.6.0f1. Let Package Manager finish. Enable Input System Package (New) or Both in Player settings and restart if prompted.
+2. For a fresh clone create a URP asset with a Universal Renderer (Assets > Create > Rendering). Assign it in Project Settings > Graphics as the default render pipeline. Check for Quality overrides and enable main light shadows.
+3. Select **Tools > Destroy the Mountain > Create Prototype Scene**. Each run saves a new scene in Assets/Scenes. Press Play in the newly created scene.
+4. Optional in Play Mode: **Tools > Destroy the Mountain > Test tunnel (Play Mode)**. Check Console for initial collision, a clear path after excavation and elapsed time. This stress test runs all digs in one frame.
 
 Controls: WASD move, mouse look, Shift sprint, Space jump, left mouse button dig, Escape unlock pointer, left click lock pointer again.
 

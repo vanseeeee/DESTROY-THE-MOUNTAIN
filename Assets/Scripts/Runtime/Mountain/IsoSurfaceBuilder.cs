@@ -17,25 +17,31 @@ namespace DestroyTheMountain.Mountain
             {0,3,7,6}, {0,7,4,6}, {0,4,5,6}
         };
 
-        public static Mesh Build(Vector3 origin, int resolution, float spacing, System.Func<Vector3, float> sample)
+        public static Mesh Build(Vector3Int offset, int resolution, float spacing, float[,,] field)
         {
             var vertices = new List<Vector3>(resolution * resolution * 12);
             var triangles = new List<int>(resolution * resolution * 18);
             Vector3[] points = new Vector3[8];
             float[] values = new float[8];
+            int[] inside = new int[4], outside = new int[4];
+            int ox = offset.x + 1, oy = offset.y + 1, oz = offset.z + 1;
             for (int z = 0; z < resolution; z++)
             for (int y = 0; y < resolution; y++)
             for (int x = 0; x < resolution; x++)
             {
+                int solid = 0;
                 for (int c = 0; c < 8; c++)
                 {
+                    int px = x + CubeCorners[c,0], py = y + CubeCorners[c,1], pz = z + CubeCorners[c,2];
+                    values[c] = field[ox + px, oy + py, oz + pz];
+                    if (values[c] > 0) solid++;
+                }
+                if (solid == 0 || solid == 8) continue;
+                for (int c = 0; c < 8; c++)
                     points[c] = new Vector3(x + CubeCorners[c,0], y + CubeCorners[c,1],
                         z + CubeCorners[c,2]) * spacing;
-                    values[c] = sample(origin + points[c]);
-                }
                 for (int t = 0; t < 6; t++)
-                    PolygonizeTetra(points, values, Tetrahedra[t,0], Tetrahedra[t,1],
-                        Tetrahedra[t,2], Tetrahedra[t,3], vertices, triangles);
+                    PolygonizeTetra(points, values, t, inside, outside, vertices, triangles);
             }
 
             var mesh = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
@@ -45,10 +51,22 @@ namespace DestroyTheMountain.Mountain
             var normals = new List<Vector3>(vertices.Count);
             foreach (Vector3 v in vertices)
             {
-                Vector3 p = origin + v;
-                Vector3 g = new Vector3(sample(p + Vector3.right * spacing) - sample(p - Vector3.right * spacing),
-                    sample(p + Vector3.up * spacing) - sample(p - Vector3.up * spacing),
-                    sample(p + Vector3.forward * spacing) - sample(p - Vector3.forward * spacing));
+                Vector3 p = v / spacing;
+                int x = Mathf.Clamp(Mathf.FloorToInt(p.x), 0, resolution - 1);
+                int y = Mathf.Clamp(Mathf.FloorToInt(p.y), 0, resolution - 1);
+                int z = Mathf.Clamp(Mathf.FloorToInt(p.z), 0, resolution - 1);
+                Vector3 g = Vector3.zero;
+                for (int c = 0; c < 8; c++)
+                {
+                    int a = x + CubeCorners[c,0], b = y + CubeCorners[c,1], d = z + CubeCorners[c,2];
+                    float w = (1 - Mathf.Abs(p.x - a)) * (1 - Mathf.Abs(p.y - b)) * (1 - Mathf.Abs(p.z - d));
+                    if (w <= 0) continue;
+                    a += ox;
+                    b += oy;
+                    d += oz;
+                    g += new Vector3(field[a+1,b,d] - field[a-1,b,d],
+                        field[a,b+1,d] - field[a,b-1,d], field[a,b,d+1] - field[a,b,d-1]) * w;
+                }
                 normals.Add(g.sqrMagnitude > 1e-10f ? -g.normalized : Vector3.up);
             }
             mesh.SetNormals(normals);
@@ -64,15 +82,12 @@ namespace DestroyTheMountain.Mountain
         }
 
         private static void PolygonizeTetra(Vector3[] points, float[] values,
-            int a, int b, int c, int d, List<Vector3> vertices, List<int> triangles)
+            int t, int[] inside, int[] outside, List<Vector3> vertices, List<int> triangles)
         {
-            int[] ids = {a,b,c,d};
-            int[] inside = new int[4];
-            int[] outside = new int[4];
             int ni = 0, no = 0;
             for (int i = 0; i < 4; i++)
             {
-                int id = ids[i];
+                int id = Tetrahedra[t, i];
                 if (values[id] > 0f) inside[ni++] = id; else outside[no++] = id;
             }
             if (ni == 0 || ni == 4) return;
