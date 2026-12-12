@@ -75,6 +75,10 @@ namespace DestroyTheMountain.Editor
                 y *= Mathf.Lerp(.12f, 1, Mathf.SmoothStep(0, 1, PathDistance(x, z) / 9));
                 Color meadow = Color.Lerp(Moss, Hay, patch);
                 Color color = Color.Lerp(new Color(.48f, .32f, .15f), meadow, path);
+                // Excavation exposes the valley floor. Leave bare gravel within the footprint.
+                Color gravel = Color.Lerp(new Color(.145f, .103f, .09f), new Color(.31f, .23f, .17f), patch);
+                float edge = Mathf.SmoothStep(0, 1, (radius + 2 * patch - 26) / 4);
+                color = Color.Lerp(gravel, color, edge);
                 color = Color.Lerp(color, new Color(.09f, .18f, .17f), rim);
                 int i = land.Vertex(new Vector3(x, y, z), color);
                 if (x == -Edge || z == -Edge) continue;

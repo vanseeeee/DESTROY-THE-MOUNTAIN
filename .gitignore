@@ -17,3 +17,5 @@ UserSettings/
 *.tmp
 *.bak
 .DS_Store
+
+/Screenshots/

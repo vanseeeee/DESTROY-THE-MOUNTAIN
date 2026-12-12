@@ -36,8 +36,9 @@ namespace DestroyTheMountain.Mountain
             return Mathf.Max(a, b) + overlap * overlap / 16f;
         }
 
-        // Bound both sides of the surface so a strike works even under a tall roof.
+        // Keep the linear band wide enough for gradients across steep faces,
+        // but cap density so a strike also works under a tall roof.
         public static float Sample(float height, float y, float spacing) =>
-            Mathf.Clamp(height - y, -spacing, spacing);
+            Mathf.Clamp((height - y) * .42f, -spacing, spacing);
     }
 }

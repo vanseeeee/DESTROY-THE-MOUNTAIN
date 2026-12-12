@@ -38,10 +38,12 @@ Shader "Mountain/Strata"
                 float3 p = i.world;
                 half3 n = normalize(i.normal);
                 float ripple = sin(p.x*.44 + sin(p.z*.6)) + .4*sin(p.z*1.3 + p.x*.32);
-                float bed = p.y + .14*p.x + .36*ripple;
-                half layer = smoothstep(-.2,.3,sin(bed*1.9 + .55*sin(bed*3.2)));
-                half3 stone = lerp(half3(.24,.175,.16),half3(.38,.285,.23),layer);
-                stone += .08*smoothstep(12,28,bed);
+                float bed = p.y + .09*p.x + .48*ripple + .14*sin(2.4*p.y + p.z);
+                float folds = sin(bed*1.35 + .7*sin(bed*2.7)) + .44*sin(1.7*p.x + p.z + 4*bed);
+                half layer = smoothstep(-.6,.7,folds);
+                half3 stone = lerp(half3(.24,.176,.162),half3(.315,.237,.20),layer);
+                stone += half3(.15,.128,.10)*smoothstep(12,28,bed);
+                stone *= .94 + .09*sin(.47*p.x + .31*p.z + .7*ripple);
                 half turf = smoothstep(.77,.92,n.y + .07*ripple) * (1-smoothstep(6,14,bed));
                 half3 color = lerp(stone,half3(.18,.37,.075) * (1+.16*ripple),turf);
                 Light sun = GetMainLight(TransformWorldToShadowCoord(p));
