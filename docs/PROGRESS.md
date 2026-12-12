@@ -14,7 +14,7 @@
 
 ## Known limitations
 - Main-thread generation and collider rebuilding; expect noticeable spikes at scale.
-- No distance LOD. Persistence only covers excavations.
+- No distance LOD. Persistence covers excavations and local trading progress.
 - No network replication, despite host-friendly command format.
 - Uses the new Input System. See README for first-run URP setup.
 - Keep mountain transform unrotated at unit scale for this first test.
@@ -51,7 +51,16 @@ The host should validate reach and tool cooldown, assign a sequence number and b
 
 - [x] Editor prepares a binary MountainBake asset. Runtime uses shared immutable heights and meshes. The first edit to a surface creates a runtime mesh. Incompatible or missing caches fall back to generating the mountain from the seed.
 - [x] A single player activates collision within a 3 × 3 × 3 chunk window. Removing the observer restores all colliders for tests. Future vehicles, long-range tools and multiple players will need additional collision coverage.
-- [x] Vertex alpha tracks exposed rock. The shader replaces turf and snow with fresh stone and decorative veins. Three [fixed-camera previews](previews/README.md) show 0, 1 and 12 prescribed strikes.
+- [x] Vertex alpha tracks exposed rock. The first shader pass replaced turf and snow with fresh stone and decorative veins. Three [fixed-camera previews](previews/README.md) show 0, 1 and 12 prescribed strikes.
 - [x] Local dig journal with manual save, timed autosave, previous-file backup, SHA-256 integrity check and read-only recovery. Reload applies edits in order and rebuilds the union of affected chunks. Current limits are 500,000 commands, radius up to 64 m and one slot per seed. Replay and disk I/O remain synchronous.
 - [x] Temporary .NET 8 harness using substitute engine APIs and noise. In-memory bake reuse required zero new mesh builds for 1,237 surfaces. A 151-position traversal reached 16 active colliders at peak. The original baked meshes stayed unchanged. Twelve strikes restored 378 m³ from 284 bytes. A longer test restored 439 effective commands from 8,824 bytes and matched all vertices, triangle indices and cut masks. Wrong seed, truncated data, a corrupt byte and read-only recovery were checked. These checks do not exercise Unity asset serialization, PhysX or the actual renderer.
 - [ ] Run the updated tunnel test in Unity after closing and reopening a new scene. Verify the Console reports a cache hit, test automatic restoration and time Windows startup, movement across chunk boundaries, excavation and long save replay.
+
+## Local mining and trading prototype
+
+- [x] Deterministic pockets of soil, stone, coal, iron, gold, diamonds and crystals. Fresh cut faces use the mineral at a remaining solid corner of each surface cell. Exact yields depend on the whole excavation volume.
+- [x] Mining preflights capacity against positive-to-empty sample transitions. The unrestricted ApplyDig path remains for terrain tests and legacy scenes. The new player uses Mine. Replaying a journal never pays out historical strikes.
+- [x] Baked trading depot, nearby interaction, pack panel, sale and three upgrade tracks. The balance fields on the mountain are editable in the Inspector. Regenerate the scene once for the new references.
+- [x] DTM2 stores financial and mining state in one checksummed file. Transactions increment the inventory revision so saves after a purchase work with no additional digs. DTM1 loads with a clean ledger.
+- [x] Off-engine .NET checks with substitute Unity types exercised all seven minerals, blocked over-capacity edits, repeated strikes and sales, unaffordable purchases, upgrade caps, remote trade rejection, hotkeys, old journals and read-only backup recovery. The test pack of 172 units sold for 544. Buying a head left 304 coins and level 1 after reload.
+- [ ] Verify the new trade smoke test, Unity UI input, depot collision, shader rendering, serialization and actual first-upgrade timing in the editor. Network replication, multiple tools and a balanced full playthrough remain open.

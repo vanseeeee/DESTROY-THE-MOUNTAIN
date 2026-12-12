@@ -6,13 +6,29 @@ Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain g
 1. Open the clone with Unity 6000.6.0f1. Let Package Manager finish. Enable Input System Package (New) or Both in Player settings and restart if prompted.
 2. Select **Tools > Destroy the Mountain > Create Prototype Scene**. With no active pipeline, this creates a Universal Renderer, a URP asset and sets it as the project default. Existing URP settings stay in place. **Create a fresh scene for this revision** to wire up the player, local saves and prepared terrain. The editor generates the valley, height map and base meshes in Assets/Scenes. This can take time and disk space. Reuse this scene on subsequent runs.
 3. Run **Tools > Destroy the Mountain > Test valley geometry** to check winding, triangles and the excavation footprint. Press Play in the new scene. F9 in the Game view requests a PNG in the project's Screenshots folder.
-4. Optional in Play Mode: **Tools > Destroy the Mountain > Test tunnel (Play Mode)**. Check Console for initial collision, a clear path after excavation and elapsed time. This stress test builds a second mountain and runs 451 digs in one frame. Expect a pause.
+4. For a temporary mountain with no save slot, use **Tools > Destroy the Mountain > Test mining and trade (Play Mode)**. This checks repeated hits, capacity, sale and a pickaxe upgrade.
+5. Optional in Play Mode: **Tools > Destroy the Mountain > Test tunnel (Play Mode)**. Check Console for initial collision, a clear path after excavation and elapsed time. This stress test builds a second mountain and runs 451 digs in one frame. Expect a pause.
 
 Controls: WASD move, mouse look, Shift sprint, Space jump, left mouse button dig, Escape unlock pointer, left click lock pointer again.
 
+## Mining and trade
+
+Create a fresh prototype scene for the station, new HUD and inventory. Older scenes without a station retain unrestricted digging. Follow the path toward the mountain. The counter with crossed picks and a yellow flag is on the right, near (5, 1, -444).
+
+| Input | Action |
+| --- | --- |
+| Tab | Inspect the backpack anywhere |
+| E | Open or close trade within 5.5 m of the counter |
+| R | Sell the entire pack in the station panel |
+| 1 / 2 / 3 | Buy a head, swing speed or capacity upgrade in the station panel |
+| Esc | Close the panel |
+| F5 | Save terrain, money, cargo and upgrades |
+
+One newly emptied solid sample grants one inventory unit. A swing that would exceed capacity is rejected before changing the terrain. Higher overburden unlocks richer ore. Inspect **Destructible Mountain → Balance** to adjust the seven sale prices, initial pack size and three price lists. Default pack capacity is 180. Each upgrade track has three levels. A head level adds 22% of base radius and 25% of base strength, a speed level adds 40% of base swing frequency, and a pack level doubles capacity.
+
 ## Local excavation saves
 
-New prototype scenes restore the mountain automatically on Play. F5 saves changed rock immediately. Autosave runs every 60 seconds and when leaving Play Mode. The bottom-left readout includes restored excavation volume. Player position, settings and future economy data are outside this first save format.
+New prototype scenes restore the mountain automatically on Play. F5 saves excavation and trade changes together. Autosave runs every 60 seconds and when leaving Play Mode. The bottom-left readout includes restored excavation volume. DTM2 includes the backpack, money and upgrades. DTM1 journals retain all their excavations and start with no cargo or purchases. Player position and settings are not persisted.
 
 Each seed shares one slot across scenes in the same project. Files live under `Application.persistentDataPath` as `mountain-42.dtm` for the default seed. The previous revision is kept as `.dtm.bak`. If loading fails, saving is disabled for that session and the game attempts to open the backup. To recover, exit Play Mode, move the damaged file aside and copy the backup to the original name. For a fresh world move both files aside while stopped.
 
@@ -28,4 +44,4 @@ To check the round trip, dig a tunnel, note the volume, press F5, then stop and 
 See `docs/PROGRESS.md` for implementation state and known limitations.
 
 ## Preview
-[Offline geometry renders](docs/previews/README.md) show the trail, valley, tunnel and a fixed-camera sequence of fresh cuts. The temporary renderer approximates noise and lighting. Unity captures are pending.
+[Offline geometry renders](docs/previews/README.md) show the depot, trading panel, ore, valley and fixed-camera sequence of fresh cuts. The temporary renderer approximates noise and lighting. Unity captures are pending.
