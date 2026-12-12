@@ -64,3 +64,10 @@ The host should validate reach and tool cooldown, assign a sequence number and b
 - [x] DTM2 stores financial and mining state in one checksummed file. Transactions increment the inventory revision so saves after a purchase work with no additional digs. DTM1 loads with a clean ledger.
 - [x] Off-engine .NET checks with substitute Unity types exercised all seven minerals, blocked over-capacity edits, repeated strikes and sales, unaffordable purchases, upgrade caps, remote trade rejection, hotkeys, old journals and read-only backup recovery. The test pack of 172 units sold for 544. Buying a head left 304 coins and level 1 after reload.
 - [ ] Verify the new trade smoke test, Unity UI input, depot collision, shader rendering, serialization and actual first-upgrade timing in the editor. Network replication, multiple tools and a balanced full playthrough remain open.
+
+## Illustrated station and ore geometry
+
+- [x] Nine equipment illustrations, seven resource icons, a station badge and coin. The updated panel shows prices, capacity, purchase feedback and the next available tier. See [offline previews](previews/README.md).
+- [x] Added deterministic, faceted coal, iron, gold, diamond and crystal clusters. A single reusable visual mesh per affected chunk keeps decorations out of the collision and reward paths. The mining and save formats are unchanged.
+- [x] A temporary .NET 8 harness with substitute Unity APIs exercised the panel hotkeys, sale, upgrade cap, save and recovery paths. After 263 scripted digs it found 14 ore batches with 58,905 triangles. Restoring those digs reproduced the same vertex positions, colors, UVs and indices. Excavating a complete chunk removed its batch. Roslyn parsed all 20 C# files as C# 9 with UNITY_EDITOR enabled.
+- [ ] Run both updated Play Mode checks in Unity 6.6. Inspect atlas import, Cyrillic text, pointer interaction, shader compilation, highlights and clipping at sharp cuts. Measure mesh memory and dig cost in longer sessions.
