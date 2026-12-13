@@ -1,3 +1,4 @@
+using DestroyTheMountain.Mountain;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -12,6 +13,7 @@ namespace DestroyTheMountain.Player
         private readonly Mesh shard;
         private readonly AudioSource[] voices = new AudioSource[2];
         private readonly AudioClip[] hits = Resources.LoadAll<AudioClip>("Impacts");
+        private readonly AudioClip ring = Resources.Load<AudioClip>("CrystalRing");
         private int voice;
         private int last = -1;
 
@@ -35,8 +37,8 @@ namespace DestroyTheMountain.Player
             };
             shard.RecalculateNormals();
             renderer.mesh = shard;
-            stone = new Material(lit) { color = new Color(.56f,.44f,.35f) };
-            stone.SetFloat("_Smoothness", .07f);
+            var shardShader = Resources.Load<Shader>("OreShards");
+            stone = shardShader ? new Material(shardShader) : new Material(lit) { color = new Color(.56f,.44f,.35f) };
             renderer.sharedMaterial = stone;
 
             dust = Emitter("Powder", .18f, .42f, .42f, 1.15f);
@@ -86,26 +88,41 @@ namespace DestroyTheMountain.Player
             return particles;
         }
 
-        public void Play(Vector3 point, Vector3 normal)
+        private static Color ShardColor(Mineral? mineral) => mineral switch
         {
+            Mineral.Coal => new Color(.18f,.23f,.31f),
+            Mineral.Iron => new Color(.94f,.38f,.19f),
+            Mineral.Gold => new Color(1,.74f,.12f),
+            Mineral.Diamond => new Color(.17f,.9f,1),
+            Mineral.Crystal => new Color(.83f,.41f,1),
+            _ => new Color(.56f,.44f,.35f)
+        };
+
+        public void Play(Vector3 point, Vector3 normal, Mineral? mineral)
+        {
+            var source = voices[voice];
+            voice = (voice + 1) % voices.Length;
+            source.transform.position = point;
+            source.pitch = Random.Range(.94f, 1.06f);
             if (hits.Length > 0)
             {
                 int next = Random.Range(0, hits.Length);
                 if (next == last) next = (next + 1) % hits.Length;
                 last = next;
-                var source = voices[voice];
-                voice = (voice + 1) % voices.Length;
-                source.transform.position = point;
-                source.pitch = Random.Range(.94f, 1.06f);
                 source.clip = hits[next];
                 source.Play();
             }
 
+            if (ring && mineral.HasValue && mineral != Mineral.Coal)
+                source.PlayOneShot(ring, mineral == Mineral.Iron ? .32f : .56f);
+
+            var tint = ShardColor(mineral);
             for (int i = 0; i < 24; i++)
             {
                 bool powderPuff = i < 7;
                 var particle = new ParticleSystem.EmitParams
                 {
+                    startColor = powderPuff ? Color.white : Color.Lerp(tint, Color.white, Random.Range(0f,.13f)),
                     position = point + normal * .08f + Random.insideUnitSphere * .26f,
                     velocity = (normal * Random.Range(1.1f, 3f) + Vector3.up + Random.insideUnitSphere * 2.4f)
                         * (powderPuff ? .36f : 1f),

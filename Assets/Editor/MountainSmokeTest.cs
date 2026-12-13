@@ -140,6 +140,7 @@ namespace DestroyTheMountain.Editor
                     throw new Exception("Sale failed or paid twice.");
                 if (!bag.Buy(Upgrade.Head, rules) || bag.Coins != price - rules.headCosts[0] || bag.RadiusFactor <= 1)
                     throw new Exception("Head upgrade failed.");
+                CheckCrystalAim(mountain, root);
                 Debug.Log($"Mining and trade OK. Sold for {price}, remaining balance {bag.Coins}.");
             }
             finally
@@ -147,6 +148,48 @@ namespace DestroyTheMountain.Editor
                 root.SetActive(false);
                 UnityEngine.Object.Destroy(root);
             }
+        }
+
+        // Aim at an actual generated facet. Test the translated mountain in this temporary
+        // scene so a world/local space mismatch cannot pass simply because the origin is zero.
+        private static void CheckCrystalAim(DestructibleMountain mountain, GameObject root)
+        {
+            if (!Resources.Load<AudioClip>("CrystalRing") || !Resources.Load<Shader>("OreShards"))
+                throw new Exception("Missing crystal feedback assets.");
+            var probe = new GameObject("Aim probe").transform;
+            probe.SetParent(root.transform, false);
+            foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (!filter.name.StartsWith("Ore_", StringComparison.Ordinal)) continue;
+                var mesh = filter.sharedMesh;
+                if (!mesh) continue;
+                // Top faces have two shoulder vertices and one fully exposed tip.
+                var uv = mesh.uv;
+                var vertices = mesh.vertices;
+                var normals = mesh.normals;
+                for (int i = 2; i < vertices.Length; i += 3)
+                {
+                    if (uv[i].x < 1.99f) continue;
+                    var point = filter.transform.TransformPoint((vertices[i-2]+vertices[i-1]+vertices[i])/3);
+                    var normal = filter.transform.TransformDirection(normals[i]);
+                    var ray = new Ray(point + normal*.5f, -normal);
+                    probe.position = ray.origin;
+                    mountain.SetObserver(probe);
+                    Physics.SyncTransforms();
+                    if (Physics.Raycast(ray,.51f)) continue;
+                    if (!mountain.TryCrystal(ray,.51f,out var hit) ||
+                        Vector3.Distance(hit.Point,point) > .003f || mountain.TryCrystal(ray,.49f,out _))
+                        throw new Exception("Crystal facet or reach limit mismatch.");
+                    var result = mountain.Mine(new DigCommand(hit.DigCenter,3.2f,4f));
+                    if (result != DestructibleMountain.StrikeResult.Hit || mountain.LastYield(hit.Kind) < 1)
+                        throw new Exception("Crystal strike did not pay the targeted ore.");
+                    if (mountain.TryCrystal(ray,.51f,out _))
+                        throw new Exception("Excavated crystal can still be targeted.");
+                    Debug.Log($"Crystal aim OK. Mined {hit.Kind} from a visible facet.");
+                    return;
+                }
+            }
+            throw new Exception("No accessible ore facets for the aim test.");
         }
 
         private static bool HitsRock(GameObject root, Ray ray)

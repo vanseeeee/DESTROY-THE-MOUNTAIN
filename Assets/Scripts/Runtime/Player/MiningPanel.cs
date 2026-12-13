@@ -47,8 +47,16 @@ namespace DestroyTheMountain.Player
         private float Distance => Vector3.Distance(transform.position, counter.position);
         private bool InReach => Distance <= 5.5f;
 
-        public void ShowYield(int amount)
+        internal Mineral? AimedOre { get; set; }
+
+        public void ShowYield(int amount, Mineral? aimed = null)
         {
+            if (aimed.HasValue && mountain.LastYield(aimed.Value) > 0)
+            {
+                int count = mountain.LastYield(aimed.Value);
+                Notify($"{Names[(int)aimed.Value]} × {count}   ·   За удар {amount} ед.");
+                return;
+            }
             for (int i = Names.Length-1; i >= 2; i--)
             {
                 int rare = mountain.LastYield((Mineral)i);
@@ -201,6 +209,20 @@ namespace DestroyTheMountain.Player
             GUI.matrix = previous;
         }
 
+        private void DrawTarget(float x, float y, Mineral kind)
+        {
+            Fill(new Rect(x-7,y-7,14,14),Ink,7);
+            Fill(new Rect(x-5,y-5,10,10),Jade,5);
+            Fill(new Rect(x-2,y-2,4,4),Panel,2);
+
+            float left = x-132, top = y*1.39f;
+            Fill(new Rect(left,top,264,58),Ink,15);
+            Icon((int)kind,left+29,top+29,42);
+            Text(new Rect(left+56,top+6,117,24),Names[(int)kind],Color.white,17,TextAnchor.MiddleLeft,true);
+            Text(new Rect(left+56,top+29,120,21),"Цена за 1 ед.",Muted,13);
+            Money(new Rect(left+157,top+6,94,46),$"{Rules.Price(kind):N0}",Gold,18,TextAnchor.MiddleRight);
+        }
+
         private void DrawHud(float w, float h, float scale)
         {
             Fill(new Rect(22,22,248,81),Ink,14);
@@ -210,13 +232,16 @@ namespace DestroyTheMountain.Player
             Fill(new Rect(38,86,216,5),new Color(.2f,.29f,.31f));
             float fraction = Mathf.Clamp01((float)Bag.Load / Capacity);
             Fill(new Rect(38,86,216*fraction,5),fraction >= .9f ? Gold : Jade);
+            bool targeting = AimedOre.HasValue && Cursor.lockState == CursorLockMode.Locked;
+            if (targeting)
+                DrawTarget(w/2,h/2,AimedOre.Value);
             if (InReach)
             {
-                var prompt = new Rect(w/2-146,h*.68f,292,42);
+                var prompt = new Rect(w/2-146,h*(targeting ? .81f : .68f),292,42);
                 Fill(prompt,Ink,10);
                 Text(prompt,"[ E ]   Продажа и мастерская",Jade,17,TextAnchor.MiddleCenter);
             }
-            else if (Distance < 65 || fraction > .7f)
+            else if (!targeting && (Distance < 65 || fraction > .7f))
             {
                 Vector3 p = view.WorldToScreenPoint(counter.position + Vector3.up*3.5f);
                 float x = p.z > 0 ? Mathf.Clamp(p.x/scale,103,w-103) : p.x < Screen.width*.5f ? w-103 : 103;

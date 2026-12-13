@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 
 namespace DestroyTheMountain.Player
 {
+    [DefaultExecutionOrder(50)]
     public sealed class PrototypePickaxe : MonoBehaviour
     {
         [SerializeField] private Camera playerCamera;
@@ -122,8 +123,9 @@ namespace DestroyTheMountain.Player
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
-        private void Update()
+        private void LateUpdate()
         {
+            if (panel) panel.AimedOre = null;
             if (!playerCamera) return;
             if (panel && panel.BlocksInput)
             {
@@ -146,11 +148,9 @@ namespace DestroyTheMountain.Player
                 tool.localRotation = Quaternion.SlerpUnclamped(Quaternion.Euler(-12f, -65f, -22f), Quaternion.Euler(24f, -8f, 0f), strike);
             }
             if (Cursor.lockState != CursorLockMode.Locked) { pendingHit = false; return; }
-            if (pendingHit && Time.time >= swingAt + Mathf.Max(.01f,SwingDuration)*.55f)
-            {
-                pendingHit = false;
-                Strike();
-            }
+            bool strikeNow = pendingHit && Time.time >= swingAt + Mathf.Max(.01f,SwingDuration)*.55f;
+            if (strikeNow) pendingHit = false;
+            if (panel || strikeNow) Aim(strikeNow);
             if (Mouse.current?.leftButton.isPressed != true ||
                 Time.time < nextDigAt) return;
             nextDigAt = Time.time + SwingDuration;
@@ -158,39 +158,55 @@ namespace DestroyTheMountain.Player
             pendingHit = true;
         }
 
-        private void Strike()
+        private void Aim(bool strikeNow)
         {
-            if (Physics.Raycast(playerCamera.transform.position, playerCamera.transform.forward,
-                out RaycastHit hit, reach) &&
-                hit.collider.GetComponentInParent<DestructibleMountain>() is DestructibleMountain mountain)
+            var eye = playerCamera.transform;
+            var ray = new Ray(eye.position, eye.forward);
+            bool blocked = Physics.Raycast(ray, out var hit, reach);
+            if (progressSource && progressSource.TryCrystal(ray, blocked ? hit.distance : reach, out var ore))
             {
-                // Previously generated scenes have no station to empty a backpack.
-                if (!panel)
-                {
-                    mountain.ApplyDig(new DigCommand(hit.point, digRadius, digStrength));
-                    PlayImpact(mountain, hit);
-                    return;
-                }
+                if (panel) panel.AimedOre = ore.Kind;
+                if (strikeNow) Strike(progressSource, ore.DigCenter, ore.Point, ore.Normal, ore.Kind);
+                return;
+            }
+            if (!strikeNow || !blocked) return;
+            var mountain = hit.collider.GetComponentInParent<DestructibleMountain>();
+            if (mountain) Strike(mountain, hit.point, hit.point, hit.normal, null);
+        }
+
+        private void Strike(DestructibleMountain mountain, Vector3 center, Vector3 contact,
+            Vector3 normal, Mineral? mineral)
+        {
+            if (!panel)
+            {
+                // Older prototype scenes have no station to empty a backpack.
+                mountain.ApplyDig(new DigCommand(center, digRadius, digStrength));
+            }
+            else
+            {
                 var bag = mountain.Inventory;
                 int before = bag.Load;
-                var result = mountain.Mine(new DigCommand(hit.point, digRadius * bag.RadiusFactor,
+                var result = mountain.Mine(new DigCommand(center, digRadius * bag.RadiusFactor,
                     digStrength * bag.StrengthFactor));
                 if (result == DestructibleMountain.StrikeResult.Full)
                 {
                     panel.Notify("Не хватает места · сдайте добычу на станции");
                     return;
                 }
+                panel.AimedOre = null;
                 if (result != DestructibleMountain.StrikeResult.Hit) return;
-                if (bag.Load > before) panel.ShowYield(bag.Load - before);
-                PlayImpact(mountain, hit);
+                if (bag.Load > before) panel.ShowYield(bag.Load - before, mineral);
             }
+
+            progressSource = mountain;
+            impact.Play(contact, normal, mineral);
+            if (motor) motor.Kick();
         }
 
-        private void PlayImpact(DestructibleMountain mountain, RaycastHit hit)
+        private void OnDisable()
         {
-            progressSource = mountain;
-            impact.Play(hit.point, hit.normal);
-            if (motor) motor.Kick();
+            pendingHit = false;
+            if (panel) panel.AimedOre = null;
         }
 
         private void OnGUI()
@@ -198,13 +214,16 @@ namespace DestroyTheMountain.Player
             if (Cursor.lockState != CursorLockMode.Locked || Event.current.type != EventType.Repaint) return;
             float x=Screen.width*.5f, y=Screen.height*.5f;
             Color previous=GUI.color;
-            GUI.color=new Color(0,0,0,.65f);
-            GUI.DrawTexture(new Rect(x-7,y-2,14,4),Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(x-2,y-7,4,14),Texture2D.whiteTexture);
-            GUI.color=Color.white;
-            GUI.DrawTexture(new Rect(x-6,y-1,12,2),Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(x-1,y-6,2,12),Texture2D.whiteTexture);
-            GUI.color=previous;
+            if (!panel || !panel.AimedOre.HasValue)
+            {
+                GUI.color=new Color(0,0,0,.65f);
+                GUI.DrawTexture(new Rect(x-7,y-2,14,4),Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(x-2,y-7,4,14),Texture2D.whiteTexture);
+                GUI.color=Color.white;
+                GUI.DrawTexture(new Rect(x-6,y-1,12,2),Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(x-1,y-6,2,12),Texture2D.whiteTexture);
+                GUI.color=previous;
+            }
             if (!progressSource || progressSource.RemovedSamples == 0) return;
             if (displayedSamples != progressSource.RemovedSamples)
             {
@@ -219,11 +238,11 @@ namespace DestroyTheMountain.Player
                 readout = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 16 };
                 readout.normal.textColor = Color.white;
             }
-            var panel = new Rect(18, Screen.height - 61, 336, 40);
+            var stats = new Rect(18, Screen.height - 61, 336, 40);
             GUI.color = new Color(.035f, .07f, .085f, .78f);
-            GUI.DrawTexture(panel, Texture2D.whiteTexture);
+            GUI.DrawTexture(stats, Texture2D.whiteTexture);
             GUI.color = previous;
-            GUI.Label(panel, excavation, readout);
+            GUI.Label(stats, excavation, readout);
         }
 
         private void OnDestroy()
