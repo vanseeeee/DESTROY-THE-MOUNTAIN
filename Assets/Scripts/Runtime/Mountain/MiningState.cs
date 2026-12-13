@@ -46,7 +46,8 @@ namespace DestroyTheMountain.Mountain
     {
         internal const int Kinds = 7;
         internal const int PreviousBytes = sizeof(long) + (Kinds + 3) * sizeof(int);
-        internal const int SaveBytes = PreviousBytes + 2;
+        internal const int ToolBytes = PreviousBytes + 2;
+        internal const int SaveBytes = ToolBytes + 1 + 4*sizeof(float);
         public const int ToolCount = 3;
         private const int MaxLevel = 3;
         private readonly int[] cargo = new int[Kinds];
@@ -55,6 +56,21 @@ namespace DestroyTheMountain.Mountain
         // Slots unlock in order. Only the unlocked prefix is valid for selection.
         public int OwnedTools { get; private set; } = 1;
         public int SelectedSlot { get; private set; }
+
+        public bool CrawlerReady => OwnedTools == ToolCount && AutoSell;
+        internal bool Parked { get; private set; }
+        internal Vector3 ParkingPoint { get; private set; }
+        internal float ParkingYaw { get; private set; }
+
+        internal void Park(Vector3 point, float angle)
+        {
+            if (Parked && Vector3.Distance(ParkingPoint,point) < .02f && Mathf.Abs(ParkingYaw-angle) < .1f)
+                return;
+            Parked = true;
+            ParkingPoint = point;
+            ParkingYaw = angle;
+            Revision++;
+        }
 
         public bool SelectTool(int slot)
         {
@@ -175,9 +191,14 @@ namespace DestroyTheMountain.Mountain
             foreach (int level in levels) writer.Write(level);
             writer.Write((byte)OwnedTools);
             writer.Write((byte)SelectedSlot);
+            writer.Write(Parked);
+            writer.Write(ParkingPoint.x);
+            writer.Write(ParkingPoint.y);
+            writer.Write(ParkingPoint.z);
+            writer.Write(ParkingYaw);
         }
 
-        internal static MiningState Read(BinaryReader reader, bool hasTools)
+        internal static MiningState Read(BinaryReader reader, int bytes)
         {
             var state = new MiningState { Coins = reader.ReadInt64() };
             if (state.Coins < 0 || state.Coins > 1000000000000000L) throw new InvalidDataException("Invalid balance.");
@@ -194,10 +215,23 @@ namespace DestroyTheMountain.Mountain
                 if ((uint)level > MaxLevel) throw new InvalidDataException("Invalid equipment level.");
                 state.levels[i] = level;
             }
+            bool hasTools = bytes >= ToolBytes;
             state.OwnedTools = hasTools ? reader.ReadByte() : ToolCount;
             state.SelectedSlot = hasTools ? reader.ReadByte() : 0;
             if (state.OwnedTools < 1 || state.OwnedTools > ToolCount || state.SelectedSlot >= state.OwnedTools)
                 throw new InvalidDataException("Invalid tool inventory.");
+            if (bytes == SaveBytes)
+            {
+                int parked = reader.ReadByte();
+                var point = new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
+                float yaw = reader.ReadSingle();
+                if (parked > 1 || !(Mathf.Abs(point.x) <= 560 && Mathf.Abs(point.z) <= 560 &&
+                    point.y >= -10 && point.y <= 700 && Mathf.Abs(yaw) <= 361))
+                    throw new InvalidDataException("Invalid crawler position.");
+                state.Parked = parked == 1;
+                state.ParkingPoint = point;
+                state.ParkingYaw = yaw;
+            }
             return state;
         }
     }

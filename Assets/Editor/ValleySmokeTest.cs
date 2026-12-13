@@ -29,7 +29,25 @@ namespace DestroyTheMountain.Editor
             finally { UnityEngine.Object.DestroyImmediate(ground); }
         }
 
-        private static int Validate(Mesh mesh, bool ground)
+        [MenuItem("Tools/Destroy the Mountain/Test crawler geometry")]
+        private static void CheckCrawler()
+        {
+            void CheckPart(Mesh part)
+            {
+                try
+                {
+                    int triangles = Validate(part,false,false);
+                    Debug.Log($"{part.name} OK. {triangles} triangles.");
+                }
+                finally { UnityEngine.Object.DestroyImmediate(part); }
+            }
+
+            CheckPart(new RigBuilder().Garage());
+            CheckPart(new RigBuilder().Chassis());
+            CheckPart(new RigBuilder().Rotor());
+        }
+
+        private static int Validate(Mesh mesh, bool ground, bool inValley = true)
         {
             Vector3[] points = mesh.vertices;
             int[] indices = mesh.triangles;
@@ -51,7 +69,7 @@ namespace DestroyTheMountain.Editor
             foreach (Vector3 p in points)
             {
                 float radiusSquared = p.x * p.x + p.z * p.z;
-                if (!ground && radiusSquared < 444 * 444) throw new Exception($"Plant inside mountain in {mesh.name}");
+                if (inValley && !ground && radiusSquared < 444 * 444) throw new Exception($"Plant inside mountain in {mesh.name}");
                 if (ground && radiusSquared <= 447 * 447 && p.y != 0) throw new Exception("Uneven tunnel floor");
             }
             for (int i = 0; i < indices.Length; i += 3)

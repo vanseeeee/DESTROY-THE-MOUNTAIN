@@ -77,12 +77,46 @@ namespace DestroyTheMountain.Editor
             var pickaxe = new SerializedObject(player.AddComponent<PrototypePickaxe>());
             pickaxe.FindProperty("progressSource").objectReferenceValue = component;
             pickaxe.ApplyModifiedPropertiesWithoutUndo();
+            BuildRig(folder,player,component,camera);
             component.SetObserver(player.transform);
             EditorUtility.SetDirty(component);
 
             EditorSceneManager.SaveScene(scene, AssetDatabase.GenerateUniqueAssetPath(folder + "/Prototype.unity"));
             Selection.activeObject = player;
             Debug.Log("Prototype scene created. Press Play to test terrain digging.");
+        }
+
+        private static void BuildRig(string folder, GameObject player, DestructibleMountain mountain, Camera camera)
+        {
+            var material = MakeMaterial("Valley","Mountain/Valley",Color.white);
+            GameObject Part(Mesh mesh, Transform parent, Vector3 position)
+            {
+                AssetDatabase.CreateAsset(mesh,AssetDatabase.GenerateUniqueAssetPath(folder+"/"+mesh.name+".asset"));
+                var part = new GameObject(mesh.name);
+                part.transform.SetParent(parent,false);
+                part.transform.localPosition = position;
+                part.AddComponent<MeshFilter>().sharedMesh = mesh;
+                part.AddComponent<MeshRenderer>().sharedMaterial = material;
+                return part;
+            }
+
+            var home = new Vector3(-10,0,-440);
+            var bay = Part(new RigBuilder().Garage(),null,home);
+            bay.AddComponent<MeshCollider>().sharedMesh = bay.GetComponent<MeshFilter>().sharedMesh;
+            var crawler = Part(new RigBuilder().Chassis(),null,home);
+            var rotor = Part(new RigBuilder().Rotor(),crawler.transform,new Vector3(0,1.25f,2.25f));
+            var drive = crawler.AddComponent<CharacterController>();
+            drive.height = 3.4f;
+            drive.center = Vector3.up*1.7f;
+            drive.radius = 1.65f;
+            drive.slopeLimit = 32;
+            drive.stepOffset = .34f;
+            var rig = new SerializedObject(player.AddComponent<DrillCrawler>());
+            rig.FindProperty("drive").objectReferenceValue = drive;
+            rig.FindProperty("rotor").objectReferenceValue = rotor.transform;
+            rig.FindProperty("mountain").objectReferenceValue = mountain;
+            rig.FindProperty("view").objectReferenceValue = camera;
+            rig.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void CreatePipeline()

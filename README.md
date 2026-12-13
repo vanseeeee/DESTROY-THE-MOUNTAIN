@@ -56,9 +56,25 @@ One newly emptied solid sample grants one inventory unit. At pack levels 0–2, 
 
 These are defaults for newly generated scenes. Existing scenes retain serialized prices. To adopt these prices, update the three cost arrays under Balance or generate a new prototype scene. Save files track levels independently of prices.
 
+## Drill crawler
+
+Generate a new scene once with **Tools > Destroy the Mountain > Create Prototype Scene**. The drive-through garage is to the left of the shop at (-10, 0, -440). Owning the hand auger and the level 3 backpack unlocks the crawler. There is no separate fee. See [garage, cutter and cabin previews](docs/previews/README.md).
+
+| Input | Action |
+| --- | --- |
+| F near the chassis | Board or dismount. Leave space on either side or behind the crawler. |
+| W / S and A / D | Drive and steer. Mouse movement looks around the cab. |
+| Hold left mouse | Spin up the cutter and drill straight ahead. Steering controls drilling direction. |
+| Hold G for two seconds in the seat | Return with the crawler to the garage if stuck. |
+| G on foot by the empty garage | Recall a distant crawler. Stand clear of the parking spot. |
+
+The cutter feeds 11 m radius operations through the same inventory, automatic sale and excavation journal as hand tools. The capsule controller approximates the chassis. The visual nose can overlap rock. Track links are static. Multiplayer vehicle control is pending.
+
+Run **Test crawler geometry** and **Test hand tools** from the project menu. In Play Mode check boarding, the garage exit, drilling against a slope, full-pack payout and dismounting in a confined space. Save, relaunch and check the parked position, then recall it from the garage.
+
 ## Local excavation saves
 
-New prototype scenes restore the mountain automatically on Play. F5 saves excavation and trade changes together. Autosave runs every 60 seconds and when leaving Play Mode. The upper-right readout shows excavated volume and mountain completion. DTM3 includes tool ownership and selection. DTM2 retains backpack, money and upgrades. DTM1 retains excavations with empty cargo. Both older formats keep all three tools unlocked and select the pickaxe. Older game versions cannot read DTM3. Player position and settings are not persisted.
+New prototype scenes restore the mountain automatically on Play. F5 saves excavation and trade changes together. Autosave runs every 60 seconds and when leaving Play Mode. The upper-right readout shows excavated volume and mountain completion. DTM4 adds the parked crawler position and heading. Players load on foot. DTM3 includes tool ownership and selection. DTM2 retains backpack, money and upgrades. DTM1 retains excavations with empty cargo. Both older formats keep all three tools unlocked and select the pickaxe. DTM1–3 saves start the crawler at the garage. Older builds cannot read DTM4. Player position and settings are not persisted.
 
 Each seed shares one slot across scenes in the same project. Files live under `Application.persistentDataPath` as `mountain-42.dtm` for the default seed. The previous revision is kept as `.dtm.bak`. If loading fails, saving is disabled for that session and the game attempts to open the backup. To recover, exit Play Mode, move the damaged file aside and copy the backup to the original name. For a fresh world move both files aside while stopped.
 
@@ -68,7 +84,7 @@ To check the round trip, dig a tunnel, note the volume, press F5, then stop and 
 - Density-field terrain is split into chunks; each dig changes local samples and regenerates nearby surface meshes and mesh colliders.
 - Surface nets extract shared vertices from a 1008 × 612 × 1008 m field. The initial height map is sampled at 1.5 m intervals. Signed 24³ pages store local changes, including caves and overhangs.
 - Dig commands use world-space center and radius, enabling later authoritative host replay. Local implementation only; **networking is not included**.
-- Three handheld tools use the same local mining and save path. Vehicles and automation remain open. Completion time is not balanced. The initial surface is baked when the editor creates the scene. Chunk object creation, save replay, dig updates and collider cooking still run on the main thread.
+- Three handheld tools and a piloted crawler use the same local mining and save path. Autonomous mining remains open. Completion time is not balanced. The initial surface is baked when the editor creates the scene. Chunk object creation, save replay, dig updates and collider cooking still run on the main thread.
 
 ## Status
 See `docs/PROGRESS.md` for implementation state and known limitations.

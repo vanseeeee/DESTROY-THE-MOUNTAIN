@@ -79,25 +79,32 @@ namespace DestroyTheMountain.Player
             string path = Path.Combine(Application.temporaryCachePath,Guid.NewGuid()+".dtm");
             try
             {
+                if (bag.CrawlerReady) throw new Exception("Crawler unlocked without automatic sales.");
+                bag.Collect(new[] {10000,0,0,0,0,0,0});
+                bag.Sell(rules);
+                for (int i=0;i<3;i++) bag.Buy(Upgrade.Pack,rules);
+                if (!bag.CrawlerReady) throw new Exception("Crawler stayed locked.");
+                bag.Park(new Vector3(-10,1,-412),83);
                 DigJournal.Write(path,42,Array.Empty<DigCommand>(),bag);
                 DigJournal.Read(path,42,out var copy);
-                if (copy.SelectedSlot != 2 || copy.OwnedTools != 3 || copy.Coins != 0)
+                if (copy.SelectedSlot != 2 || copy.OwnedTools != 3 || copy.Coins != bag.Coins ||
+                    !copy.Parked || copy.ParkingYaw != 83 || copy.ParkingPoint != bag.ParkingPoint)
                     throw new Exception("Tool inventory did not survive reload.");
 
-                // Construct a DTM2 payload without the two tool bytes, then a bare DTM1 header.
+                // Strip the appended fields and recompute each earlier payload digest.
                 byte[] current = File.ReadAllBytes(path);
                 using var sha = System.Security.Cryptography.SHA256.Create();
-                for (int version = 2; version >= 1; version--)
+                for (int version = 3; version >= 1; version--)
                 {
                     current[3] = (byte)('0'+version);
-                    int length = 12 + (version == 2 ? MiningState.PreviousBytes : 0);
+                    int length = 12 + (version == 3 ? MiningState.ToolBytes : version == 2 ? MiningState.PreviousBytes : 0);
                     using (var file = File.Create(path))
                     {
                         file.Write(current,0,length);
                         file.Write(sha.ComputeHash(current,0,length),0,32);
                     }
                     DigJournal.Read(path,42,out var migrated);
-                    if (migrated.OwnedTools != 3 || migrated.SelectedSlot != 0)
+                    if (migrated.OwnedTools != 3 || migrated.SelectedSlot != (version == 3 ? 2 : 0) || migrated.Parked)
                         throw new Exception($"DTM{version} migration removed tools.");
                 }
             }

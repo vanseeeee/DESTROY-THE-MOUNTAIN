@@ -1,0 +1,185 @@
+using DestroyTheMountain.Mountain;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace DestroyTheMountain.Player
+{
+    // After inventory input, before the walking controller. The player remains
+    // the mountain observer and the camera stays on the same transform.
+    [DefaultExecutionOrder(-50)]
+    public sealed class DrillCrawler : MonoBehaviour
+    {
+        [SerializeField] private DestructibleMountain mountain;
+        [SerializeField] private CharacterController drive;
+        [SerializeField] private Transform rotor;
+        [SerializeField] private Camera view;
+        private CharacterController walker;
+        private PrototypeFirstPersonController motor;
+        private MiningPanel panel;
+        private PrototypePickaxe pick;
+        private AudioSource engine;
+        private Vector3 home, eyes;
+        private Quaternion look;
+        private float speed, fall, pitch, yaw, spin, nextCut;
+        private bool restored;
+        private float resetTime;
+        private Transform Body => drive.transform;
+        private MiningState Bag => mountain.Inventory;
+
+        private void Awake()
+        {
+            panel = GetComponent<MiningPanel>();
+            panel.HasGarage = true;
+            walker = GetComponent<CharacterController>();
+            motor = GetComponent<PrototypeFirstPersonController>();
+            pick = GetComponent<PrototypePickaxe>();
+            home = Body.position;
+            engine = Body.gameObject.AddComponent<AudioSource>();
+            engine.clip = Resources.Load<AudioClip>("Tools/Auger");
+            engine.loop = true;
+            engine.playOnAwake = false;
+        }
+
+        private void Update()
+        {
+            if (!restored)
+            {
+                restored = true;
+                if (Bag.CrawlerReady && Bag.Parked) Park(Bag.ParkingPoint, Bag.ParkingYaw);
+            }
+            var keys = Keyboard.current;
+            if (panel.BlocksInput || keys == null) { engine.Stop(); return; }
+            if (panel.Driving)
+            {
+                if (keys.fKey.wasPressedThisFrame) { Exit(); return; }
+                Drive(keys,Mouse.current);
+                return;
+            }
+
+            float distance = Vector3.Distance(transform.position,Body.position);
+            bool near = distance < 4.8f;
+            bool recall = distance > 6 && Vector3.Distance(transform.position,home) < 6;
+            panel.VehiclePrompt = near ? Bag.CrawlerReady ? "[ F ]   Сесть в буровую" :
+                "Для буровой нужны ручной бур и рюкзак III" :
+                recall ? "[ G ]   Вернуть буровую в гараж" : null;
+            if (Cursor.lockState != CursorLockMode.Locked) return;
+            if (recall && keys.gKey.wasPressedThisFrame)
+            {
+                if (Vector3.Distance(transform.position,home) < 2.5f)
+                {
+                    panel.Notify("Отойди от центра гаража");
+                    return;
+                }
+                Park(home,0);
+                Bag.Park(home,0);
+            }
+            if (!near || !Bag.CrawlerReady || !keys.fKey.wasPressedThisFrame) return;
+            if (Physics.Linecast(view.transform.position,Body.position+Vector3.up*1.6f,out var obstruction)
+                && obstruction.collider != drive) return;
+            eyes = view.transform.localPosition;
+            look = view.transform.localRotation;
+            motor.enabled = false;
+            walker.enabled = false;
+            panel.Driving = true;
+            panel.VehiclePrompt = null;
+            speed = fall = yaw = resetTime = 0;
+            pitch = 6;
+            Seat();
+        }
+
+        private void Park(Vector3 point, float angle)
+        {
+            drive.enabled = false;
+            Body.SetPositionAndRotation(point,Quaternion.Euler(0,angle,0));
+            drive.enabled = true;
+        }
+
+        private void Seat()
+        {
+            transform.SetPositionAndRotation(Body.position,Body.rotation);
+            view.transform.localPosition = new Vector3(0,2.68f,-.32f);
+            view.transform.localRotation = Quaternion.Euler(pitch,yaw,0);
+        }
+
+        private void Drive(Keyboard keys, Mouse mouse)
+        {
+            if (keys.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
+            if (Cursor.lockState != CursorLockMode.Locked)
+            {
+                if (mouse?.leftButton.wasPressedThisFrame == true) Cursor.lockState = CursorLockMode.Locked;
+                engine.Stop();
+                return;
+            }
+            float dt = Time.deltaTime;
+            resetTime = keys.gKey.isPressed ? resetTime + dt : 0;
+            if (resetTime >= 2)
+            {
+                Park(home,0);
+                Bag.Park(home,0);
+                speed = fall = 0;
+                resetTime = 0;
+                Seat();
+                panel.Notify("Буровая возвращена в гараж");
+                return;
+            }
+            float throttle = (keys.wKey.isPressed ? 1 : 0) - (keys.sKey.isPressed ? 1 : 0);
+            float turn = (keys.dKey.isPressed ? 1 : 0) - (keys.aKey.isPressed ? 1 : 0);
+            Vector2 delta = mouse?.delta.ReadValue() ?? Vector2.zero;
+            yaw = Mathf.Clamp(yaw + delta.x*.09f,-79,79);
+            pitch = Mathf.Clamp(pitch - delta.y*.09f,-24,36);
+            bool drilling = mouse?.leftButton.isPressed == true;
+            spin = Mathf.MoveTowards(spin,drilling ? 1 : 0,dt*3);
+            rotor.Rotate(0,0,-spin*570*dt);
+            speed = Mathf.MoveTowards(speed,throttle*(drilling ? 5 : 9),dt*12);
+            Body.Rotate(0,turn*64*dt,0);
+            fall = drive.isGrounded ? -2 : Mathf.Max(-35,fall+Physics.gravity.y*dt);
+            drive.Move((Body.forward*speed+Vector3.up*fall)*dt);
+            if (Body.position.y < -10 || Mathf.Abs(Body.position.x) > 560 || Mathf.Abs(Body.position.z) > 560)
+                Park(home,0);
+            Seat();
+            Bag.Park(Body.position,Body.eulerAngles.y);
+            engine.pitch = .45f + spin*.42f + Mathf.Abs(speed)*.019f;
+            engine.volume = .13f + spin*.24f;
+            if (!engine.isPlaying && engine.clip) engine.Play();
+            if (!drilling || spin < .5f || Time.time < nextCut) return;
+            nextCut = Time.time + .22f;
+            // Cast from inside the controller so a wall close to the nose is still found.
+            var origin = Body.position + Vector3.up*1.35f;
+            if (!Physics.SphereCast(origin,.85f,Body.forward,out var hit,5.2f) ||
+                hit.collider.GetComponentInParent<DestructibleMountain>() != mountain) return;
+            var center = hit.point + Body.forward*1.5f;
+            if (mountain.Mine(new DigCommand(center,11,16)) != DestructibleMountain.StrikeResult.Hit) return;
+            pick.CrawlerImpact(hit.point,hit.normal);
+            if (mountain.LastAutoSale > 0) panel.ShowAutoSale(mountain.LastAutoSale);
+        }
+
+        private void Exit()
+        {
+            // Search both shoulders and the rear, including a floor and headroom test.
+            for (int i=0;i<3;i++)
+            {
+                Vector3 side = i==2 ? -Body.forward : i==0 ? Body.right : -Body.right;
+                Vector3 start = Body.position+Vector3.up*1.5f;
+                Vector3 end = start+side*2.7f;
+                if (Physics.Linecast(start,end) || !Physics.Raycast(end,Vector3.down,out var floor,3.8f)
+                    || floor.normal.y < .7f) continue;
+                Vector3 feet = floor.point+Vector3.up*.08f;
+                if (Physics.CheckCapsule(feet+Vector3.up*.42f,feet+Vector3.up*1.38f,.41f)) continue;
+                transform.position = feet;
+                view.transform.localPosition = eyes;
+                view.transform.localRotation = look;
+                engine.Stop();
+                panel.Driving = false;
+                walker.enabled = true;
+                motor.enabled = true;
+                return;
+            }
+            panel.Notify("Нет места для выхода · отъедь от стены");
+        }
+
+        private void OnDisable()
+        {
+            if (engine) engine.Stop();
+        }
+    }
+}

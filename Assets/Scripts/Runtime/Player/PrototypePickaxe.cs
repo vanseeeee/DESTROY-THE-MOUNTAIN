@@ -34,10 +34,13 @@ namespace DestroyTheMountain.Player
             panel = GetComponent<MiningPanel>();
         }
 
+        internal void CrawlerImpact(Vector3 point, Vector3 normal) =>
+            impact.Play(point,normal,null,HandTool.Auger);
+
         private void LateUpdate()
         {
             if (panel) panel.AimedOre = null;
-            if (!playerCamera || (panel && panel.BlocksInput) || Cursor.lockState != CursorLockMode.Locked)
+            if (!playerCamera || (panel && (panel.BlocksInput || panel.Driving)) || Cursor.lockState != CursorLockMode.Locked)
             {
                 cycle.Cancel();
                 rig?.Hide();
@@ -125,7 +128,7 @@ namespace DestroyTheMountain.Player
             if (Cursor.lockState != CursorLockMode.Locked || Event.current.type != EventType.Repaint) return;
             float x=Screen.width*.5f, y=Screen.height*.5f;
             Color previous=GUI.color;
-            if (!panel || !panel.AimedOre.HasValue)
+            if (!panel || (!panel.Driving && !panel.AimedOre.HasValue))
             {
                 GUI.color=new Color(0,0,0,.65f);
                 GUI.DrawTexture(new Rect(x-7,y-2,14,4),Texture2D.whiteTexture);

@@ -114,7 +114,7 @@ namespace DestroyTheMountain.Editor
             Vector3 At(float x, float z) => new Vector3(x,Height(grid,x,z),z);
             Grove(entrance,At(-6,-454),6.1f,.68f,true);
             Grove(entrance,At(10,-450),5.5f,.34f,true);
-            Grove(entrance,At(-11,-449),4.3f,.17f,true);
+            Grove(entrance,At(-15,-449),4.3f,.17f,true);
             for (int side = -1; side <= 1; side += 2)
             for (int j = 0; j < 9; j++)
             {
@@ -127,7 +127,7 @@ namespace DestroyTheMountain.Editor
                 Cluster(entrance,At(x-side*.67f,z-.72f)+Vector3.up*.14f,.34f+phase*.56f,.29f+phase*.4f,
                     new Color(.24f,.255f,.29f),phase*6);
             }
-            Grove(entrance,At(-4.4f,-447),5.8f,.44f,true);
+            Grove(entrance,At(-3.3f,-447),5.8f,.44f,true);
             Grove(entrance,At(11,-446),1.04f,.19f,false);
             Grove(entrance,At(9.7f,-445),.74f,.79f,false);
             yield return entrance.Finish("Firs_trail");

@@ -41,6 +41,9 @@ namespace DestroyTheMountain.Player
         private float expires;
         private bool open;
         private int closedFrame = -1;
+        internal bool HasGarage { get; set; }
+        internal bool Driving { get; set; }
+        internal string VehiclePrompt { get; set; }
         public bool BlocksInput => open || Time.frameCount == closedFrame;
         private MiningState Bag => mountain.Inventory;
         private MiningBalance Rules => mountain.Balance;
@@ -94,7 +97,7 @@ namespace DestroyTheMountain.Player
         private void Update()
         {
             var keys = Keyboard.current;
-            if (!mountain || !counter || keys == null) return;
+            if (Driving || !mountain || !counter || keys == null) return;
             if (open)
             {
                 if (keys.escapeKey.wasPressedThisFrame || keys.tabKey.wasPressedThisFrame || keys.eKey.wasPressedThisFrame)
@@ -338,9 +341,15 @@ namespace DestroyTheMountain.Player
         private void DrawHud(float w, float h, float scale)
         {
             Fill(new Rect(22,22,248,81),Ink,14);
-            DrawTools(w/2,h-110);
+            if (Driving)
+            {
+                var controls = new Rect(w/2-330,h-77,660,51);
+                Fill(controls,Ink,15);
+                Text(controls,"W S   ход     A D   поворот     ЛКМ   бурить     F   выйти     G  2 с   гараж",Jade,16,TextAnchor.MiddleCenter,true);
+            }
+            else DrawTools(w/2,h-110);
             Money(new Rect(38,28,174,27),$"{Bag.Coins:N0}",Gold,19,TextAnchor.MiddleLeft);
-            Text(new Rect(197,28,56,27),"TAB",Muted,13,TextAnchor.MiddleRight);
+            Text(new Rect(197,28,56,27),Driving ? "БУР" : "TAB",Muted,13,TextAnchor.MiddleRight);
             Text(new Rect(38,55,218,24),$"Рюкзак    {Bag.Load:N0} / {Capacity:N0}",Color.white,15);
             Fill(new Rect(38,86,216,5),new Color(.2f,.29f,.31f));
             float fraction = Mathf.Clamp01((float)Bag.Load / Capacity);
@@ -352,6 +361,14 @@ namespace DestroyTheMountain.Player
                 Fill(badge,Ink,12);
                 if (sold) Money(badge,$"Автопродажа  +{recentSales:N0}",Gold,15);
                 else Text(badge,"Автопродажа включена",Jade,14,TextAnchor.MiddleCenter,true);
+            }
+            if (Driving) return;
+            if (VehiclePrompt != null)
+            {
+                var prompt = new Rect(w/2-211,h/2+74,422,42);
+                Fill(prompt,Ink,12);
+                Text(prompt,VehiclePrompt,Jade,16,TextAnchor.MiddleCenter,true);
+                return;
             }
             bool targeting = AimedOre.HasValue && Cursor.lockState == CursorLockMode.Locked;
             if (targeting)
@@ -385,7 +402,9 @@ namespace DestroyTheMountain.Player
             Icon(8,x+59,y+48,70);
             Text(new Rect(x+105,y+12,440,36),InReach ? "Горная станция" : "Снаряжение",
                 Color.white,28,TextAnchor.MiddleLeft,true);
-            Text(new Rect(x+106,y+49,510,25),InReach ? "Продажа добычи и улучшения" :
+            string stationInfo = !HasGarage ? "Продажа добычи и улучшения" :
+                Bag.CrawlerReady ? "Буровая доступна · гараж слева от станции" : "Буровая в гараже · нужны ручной бур и рюкзак III";
+            Text(new Rect(x+106,y+49,510,25),InReach ? stationInfo :
                 $"До станции {Distance:F0} м  ·  подойди, чтобы торговать",Muted,15);
             Fill(new Rect(x+701,y+22,185,46),Card,23);
             Money(new Rect(x+711,y+22,165,46),$"{Bag.Coins:N0}",Gold,21);
