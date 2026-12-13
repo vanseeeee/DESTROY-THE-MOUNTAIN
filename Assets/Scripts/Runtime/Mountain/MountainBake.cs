@@ -8,24 +8,34 @@ namespace DestroyTheMountain.Mountain
     public sealed class MountainBake : ScriptableObject
     {
         // Increment for incompatible generator or surface extraction changes.
-        private const int Version = 3;
+        private const int Version = 4;
         [SerializeField] private int version;
         [SerializeField] private int seed;
         [SerializeField] private float[] heights;
         [SerializeField] private int total;
         [SerializeField] private Vector3Int[] indices;
         [SerializeField] private Mesh[] surfaces;
-        [SerializeField] private Mesh[] outcrops;
+        [System.Serializable]
+        private struct Deposit
+        {
+            public Mesh Mesh;
+            public OreCrystals.Outcrop[] Targets;
+        }
+        [SerializeField] private Deposit[] deposits;
 
         internal bool Matches(int worldSeed)
         {
             int side = Across * Resolution + 1;
             if (version != Version || seed != worldSeed || heights == null || heights.Length != side * side ||
                 total <= 0 || indices == null || surfaces == null || surfaces.Length == 0 ||
-                outcrops == null || outcrops.Length != indices.Length ||
+                deposits == null || deposits.Length != indices.Length ||
                 indices.Length != surfaces.Length) return false;
-            foreach (var mesh in surfaces)
-                if (!mesh) return false;
+            for (int i = 0; i < surfaces.Length; i++)
+            {
+                if (!surfaces[i]) return false;
+                bool hasTargets = deposits[i].Targets != null && deposits[i].Targets.Length != 0;
+                if ((deposits[i].Mesh != null) != hasTargets) return false;
+            }
             return true;
         }
 
@@ -33,7 +43,8 @@ namespace DestroyTheMountain.Mountain
         internal int Count => surfaces.Length;
         internal Vector3Int Index(int i) => indices[i];
         internal Mesh Surface(int i) => surfaces[i];
-        internal Mesh Outcrop(int i) => outcrops[i];
+        internal Mesh Outcrop(int i) => deposits[i].Mesh;
+        internal OreCrystals.Outcrop[] Targets(int i) => deposits[i].Targets;
 
 #if UNITY_EDITOR
         public static MountainBake Create(int worldSeed, string assetPath)
@@ -46,7 +57,7 @@ namespace DestroyTheMountain.Mountain
             var builder = new IsoSurfaceBuilder();
             var keys = new System.Collections.Generic.List<Vector3Int>();
             var meshes = new System.Collections.Generic.List<Mesh>();
-            var deposits = new System.Collections.Generic.List<Mesh>();
+            var deposits = new System.Collections.Generic.List<Deposit>();
             UnityEditor.AssetDatabase.CreateAsset(data, assetPath);
             foreach (var index in field.SurfaceChunks())
             {
@@ -60,13 +71,13 @@ namespace DestroyTheMountain.Mountain
                     crystal.name = $"Ore_{index.x}_{index.y}_{index.z}";
                     UnityEditor.AssetDatabase.AddObjectToAsset(crystal, data);
                 }
-                deposits.Add(crystal);
+                deposits.Add(new Deposit { Mesh = crystal, Targets = builder.Ore.Snapshot() });
                 keys.Add(index);
                 meshes.Add(mesh);
             }
             data.indices = keys.ToArray();
             data.surfaces = meshes.ToArray();
-            data.outcrops = deposits.ToArray();
+            data.deposits = deposits.ToArray();
             data.version = Version;
             UnityEditor.EditorUtility.SetDirty(data);
             UnityEditor.AssetDatabase.SaveAssetIfDirty(data);

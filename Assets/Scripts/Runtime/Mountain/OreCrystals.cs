@@ -7,9 +7,11 @@ namespace DestroyTheMountain.Mountain
     // One decorative mesh per ore-bearing chunk. Only the rock surface participates in physics.
     internal sealed class OreCrystals
     {
-        private struct Outcrop
+        [System.Serializable]
+        internal struct Outcrop
         {
             public Vector3 Point, Normal;
+            public Vector3Int Sample;
             public Mineral Kind;
             public uint Rank;
         }
@@ -34,11 +36,19 @@ namespace DestroyTheMountain.Mountain
             facets.Clear();
         }
 
+        public Outcrop[] Snapshot(Outcrop[] reuse = null)
+        {
+            if (anchors.Count == 0) return System.Array.Empty<Outcrop>();
+            var result = reuse != null && reuse.Length == anchors.Count ? reuse : new Outcrop[anchors.Count];
+            anchors.Values.CopyTo(result, 0);
+            return result;
+        }
+
         public Mesh Finish(Mesh reuse)
         {
             if (anchors.Count == 0) return null;
             foreach (var anchor in anchors.Values)
-                Grow(anchor.Point, anchor.Normal, anchor.Kind, anchor.Rank);
+                Grow(anchor);
             var mesh = reuse ? reuse : new Mesh { name = "Ore facets" };
             mesh.Clear();
             if (vertices.Count > 65535) mesh.indexFormat = IndexFormat.UInt32;
@@ -64,33 +74,29 @@ namespace DestroyTheMountain.Mountain
             if (!exposed && kind == Mineral.Coal && (rank & 63) != 0) return;
             var key = (RockField.Pocket(x,y,z), kind);
             if (anchors.TryGetValue(key, out var current) && current.Rank <= rank) return;
-            anchors[key] = new Outcrop { Point = point, Normal = normal, Kind = kind, Rank = rank };
+            anchors[key] = new Outcrop { Point = point, Normal = normal, Sample = new Vector3Int(x,y,z), Kind = kind, Rank = rank };
         }
 
-        private void Grow(Vector3 point, Vector3 normal, Mineral kind, uint state)
+        // Rendering and picking share the two rings and tip. The scratch buffers are
+        // reused on the main thread, including for previously baked chunks.
+        private int Shape(Outcrop ore, ref uint state, out Vector3 tip)
         {
+            var point = ore.Point;
+            var normal = ore.Normal;
+            var kind = ore.Kind;
             Vector3 tangent = Vector3.Cross(normal, Mathf.Abs(normal.y) > .9f ? Vector3.right : Vector3.up).normalized;
             Vector3 across = Vector3.Cross(normal, tangent);
             float rotation = Next(ref state) * (2*Mathf.PI);
             float scale = .87f + .27f*Next(ref state);
             bool diamond = kind == Mineral.Diamond;
             bool quartz = kind == Mineral.Crystal;
-            bool gem = diamond || quartz;
             int sides = diamond ? 5 : 6;
-            var tint = kind switch
-            {
-                Mineral.Coal => new Color32(10,14,24,255),
-                Mineral.Iron => new Color32(189,49,20,255),
-                Mineral.Gold => new Color32(255,131,5,255),
-                Mineral.Diamond => new Color32(21,189,255,255),
-                _ => new Color32(151,38,255,255)
-            };
             Vector3 u = tangent*Mathf.Cos(rotation) + across*Mathf.Sin(rotation);
             Vector3 v = Vector3.Cross(normal,u);
             float radius = scale * (diamond ? .46f : quartz ? .33f : .39f);
             float height = scale * (quartz ? 1.18f : diamond ? .81f : .92f);
             Vector3 rise = (normal + u*(Next(ref state)*.32f-.16f)) * height;
-            Vector3 tip = point + rise;
+            tip = point + rise;
             float bevel = diamond ? .39f : .65f;
             for (int k = 0; k < sides; k++)
             {
@@ -99,6 +105,23 @@ namespace DestroyTheMountain.Mountain
                 baseRing[k] = point - normal*.28f + rim*(diamond ? .38f : .91f);
                 shoulder[k] = point + rise*bevel + rim;
             }
+            return sides;
+        }
+
+        private void Grow(Outcrop ore)
+        {
+            uint state = ore.Rank;
+            int sides = Shape(ore, ref state, out var tip);
+            var kind = ore.Kind;
+            bool gem = kind == Mineral.Diamond || kind == Mineral.Crystal;
+            var tint = kind switch
+            {
+                Mineral.Coal => new Color32(10,14,24,255),
+                Mineral.Iron => new Color32(189,49,20,255),
+                Mineral.Gold => new Color32(255,131,5,255),
+                Mineral.Diamond => new Color32(21,189,255,255),
+                _ => new Color32(151,38,255,255)
+            };
             for (int k = 0; k < sides; k++)
             {
                 int next = (k+1)%sides;
@@ -107,6 +130,47 @@ namespace DestroyTheMountain.Mountain
                 Facet(baseRing[k],shoulder[next],shoulder[k],tint,brightness,gem,1);
                 Facet(shoulder[k],shoulder[next],tip,tint,.75f+.25f*Next(ref state),gem,0);
             }
+        }
+
+        public bool Intersect(Outcrop ore, Vector3 origin, Vector3 direction, ref float nearest, out Vector3 normal)
+        {
+            normal = Vector3.zero;
+            // All vertices are within 1.5 m of their anchor, including the longest quartz tip.
+            var offset = ore.Point - origin;
+            float along = Mathf.Clamp(Vector3.Dot(offset,direction),0,nearest);
+            if ((offset-direction*along).sqrMagnitude > 2.25f) return false;
+
+            uint state = ore.Rank;
+            int sides = Shape(ore, ref state, out var tip);
+            float limit = nearest;
+            for (int k = 0; k < sides; k++)
+            {
+                int next = (k+1)%sides;
+                TestFace(origin,direction,baseRing[k],baseRing[next],shoulder[next],ref nearest,ref normal);
+                TestFace(origin,direction,baseRing[k],shoulder[next],shoulder[k],ref nearest,ref normal);
+                TestFace(origin,direction,shoulder[k],shoulder[next],tip,ref nearest,ref normal);
+            }
+            return nearest < limit;
+        }
+
+        // Front-facing ray / triangle test. The limit starts at the first solid obstruction.
+        private static void TestFace(Vector3 origin, Vector3 direction, Vector3 a, Vector3 b, Vector3 c,
+            ref float nearest, ref Vector3 normal)
+        {
+            Vector3 ab = b-a, ac = c-a;
+            Vector3 p = Vector3.Cross(direction,ac);
+            float det = Vector3.Dot(ab,p);
+            if (det <= 1e-7f) return;
+            Vector3 delta = origin-a;
+            float u = Vector3.Dot(delta,p);
+            if (u < 0 || u > det) return;
+            Vector3 q = Vector3.Cross(delta,ab);
+            float v = Vector3.Dot(direction,q);
+            if (v < 0 || u+v > det) return;
+            float distance = Vector3.Dot(ac,q)/det;
+            if (distance <= 0 || distance >= nearest) return;
+            nearest = distance;
+            normal = Vector3.Cross(ab,ac).normalized;
         }
 
         private void Facet(Vector3 a, Vector3 b, Vector3 c, Color32 tint, float value, bool gem, int roots)

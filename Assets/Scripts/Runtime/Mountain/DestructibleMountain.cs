@@ -27,6 +27,8 @@ namespace DestroyTheMountain.Mountain
         private static readonly Vector3 Origin = new Vector3(-HalfWidth, 0, -HalfWidth);
         private readonly Dictionary<Vector3Int, MeshFilter> chunks = new Dictionary<Vector3Int, MeshFilter>();
         private readonly Dictionary<Vector3Int, MeshFilter> ores = new Dictionary<Vector3Int, MeshFilter>();
+        private readonly Dictionary<Vector3Int, OreCrystals.Outcrop[]> targets =
+            new Dictionary<Vector3Int, OreCrystals.Outcrop[]>();
         private readonly HashSet<Vector3Int> dirty = new HashSet<Vector3Int>();
         private readonly IsoSurfaceBuilder builder = new IsoSurfaceBuilder();
         private RockField field;
@@ -111,13 +113,60 @@ namespace DestroyTheMountain.Mountain
                 {
                     var index = bake.Index(i);
                     Attach(index, bake.Surface(i));
-                    if (bake.Outcrop(i)) AttachOre(index, bake.Outcrop(i));
+                    if (bake.Outcrop(i))
+                    {
+                        AttachOre(index, bake.Outcrop(i));
+                        targets.Add(index, bake.Targets(i));
+                    }
                 }
             }
             else
             {
                 foreach (var index in field.SurfaceChunks()) Rebuild(index);
             }
+        }
+
+        public struct CrystalHit
+        {
+            public Mineral Kind;
+            public Vector3 Point, Normal, DigCenter;
+        }
+
+        // The caller shortens the ray at the nearest physical hit. This keeps crystal
+        // picking independent from movement colliders and avoids mining through walls.
+        public bool TryCrystal(Ray ray, float limit, out CrystalHit hit)
+        {
+            hit = default;
+            if (!(limit > 0) || float.IsInfinity(limit) || targets.Count == 0) return false;
+            Vector3 origin = transform.InverseTransformPoint(ray.origin) - Origin;
+            Vector3 direction = transform.InverseTransformDirection(ray.direction);
+            const float size = N * Spacing;
+            var padding = Vector3.one * 1.5f;
+            Vector3 end = origin + direction*limit;
+            var min = Vector3Int.Max(Vector3Int.zero, Vector3Int.FloorToInt((Vector3.Min(origin,end)-padding)/size));
+            var max = Vector3Int.Min(new Vector3Int(Across-1, Layers-1, Across-1),
+                Vector3Int.FloorToInt((Vector3.Max(origin,end)+padding)/size));
+            float nearest = limit;
+            for (int z = min.z; z <= max.z; z++)
+            for (int y = min.y; y <= max.y; y++)
+            for (int x = min.x; x <= max.x; x++)
+            {
+                var index = new Vector3Int(x,y,z);
+                if (!targets.TryGetValue(index, out var batch) || !ores[index].gameObject.activeSelf) continue;
+                var chunk = new Vector3(x,y,z)*size;
+                foreach (var ore in batch)
+                {
+                    if (!builder.Ore.Intersect(ore,origin-chunk,direction,ref nearest,out var normal)) continue;
+                    hit.Kind = ore.Kind;
+                    hit.Point = ray.GetPoint(nearest);
+                    hit.Normal = transform.TransformDirection(normal);
+                    // Keep the source sample inside the base pickaxe's full-strength cut.
+                    var sample = new Vector3(ore.Sample.x,ore.Sample.y,ore.Sample.z)*Spacing;
+                    var center = Vector3.MoveTowards(sample, chunk+ore.Point, Spacing);
+                    hit.DigCenter = transform.TransformPoint(Origin+center);
+                }
+            }
+            return nearest < limit;
         }
 
         // Unrestricted world edits are reserved for terrain tests and scripted operations.
@@ -229,11 +278,13 @@ namespace DestroyTheMountain.Mountain
             Mesh mesh = rock ? builder.Ore.Finish(previous) : null;
             if (mesh)
             {
+                targets[index] = builder.Ore.Snapshot(previous ? targets[index] : null);
                 if (!filter) AttachOre(index, mesh);
                 else filter.sharedMesh = mesh;
             }
             else if (filter)
             {
+                targets.Remove(index);
                 ores.Remove(index);
                 filter.gameObject.SetActive(false);
                 if (previous) Destroy(previous);
