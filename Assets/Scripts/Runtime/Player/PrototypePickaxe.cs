@@ -104,7 +104,8 @@ namespace DestroyTheMountain.Player
                 }
                 panel.AimedOre = null;
                 if (result != DestructibleMountain.StrikeResult.Hit) return;
-                if (bag.Load > before) panel.ShowYield(bag.Load - before, mineral);
+                if (mountain.LastAutoSale > 0) panel.ShowAutoSale(mountain.LastAutoSale);
+                else if (bag.Load > before) panel.ShowYield(bag.Load - before, mineral);
             }
 
             progressSource = mountain;

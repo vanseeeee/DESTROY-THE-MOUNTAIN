@@ -15,7 +15,7 @@ namespace DestroyTheMountain.Player
         private float start, duration;
         private bool pending;
 
-        public float Radius => Selected == HandTool.Breaker ? 1.16f : 1f;
+        public float Radius => Selected == HandTool.Auger ? 1.28f : Selected == HandTool.Breaker ? 1.16f : 1f;
         public float Strength => Selected == HandTool.Pick ? 1 : Selected == HandTool.Breaker ? 1.2f : 1.4f;
         public float Advance => Selected == HandTool.Auger ? .72f : 0;
 

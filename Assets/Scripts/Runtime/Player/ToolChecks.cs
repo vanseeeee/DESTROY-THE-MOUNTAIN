@@ -25,6 +25,7 @@ namespace DestroyTheMountain.Player
             }
 
             CheckPurchases();
+            CheckAutoSale();
             var geometry = new ToolGeometry();
             for (int level=0;level<=3;level++) CheckMesh(geometry.Build(HandTool.Pick,false,level));
             foreach (var id in new[] {HandTool.Breaker, HandTool.Auger})
@@ -44,7 +45,7 @@ namespace DestroyTheMountain.Player
                 throw new Exception("Unexpected contact during tool change or breaker cooldown.");
             Tick(.8f,false,-1);
             Tick(1.1f);
-            if (cycle.Selected!=HandTool.Auger || cycle.Advance<=0)
+            if (cycle.Selected!=HandTool.Auger || cycle.Advance<=0 || cycle.Radius<=1.16f)
                 throw new Exception("Auger selection failed.");
             Tick(1.2f,false,-1);
             Tick(1.5f);
@@ -104,6 +105,32 @@ namespace DestroyTheMountain.Player
             {
                 File.Delete(path);
                 File.Delete(path+".tmp");
+            }
+        }
+
+        private static void CheckAutoSale()
+        {
+            var rules = new MiningBalance { initialCapacity = 100, packCosts = new[] {1,1,1} };
+            var bag = new MiningState();
+            bag.Collect(new[] {3,0,0,0,0,0,0});
+            bag.Sell(rules);
+            for (int i = 0; i < 3; i++)
+            {
+                if (bag.AutoSell || bag.CanCollect(bag.Capacity(rules)+1,rules) || !bag.Buy(Upgrade.Pack,rules))
+                    throw new Exception("Premature automatic sale.");
+            }
+            if (!bag.AutoSell || !bag.CanCollect(801,rules)) throw new Exception("Delivery unavailable.");
+            foreach (int gold in new[] {1,4})
+            {
+                int revision = bag.Revision;
+                long before = bag.Coins;
+                long partial = bag.Deposit(new[] {0,799,0,0,0,0,0},799,rules);
+                if (partial != 0 || bag.Load != 799 || bag.Coins != before)
+                    throw new Exception("Sold a partial pack.");
+                long paid = bag.Deposit(new[] {0,0,0,0,gold,0,0},gold,rules);
+                if (paid != 799*rules.stone + gold*rules.gold || bag.Coins != before + paid ||
+                    bag.Load != 0 || bag.Sell(rules) != 0 || bag.Revision != revision+2)
+                    throw new Exception("Incorrect shipment or duplicate payout.");
             }
         }
 

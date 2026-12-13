@@ -23,7 +23,7 @@ New worlds start with the pickaxe. At the station press E and click **Инстр
 | --- | --- | --- |
 | 1 | Pickaxe | Contact at 55% of the 0.27 s swing |
 | 2 | Jackhammer | 0.16 s period, 16% wider radius and 20% higher strength |
-| 3 | Hand auger | 0.115 s period, 40% higher strength and 0.72 m forward offset |
+| 3 | Hand auger | 0.115 s period, 28% wider radius, 40% higher strength and 0.72 m forward offset |
 
 The existing radius, strength and speed upgrades apply to all three. The bottom-center toolbar shows the three tools above their number keys. The raised mint slot marks the active tool. **Tools > Destroy the Mountain > Test hand tools** checks generated geometry, resources, timing and selection. In Play Mode, try switching mid-swing, approaching a wall, releasing the mouse and opening the station while a motor is running.
 
@@ -46,7 +46,15 @@ Look for single glowing crystals on the slopes and freshly dug walls. Aim at any
 
 MountainBake v4 caches terrain, surface outcrops and their targeting data. A scene with an older cache builds both at runtime until you use **Tools > Destroy the Mountain > Create Prototype Scene** to prepare a new scene. This can slow down startup in older scenes. Excavation saves and the existing inventory remain compatible. Newly exposed ore is reconstructed from the edited field and seed.
 
-One newly emptied solid sample grants one inventory unit. A swing that would exceed capacity is rejected before changing the terrain. Higher overburden unlocks richer ore. Inspect **Destructible Mountain → Balance** to adjust the seven sale prices, initial pack size and three price lists. Default pack capacity is 180. Each upgrade track has three levels. A head level adds 22% of base radius and 25% of base strength, a speed level adds 40% of base swing frequency, and a pack level doubles capacity.
+One newly emptied solid sample grants one inventory unit. At pack levels 0–2, a swing that would exceed capacity is rejected before changing the terrain. At level 3, a strike filling or exceeding capacity automatically sells the entire load including that strike at full station prices. Partial loads can still be sold at the counter. This works in existing saves without a format change. Higher overburden unlocks richer ore. Inspect **Destructible Mountain → Balance** to adjust the seven sale prices, initial pack size and three price lists. Default pack capacity is 180. Each upgrade track has three levels. A head level adds 22% of base radius and 25% of base strength, a speed level adds 40% of base swing frequency, and a pack level doubles capacity.
+
+| Upgrade | Level 1 | Level 2 | Level 3 |
+| --- | ---: | ---: | ---: |
+| Head | 240 | 4,600 | 32,000 |
+| Speed | 180 | 3,200 | 24,000 |
+| Pack | 160 | 1,250 | 5,400 |
+
+These are defaults for newly generated scenes. Existing scenes retain serialized prices. To adopt these prices, update the three cost arrays under Balance or generate a new prototype scene. Save files track levels independently of prices.
 
 ## Local excavation saves
 

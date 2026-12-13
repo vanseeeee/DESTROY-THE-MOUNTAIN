@@ -20,9 +20,9 @@ namespace DestroyTheMountain.Mountain
         };
 
         public int initialCapacity = 180;
-        public int[] headCosts = { 240, 1100, 3600 };
-        public int[] speedCosts = { 180, 850, 2700 };
-        public int[] packCosts = { 160, 750, 2400 };
+        public int[] headCosts = { 240, 4600, 32000 };
+        public int[] speedCosts = { 180, 3200, 24000 };
+        public int[] packCosts = { 160, 1250, 5400 };
 
         public int Price(Mineral mineral)
         {
@@ -89,6 +89,7 @@ namespace DestroyTheMountain.Mountain
         public int Revision { get; private set; }
         public int Amount(Mineral kind) => cargo[(int)kind];
         public int Level(Upgrade item) => levels[(int)item];
+        public bool AutoSell => Level(Upgrade.Pack) == MaxLevel;
         public int Capacity(MiningBalance rules) => Mathf.Clamp(rules.initialCapacity, 100, 1000000) << Level(Upgrade.Pack);
         public float RadiusFactor => 1f + .22f * Level(Upgrade.Head);
         public float StrengthFactor => 1f + .25f * Level(Upgrade.Head);
@@ -104,10 +105,32 @@ namespace DestroyTheMountain.Mountain
             Revision++;
         }
 
-        public long Value(MiningBalance rules)
+        internal bool CanCollect(int amount, MiningBalance rules)
+        {
+            int free = Capacity(rules) - Load;
+            return AutoSell || (free > 0 && amount <= free);
+        }
+
+        // Called only for a committed strike. Ship the entire batch, including any
+        // overflow, without ever putting more than capacity in a saved inventory.
+        internal long Deposit(int[] loot, int amount, MiningBalance rules)
+        {
+            if (AutoSell && amount > 0 && amount >= Capacity(rules) - Load)
+            {
+                long revenue = Value(rules) + PriceOf(loot,rules);
+                ClearCargo(revenue);
+                return revenue;
+            }
+            if (amount > 0) Collect(loot);
+            return 0;
+        }
+
+        public long Value(MiningBalance rules) => PriceOf(cargo,rules);
+
+        private static long PriceOf(int[] items, MiningBalance rules)
         {
             long sum = 0;
-            for (int i = 0; i < Kinds; i++) sum += (long)cargo[i] * rules.Price((Mineral)i);
+            for (int i = 0; i < Kinds; i++) sum += (long)items[i] * rules.Price((Mineral)i);
             return sum;
         }
 
@@ -115,11 +138,16 @@ namespace DestroyTheMountain.Mountain
         {
             long sum = Value(rules);
             if (sum == 0) return 0;
+            ClearCargo(sum);
+            return sum;
+        }
+
+        private void ClearCargo(long sum)
+        {
             Coins += sum;
             Array.Clear(cargo, 0, cargo.Length);
             Load = 0;
             Revision++;
-            return sum;
         }
 
         public int NextCost(Upgrade item, MiningBalance rules)

@@ -21,6 +21,7 @@ namespace DestroyTheMountain.Mountain
         public MiningState Inventory { get; private set; } = new MiningState();
         private readonly int[] loot = new int[MiningState.Kinds];
 
+        public long LastAutoSale { get; private set; }
         public int LastYield(Mineral kind) => loot[(int)kind];
 
         private const int N = Resolution;
@@ -178,13 +179,15 @@ namespace DestroyTheMountain.Mountain
 
         private StrikeResult Apply(DigCommand command, bool collect)
         {
+            LastAutoSale = 0;
+            int amount = 0;
             if (field == null || command.Strength <= 0f) return StrikeResult.Miss;
             var local = new DigCommand(transform.InverseTransformPoint(command.Center), command.Radius, command.Strength);
             if (collect)
             {
                 System.Array.Clear(loot, 0, loot.Length);
-                int free = Inventory.Capacity(balance) - Inventory.Load;
-                if (free <= 0 || Carve(local, true) > free)
+                amount = Carve(local, true);
+                if (!Inventory.CanCollect(amount,balance))
                 {
                     System.Array.Clear(loot, 0, loot.Length);
                     return StrikeResult.Full;
@@ -193,7 +196,7 @@ namespace DestroyTheMountain.Mountain
             dirty.Clear();
             Carve(local);
             if (dirty.Count == 0) return StrikeResult.Miss;
-            if (collect) Inventory.Collect(loot);
+            if (collect) LastAutoSale = Inventory.Deposit(loot,amount,balance);
             foreach (var index in dirty) Rebuild(index);
             Dug?.Invoke(local);
             return StrikeResult.Hit;

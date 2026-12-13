@@ -101,3 +101,11 @@ The host should validate reach and tool cooldown, assign a sequence number and b
 - [x] Centered numbered icons, locked slots, upper-right excavation volume and percent. Updated [offline previews](previews/README.md).
 - [x] Expanded Test hand tools with purchase, selection, migration and save checks. The temporary .NET harness ran the purchase check with a temporary path and exercised remote purchase rejection, insufficient funds, repeat purchases, invalid save selection, mining, trade and backup restoration. C# 9 syntax checked across 24 files.
 - [ ] Verify input, station UI and save reload in Unity 6.6. Measure time to each purchase in playtests before finalizing prices.
+
+## Automatic sales and early economy
+
+- [x] Pack level 3 ships the full batch at the station rate on reaching or crossing capacity. The HUD groups recent sales under the balance. Existing pack levels activate the feature without changing the save format.
+- [x] Increased auger radius to 1.28 times base. Adjusted second and third upgrade costs for new scenes. Existing scenes retain their customized balance.
+- [x] Test hand tools now checks eligibility, full and overflowing batches, revision tracking and duplicate sale prevention. A temporary .NET harness ran the inventory checks alongside trade, save migration, backup recovery and targeting checks.
+- [x] Seed 42 comparison with substitute noise and Unity APIs. The harness called Mine at 320 positions from (-100, 1.6, -423) at 2 m intervals along +Z, retrying blocked strikes after selling. Purchase order was pack, head, speed, breaker, pack twice, auger, speed, head twice, speed. Shopping was simulated on each unload until fully upgraded. With automatic sales enabled in both runs, previous prices and radius reached the last upgrade on hit 132. Revised defaults reached the breaker on hit 38, auto sales on 100, auger on 163 and the final upgrade on 232. Across all 320 hits, 11,032 units yielded six automatic sales and 118,367 coins of total value including unsold cargo. This route excludes walking, aiming and travel time.
+- [ ] Verify HUD and progression in Unity. The early economy test does not establish a 2–3 hour completion time. Industrial equipment and long-session save limits still need work.

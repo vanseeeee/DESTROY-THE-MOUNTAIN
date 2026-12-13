@@ -50,11 +50,21 @@ namespace DestroyTheMountain.Player
 
         private static readonly string[] ToolKeys = { "1", "2", "3" };
         private static readonly string[] ToolNames = { "Кирка", "Отбойный молоток", "Ручной бур" };
-        private static readonly string[] ToolDetails = { "Точный удар", "Радиус +16%", "Проходка +0,72 м" };
+        private static readonly string[] ToolDetails = { "Точный удар", "Радиус +16%", "Радиус +28%" };
         private static readonly string[] ToolPower = { "Базовая сила", "Сила +20%", "Сила +40%" };
         private bool showTools;
         internal HandTool Equipped { get; set; }
         internal Mineral? AimedOre { get; set; }
+
+        private float saleUntil;
+        private long recentSales;
+
+        public void ShowAutoSale(long coins)
+        {
+            if (Time.unscaledTime >= saleUntil) recentSales = 0;
+            recentSales += coins;
+            saleUntil = Time.unscaledTime + 2.2f;
+        }
 
         public void ShowYield(int amount, Mineral? aimed = null)
         {
@@ -335,6 +345,14 @@ namespace DestroyTheMountain.Player
             Fill(new Rect(38,86,216,5),new Color(.2f,.29f,.31f));
             float fraction = Mathf.Clamp01((float)Bag.Load / Capacity);
             Fill(new Rect(38,86,216*fraction,5),fraction >= .9f ? Gold : Jade);
+            if (Bag.AutoSell)
+            {
+                bool sold = Time.unscaledTime < saleUntil;
+                var badge = new Rect(22,110,248,35);
+                Fill(badge,Ink,12);
+                if (sold) Money(badge,$"Автопродажа  +{recentSales:N0}",Gold,15);
+                else Text(badge,"Автопродажа включена",Jade,14,TextAnchor.MiddleCenter,true);
+            }
             bool targeting = AimedOre.HasValue && Cursor.lockState == CursorLockMode.Locked;
             if (targeting)
                 DrawTarget(w/2,h/2,AimedOre.Value);
@@ -344,7 +362,7 @@ namespace DestroyTheMountain.Player
                 Fill(prompt,Ink,10);
                 Text(prompt,"[ E ]   Продажа и мастерская",Jade,17,TextAnchor.MiddleCenter);
             }
-            else if (!targeting && (Distance < 65 || fraction > .7f))
+            else if (!targeting && (Distance < 65 || (!Bag.AutoSell && fraction > .7f)))
             {
                 Vector3 p = view.WorldToScreenPoint(counter.position + Vector3.up*3.5f);
                 float x = p.z > 0 ? Mathf.Clamp(p.x/scale,103,w-103) : p.x < Screen.width*.5f ? w-103 : 103;
@@ -408,6 +426,8 @@ namespace DestroyTheMountain.Player
                     Money(new Rect(x+204,row,120,42),$"{total:N0}",Gold,15,TextAnchor.MiddleRight);
                 else Text(new Rect(x+254,row,70,42),"—",Muted,15,TextAnchor.MiddleRight);
             }
+            if (Bag.AutoSell)
+                Text(new Rect(x+105,y,76,30),"АВТО",Jade,12,TextAnchor.MiddleLeft,true);
             string sale = InReach ? $"[ R ]   Продать за {Bag.Value(Rules):N0}" : $"Стоимость   {Bag.Value(Rules):N0}";
             if (Action(new Rect(x,y+405,324,48),sale,InReach && Bag.Load>0,Gold,true) && InReach) Sell();
         }
@@ -438,6 +458,8 @@ namespace DestroyTheMountain.Player
                 item == Upgrade.Speed ? (current ? $"Темп ×{Bag.SpeedFactor:F1}" : "+40% к темпу") : "Вместимость";
             string detail = item == Upgrade.Head ? (current ? $"Сила ×{Bag.StrengthFactor:F2}" : "+25% силы") : item == Upgrade.Speed ? "ударов" :
                 current ? $"{Capacity:N0} ед." : $"{Capacity:N0} → {Capacity*2:N0}";
+            if (item == Upgrade.Pack && tier == 3)
+                benefit = Bag.AutoSell ? "Автопродажа вкл." : "+ Автопродажа";
             Text(new Rect(x+8,y+283,176,22),benefit,Muted,15,TextAnchor.MiddleCenter);
             Text(new Rect(x+8,y+304,176,22),detail,Muted,15,TextAnchor.MiddleCenter);
             Fill(new Rect(x+12,y+345,168,46), available ? accent : Rule,10);
