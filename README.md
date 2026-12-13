@@ -4,12 +4,24 @@ Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain g
 
 ## Bootstrap
 1. Open the clone with Unity 6000.6.0f1. Let Package Manager finish. Enable Input System Package (New) or Both in Player settings and restart if prompted.
-2. Select **Tools > Destroy the Mountain > Create Prototype Scene**. With no active pipeline, this creates a Universal Renderer, a URP asset and sets it as the project default. Existing URP settings stay in place. **Create a fresh scene for this revision** to wire up the player, local saves and prepared terrain. The editor generates the valley, height map and base meshes in Assets/Scenes. This can take time and disk space. Reuse this scene on subsequent runs.
+2. Select **Tools > Destroy the Mountain > Create Prototype Scene**. With no active pipeline, this creates a Universal Renderer, a URP asset and sets it as the project default. Existing URP settings stay in place. **Create a fresh scene if you lack the station or v4 terrain cache** to wire up the player, local saves and prepared terrain. The editor generates the valley, height map and base meshes in Assets/Scenes. This can take time and disk space. Reuse this scene on subsequent runs.
 3. Run **Tools > Destroy the Mountain > Test valley geometry** to check winding, triangles and the excavation footprint. Press Play in the new scene. F9 in the Game view requests a PNG in the project's Screenshots folder.
 4. For a temporary mountain with no save slot, use **Tools > Destroy the Mountain > Test mining and trade (Play Mode)**. This checks repeated hits, capacity, sale, a pickaxe upgrade and a strike on an actual crystal facet.
 5. Optional in Play Mode: **Tools > Destroy the Mountain > Test tunnel (Play Mode)**. Check Console for initial collision, a clear path after excavation and elapsed time. This stress test builds a second mountain and runs 451 digs in one frame. Expect a pause.
 
-Controls: WASD move, mouse look, Shift sprint, Space jump, left mouse button dig, Escape unlock pointer, left click lock pointer again.
+Controls include WASD move, mouse look, Shift sprint, Space jump, left mouse button dig, Escape unlock pointer, left click lock pointer again.
+
+## Hand tools
+
+The three tools are available immediately for prototype testing. Existing station scenes with v4 terrain work without regeneration. The selected tool resets to the pickaxe at startup. Hold the left mouse button to work. Scroll in either direction or use the number keys outside the inventory. Opening the panel cancels the pending strike and stops motor audio.
+
+| Slot | Tool | Base behavior |
+| --- | --- | --- |
+| 1 | Pickaxe | Contact at 55% of the 0.27 s swing |
+| 2 | Jackhammer | 0.16 s period, 16% wider radius and 20% higher strength |
+| 3 | Hand auger | 0.115 s period, 40% higher strength and 0.72 m forward offset |
+
+The existing radius, strength and speed upgrades apply to all three. Inspect the active slot below the backpack. **Tools > Destroy the Mountain > Test hand tools** checks generated geometry, resources, timing and selection. In Play Mode, try switching mid-swing, approaching a wall, releasing the mouse and opening the station while a motor is running.
 
 ## Mining and trade
 
@@ -44,10 +56,10 @@ To check the round trip, dig a tunnel, note the volume, press F5, then stop and 
 - Density-field terrain is split into chunks; each dig changes local samples and regenerates nearby surface meshes and mesh colliders.
 - Surface nets extract shared vertices from a 1008 × 612 × 1008 m field. The initial height map is sampled at 1.5 m intervals. Signed 24³ pages store local changes, including caves and overhangs.
 - Dig commands use world-space center and radius, enabling later authoritative host replay. Local implementation only; **networking is not included**.
-- The first-person pickaxe is the only equipment implemented. Completion time is not balanced. The initial surface is baked when the editor creates the scene. Chunk object creation, save replay, dig updates and collider cooking still run on the main thread.
+- Three handheld tools use the same local mining and save path. Vehicles and automation remain open. Completion time is not balanced. The initial surface is baked when the editor creates the scene. Chunk object creation, save replay, dig updates and collider cooking still run on the main thread.
 
 ## Status
 See `docs/PROGRESS.md` for implementation state and known limitations.
 
 ## Preview
-[Offline geometry renders](docs/previews/README.md) show the depot, trading panel, ore, valley and fixed-camera sequence of fresh cuts. The temporary renderer approximates noise and lighting. Unity captures are pending.
+[Hand tool motion and sound preview](docs/previews/tools.mp4) · [Offline geometry renders](docs/previews/README.md) show the depot, trading panel, ore, valley and fixed-camera sequence of fresh cuts. The temporary renderer approximates noise and lighting. Unity captures are pending.
