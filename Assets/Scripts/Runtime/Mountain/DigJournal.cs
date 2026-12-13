@@ -10,7 +10,8 @@ namespace DestroyTheMountain.Mountain
     internal static class DigJournal
     {
         private const int LegacyMagic = 0x314D5444; // DTM1
-        private const int Magic = 0x324D5444; // DTM2 with mining inventory
+        private const int InventoryMagic = 0x324D5444; // DTM2 with mining inventory
+        private const int Magic = 0x334D5444; // DTM3 includes tool ownership and selection
         private const int Header = 12;
         private const int Record = 20;
         private const int Digest = 32;
@@ -61,10 +62,10 @@ namespace DestroyTheMountain.Mountain
 
             using var reader = new BinaryReader(new MemoryStream(bytes));
             int format = reader.ReadInt32();
-            if ((format != Magic && format != LegacyMagic) || reader.ReadInt32() != seed)
+            if ((format != Magic && format != InventoryMagic && format != LegacyMagic) || reader.ReadInt32() != seed)
                 throw new InvalidDataException("Incompatible mountain or seed.");
             int count = reader.ReadInt32();
-            int extra = format == Magic ? MiningState.SaveBytes : 0;
+            int extra = format == Magic ? MiningState.SaveBytes : format == InventoryMagic ? MiningState.PreviousBytes : 0;
             if ((uint)count > MaxCommands || payload != Header + count * Record + extra)
                 throw new InvalidDataException("Invalid strike count.");
             var commands = new List<DigCommand>(count);
@@ -75,7 +76,7 @@ namespace DestroyTheMountain.Mountain
                 Validate(point, radius, strength);
                 commands.Add(new DigCommand(point, radius, strength));
             }
-            inventory = format == Magic ? MiningState.Read(reader) : new MiningState();
+            inventory = format == LegacyMagic ? MiningState.LegacyInventory() : MiningState.Read(reader, format == Magic);
             return commands;
         }
 

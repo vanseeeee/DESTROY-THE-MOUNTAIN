@@ -17,7 +17,7 @@ Regenerate the prototype scene once to see the new meadow, broadleaf trees, boul
 
 ## Hand tools
 
-The three tools are available immediately for prototype testing. Existing station scenes with v4 terrain work without regeneration. The selected tool resets to the pickaxe at startup. Hold the left mouse button to work. Scroll in either direction or use the number keys outside the inventory. Opening the panel cancels the pending strike and stops motor audio.
+New worlds start with the pickaxe. At the station press E and click **Инструменты**. Buy the jackhammer for 950 coins, then the auger for 4,800. Both prices are editable on Destructible Mountain → Balance. Purchases equip immediately. The wheel skips locked tools. Existing station scenes work without regeneration. Hold the left mouse button to work. Scroll in either direction or use the number keys outside the inventory. Opening the panel cancels the pending strike and stops motor audio.
 
 | Slot | Tool | Base behavior |
 | --- | --- | --- |
@@ -36,9 +36,9 @@ Create a fresh prototype scene for the station, new HUD and inventory. Older sce
 | Tab | Inspect the backpack anywhere |
 | E | Open or close trade within 5.5 m of the counter |
 | R | Sell the entire pack in the station panel |
-| 1 / 2 / 3 | Buy a head, swing speed or capacity upgrade in the station panel |
+| 1 / 2 / 3 | Buy an upgrade on Улучшения, or buy/equip a tool on Инструменты |
 | Esc | Close the panel |
-| F5 | Save terrain, money, cargo and upgrades |
+| F5 | Save terrain, money, cargo, upgrades and tools |
 
 Click an illustrated card at the station or use its number key. The card briefly displays the purchased item and its total stats, then previews the next tier. Prices, sale totals and balances show the amount followed by a coin. The inventory, equipment and coin artwork live in `Assets/Resources/Station`.
 
@@ -50,7 +50,7 @@ One newly emptied solid sample grants one inventory unit. A swing that would exc
 
 ## Local excavation saves
 
-New prototype scenes restore the mountain automatically on Play. F5 saves excavation and trade changes together. Autosave runs every 60 seconds and when leaving Play Mode. The bottom-left readout includes restored excavation volume. DTM2 includes the backpack, money and upgrades. DTM1 journals retain all their excavations and start with no cargo or purchases. Player position and settings are not persisted.
+New prototype scenes restore the mountain automatically on Play. F5 saves excavation and trade changes together. Autosave runs every 60 seconds and when leaving Play Mode. The upper-right readout shows excavated volume and mountain completion. DTM3 includes tool ownership and selection. DTM2 retains backpack, money and upgrades. DTM1 retains excavations with empty cargo. Both older formats keep all three tools unlocked and select the pickaxe. Older game versions cannot read DTM3. Player position and settings are not persisted.
 
 Each seed shares one slot across scenes in the same project. Files live under `Application.persistentDataPath` as `mountain-42.dtm` for the default seed. The previous revision is kept as `.dtm.bak`. If loading fails, saving is disabled for that session and the game attempts to open the backup. To recover, exit Play Mode, move the damaged file aside and copy the backup to the original name. For a fresh world move both files aside while stopped.
 

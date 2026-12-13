@@ -94,3 +94,10 @@ The host should validate reach and tool cooldown, assign a sequence number and b
 - [x] The temporary .NET stand-in checked triangle area and counted 2,356 triangles on the pickaxe, 3,840 on the breaker and 4,864 on the auger including moving parts. It checked cancellation, wraparound, direct selection, timing, actual gold and crystal payouts with the two new tools, trade and journal restoration. A 600-frame simulation at 60 steps per second triggered 35, 60 and 86 contacts respectively. This is a timing simulation, not an FPS result.
 - [x] Added [motion and sound preview](previews/tools.mp4) and four offline tool renders. Verified the video contains 210 frames and an audio track.
 - [ ] Execute Test hand tools and both Play Mode tests in Unity 6.6. Verify near clipping, hand poses at different aspect ratios, motor loops, particle shaders, controller input and frame times on Windows.
+
+## Station progression and HUD
+
+- [x] New worlds start with a pick. The station sells the breaker and auger in order. The selected tool and ownership persist in DTM3. Both old formats retain all tools. Supersedes the previous all-unlocked prototype.
+- [x] Centered numbered icons, locked slots, upper-right excavation volume and percent. Updated [offline previews](previews/README.md).
+- [x] Expanded Test hand tools with purchase, selection, migration and save checks. The temporary .NET harness ran the purchase check with a temporary path and exercised remote purchase rejection, insufficient funds, repeat purchases, invalid save selection, mining, trade and backup restoration. C# 9 syntax checked across 24 files.
+- [ ] Verify input, station UI and save reload in Unity 6.6. Measure time to each purchase in playtests before finalizing prices.

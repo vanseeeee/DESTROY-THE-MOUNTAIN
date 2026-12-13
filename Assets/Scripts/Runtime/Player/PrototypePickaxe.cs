@@ -17,8 +17,8 @@ namespace DestroyTheMountain.Player
         private readonly ToolCycle cycle = new ToolCycle();
         private ToolRig rig;
         [SerializeField] private DestructibleMountain progressSource;
-        private int displayedSamples;
-        private string excavation;
+        private int displayedSamples = -1;
+        private string excavation, percentage;
         private GUIStyle readout;
         private RockImpact impact;
         private PrototypeFirstPersonController motor;
@@ -49,8 +49,16 @@ namespace DestroyTheMountain.Player
             var mouse = Mouse.current;
             var inventory = progressSource ? progressSource.Inventory : null;
             float speed = inventory?.SpeedFactor ?? 1;
+            float scroll = mouse?.scroll.ReadValue().y ?? 0;
+            if (panel && inventory != null)
+            {
+                if (slot < 0) inventory.CycleTool(scroll);
+                else if (!inventory.SelectTool(slot)) panel.ShowLockedTool(slot);
+                slot = inventory.SelectedSlot;
+                scroll = 0;
+            }
             bool hit = cycle.Tick(Time.time,mouse?.leftButton.isPressed == true,
-                mouse?.scroll.ReadValue().y ?? 0,slot,cooldown,speed);
+                scroll,slot,cooldown,speed);
             rig.Pose(cycle,inventory?.Level(Upgrade.Head) ?? 0,speed);
             if (panel) panel.Equipped = cycle.Selected;
             if (panel || hit) Aim(hit);
@@ -126,27 +134,19 @@ namespace DestroyTheMountain.Player
                 GUI.DrawTexture(new Rect(x-1,y-6,2,12),Texture2D.whiteTexture);
                 GUI.color=previous;
             }
-            if (!progressSource || progressSource.RemovedSamples == 0) return;
+            if (!progressSource || progressSource.InitialSamples <= 0) return;
             if (displayedSamples != progressSource.RemovedSamples)
             {
                 displayedSamples = progressSource.RemovedSamples;
                 double step = MountainDensity.Spacing;
                 double amount = displayedSamples * step * step * step;
                 double percent = 100.0 * displayedSamples / progressSource.InitialSamples;
-                excavation = $"Добыто  {amount:N0} м³     ·     {percent:F5}%";
+                excavation = $"{amount:N0} м³";
+                percentage = percent > 0 && percent < .00001 ? "<0,00001%" : $"{percent:F5}%";
             }
             if (readout == null)
-            {
-                readout = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 16 };
-                readout.normal.textColor = Color.white;
-            }
-            float width = Mathf.Min(336f, Screen.width * .33f);
-            readout.fontSize = (int)(16 * width / 336);
-            var stats = new Rect(18, Screen.height - 61, width, 40);
-            GUI.color = new Color(.035f, .07f, .085f, .78f);
-            GUI.DrawTexture(stats, Texture2D.whiteTexture);
-            GUI.color = previous;
-            GUI.Label(stats, excavation, readout);
+                readout = new GUIStyle(GUI.skin.label) { padding = new RectOffset(), fontStyle = FontStyle.Bold };
+            MiningPanel.DrawProgress(readout,excavation,percentage,(float)displayedSamples/progressSource.InitialSamples);
         }
 
         private void OnDestroy()

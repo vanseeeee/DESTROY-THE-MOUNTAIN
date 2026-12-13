@@ -12,6 +12,13 @@ namespace DestroyTheMountain.Mountain
     public sealed class MiningBalance
     {
         public int soil = 1, stone = 3, coal = 7, iron = 14, gold = 45, diamond = 120, crystal = 260;
+        public int breakerCost = 950, augerCost = 4800;
+        public int ToolCost(int slot) => slot switch
+        {
+            0 => 0, 1 => Math.Max(1,breakerCost), 2 => Math.Max(1,augerCost),
+            _ => throw new ArgumentOutOfRangeException(nameof(slot))
+        };
+
         public int initialCapacity = 180;
         public int[] headCosts = { 240, 1100, 3600 };
         public int[] speedCosts = { 180, 850, 2700 };
@@ -38,10 +45,44 @@ namespace DestroyTheMountain.Mountain
     public sealed class MiningState
     {
         internal const int Kinds = 7;
-        internal const int SaveBytes = sizeof(long) + (Kinds + 3) * sizeof(int);
+        internal const int PreviousBytes = sizeof(long) + (Kinds + 3) * sizeof(int);
+        internal const int SaveBytes = PreviousBytes + 2;
+        public const int ToolCount = 3;
         private const int MaxLevel = 3;
         private readonly int[] cargo = new int[Kinds];
         private readonly int[] levels = new int[3];
+
+        // Slots unlock in order. Only the unlocked prefix is valid for selection.
+        public int OwnedTools { get; private set; } = 1;
+        public int SelectedSlot { get; private set; }
+
+        public bool SelectTool(int slot)
+        {
+            if ((uint)slot >= OwnedTools) return false;
+            if (slot != SelectedSlot)
+            {
+                SelectedSlot = slot;
+                Revision++;
+            }
+            return true;
+        }
+
+        public void CycleTool(float scroll)
+        {
+            if (scroll != 0) SelectTool((SelectedSlot + OwnedTools + (scroll > 0 ? -1 : 1)) % OwnedTools);
+        }
+
+        public bool BuyTool(int slot, MiningBalance rules)
+        {
+            if (slot != OwnedTools || slot >= ToolCount) return false;
+            int price = rules.ToolCost(slot);
+            if (Coins < price) return false;
+            Coins -= price;
+            OwnedTools++;
+            return SelectTool(slot);
+        }
+
+        internal static MiningState LegacyInventory() => new MiningState { OwnedTools = ToolCount };
 
         public long Coins { get; private set; }
         public int Load { get; private set; }
@@ -104,9 +145,11 @@ namespace DestroyTheMountain.Mountain
             writer.Write(Coins);
             foreach (int value in cargo) writer.Write(value);
             foreach (int level in levels) writer.Write(level);
+            writer.Write((byte)OwnedTools);
+            writer.Write((byte)SelectedSlot);
         }
 
-        internal static MiningState Read(BinaryReader reader)
+        internal static MiningState Read(BinaryReader reader, bool hasTools)
         {
             var state = new MiningState { Coins = reader.ReadInt64() };
             if (state.Coins < 0 || state.Coins > 1000000000000000L) throw new InvalidDataException("Invalid balance.");
@@ -123,6 +166,10 @@ namespace DestroyTheMountain.Mountain
                 if ((uint)level > MaxLevel) throw new InvalidDataException("Invalid equipment level.");
                 state.levels[i] = level;
             }
+            state.OwnedTools = hasTools ? reader.ReadByte() : ToolCount;
+            state.SelectedSlot = hasTools ? reader.ReadByte() : 0;
+            if (state.OwnedTools < 1 || state.OwnedTools > ToolCount || state.SelectedSlot >= state.OwnedTools)
+                throw new InvalidDataException("Invalid tool inventory.");
             return state;
         }
     }

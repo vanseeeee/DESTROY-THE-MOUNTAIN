@@ -49,6 +49,10 @@ namespace DestroyTheMountain.Player
         private bool InReach => Distance <= 5.5f;
 
         private static readonly string[] ToolKeys = { "1", "2", "3" };
+        private static readonly string[] ToolNames = { "Кирка", "Отбойный молоток", "Ручной бур" };
+        private static readonly string[] ToolDetails = { "Точный удар", "Радиус +16%", "Проходка +0,72 м" };
+        private static readonly string[] ToolPower = { "Базовая сила", "Сила +20%", "Сила +40%" };
+        private bool showTools;
         internal HandTool Equipped { get; set; }
         internal Mineral? AimedOre { get; set; }
 
@@ -85,12 +89,12 @@ namespace DestroyTheMountain.Player
             {
                 if (keys.escapeKey.wasPressedThisFrame || keys.tabKey.wasPressedThisFrame || keys.eKey.wasPressedThisFrame)
                     Close();
-                else if (InReach)
+                else if (InReach || showTools)
                 {
-                    if (keys.rKey.wasPressedThisFrame) Sell();
-                    else if (keys.digit1Key.wasPressedThisFrame) Buy(Upgrade.Head);
-                    else if (keys.digit2Key.wasPressedThisFrame) Buy(Upgrade.Speed);
-                    else if (keys.digit3Key.wasPressedThisFrame) Buy(Upgrade.Pack);
+                    if (InReach && keys.rKey.wasPressedThisFrame) Sell();
+                    else if (keys.digit1Key.wasPressedThisFrame) Choose(0);
+                    else if (keys.digit2Key.wasPressedThisFrame) Choose(1);
+                    else if (keys.digit3Key.wasPressedThisFrame) Choose(2);
                 }
             }
             else if (keys.tabKey.wasPressedThisFrame || (InReach && keys.eKey.wasPressedThisFrame))
@@ -196,7 +200,7 @@ namespace DestroyTheMountain.Player
             if (!open && Event.current.type != EventType.Repaint) return;
             if (label == null) label = new GUIStyle(GUI.skin.label) { padding = new RectOffset() };
             var previous = GUI.matrix;
-            float scale = Mathf.Min(1.35f, Mathf.Min(Screen.width / 1080f, Screen.height / 706f));
+            float scale = HudScale;
             if (scale <= 0) return;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale,scale,1));
             float w = Screen.width / scale, h = Screen.height / scale;
@@ -226,6 +230,52 @@ namespace DestroyTheMountain.Player
             Money(new Rect(left+157,top+6,94,46),$"{Rules.Price(kind):N0}",Gold,18,TextAnchor.MiddleRight);
         }
 
+        internal void ShowLockedTool(int slot)
+        {
+            if (slot > Bag.OwnedTools) Notify("Сначала купи отбойный молоток");
+            else Notify($"На станции  ·  {ToolNames[slot]}  {Rules.ToolCost(slot):N0}",true);
+        }
+
+        private void Choose(int slot)
+        {
+            if (!showTools) { Buy((Upgrade)slot); return; }
+            if (Bag.SelectTool(slot)) Notify($"Выбрано  ·  {ToolNames[slot]}");
+            else if (!InReach || slot > Bag.OwnedTools) ShowLockedTool(slot);
+            else if (Bag.BuyTool(slot,Rules)) Notify($"Куплено  ·  {ToolNames[slot]}");
+            else Notify($"Не хватает {Rules.ToolCost(slot)-Bag.Coins:N0}",true);
+        }
+
+        private void ToolIcon(int slot, float x, float y, float size)
+        {
+            if (handTools)
+                GUI.DrawTextureWithTexCoords(new Rect(x-size/2,y-size/2,size,size),handTools,
+                    new Rect(slot/3f,0,1f/3,1));
+        }
+
+        private void DrawMachine(int slot, float x, float y)
+        {
+            bool owned = slot < Bag.OwnedTools, selected = slot == Bag.SelectedSlot;
+            bool next = slot == Bag.OwnedTools;
+            int price = Rules.ToolCost(slot);
+            var area = new Rect(x,y,192,405);
+            var accent = Accents[slot];
+            Fill(area,selected ? Jade : area.Contains(Event.current.mousePosition) ? accent : Rule,16);
+            Fill(new Rect(x+2,y+2,188,401),Card,15);
+            Fill(new Rect(x+10,y+10,172,174),Color.white,12);
+            ToolIcon(slot,x+96,y+97,158);
+            Text(new Rect(x+5,y+195,182,28),ToolNames[slot],Color.white,16,TextAnchor.MiddleCenter,true);
+            string state = selected ? "В руках" : owned ? "Куплено" : next ? "Доступно" : "После молотка";
+            Text(new Rect(x+6,y+226,180,25),state,selected ? Jade : accent,15,TextAnchor.MiddleCenter,true);
+            Text(new Rect(x+5,y+263,182,23),ToolDetails[slot],Muted,14,TextAnchor.MiddleCenter);
+            Text(new Rect(x+5,y+286,182,23),ToolPower[slot],Muted,14,TextAnchor.MiddleCenter);
+            bool ready = owned || (next && InReach && Bag.Coins >= price);
+            Fill(new Rect(x+12,y+345,168,46),ready ? accent : Rule,10);
+            var button = new Rect(x+18,y+345,156,46);
+            if (owned) Text(button,selected ? "Выбрано" : $"[{slot+1}]  Взять",Panel,16,TextAnchor.MiddleCenter,true);
+            else Money(button,$"[{slot+1}]   {price:N0}",ready ? Panel : Muted,16);
+            if (GUI.Button(area,GUIContent.none,GUIStyle.none)) Choose(slot);
+        }
+
         private void DrawTools(float center, float top)
         {
             for (int i = 0; i < ToolKeys.Length; i++)
@@ -235,12 +285,44 @@ namespace DestroyTheMountain.Player
                 Fill(new Rect(x-38,y+3,76,94),new Color(0,0,0,.24f),13);
                 Fill(new Rect(x-38,y,76,94),active ? Jade : Ink,13);
                 Fill(new Rect(x-34,y+4,68,66),Color.white,9);
-                if (handTools)
-                    GUI.DrawTextureWithTexCoords(new Rect(x-30,y+7,60,60),handTools,
-                        new Rect(i/3f,0,1f/3,1));
+                ToolIcon(i,x,y+37,60);
+                if (i >= Bag.OwnedTools)
+                {
+                    Fill(new Rect(x-34,y+4,68,66),new Color(.02f,.06f,.08f,.58f),9);
+                    Fill(new Rect(x+13,y+47,15,16),Ink,7);
+                    Fill(new Rect(x+16,y+50,9,10),Muted,4);
+                    Fill(new Rect(x+10,y+54,21,13),Ink,3);
+                    Fill(new Rect(x+19,y+57,3,6),Gold,1);
+                }
                 Text(new Rect(x-37,y+69,74,25),ToolKeys[i],active ? Panel : Color.white,
                     16,TextAnchor.MiddleCenter,true);
             }
+        }
+
+        private static float HudScale => Mathf.Min(1.35f, Mathf.Min(Screen.width / 1080f, Screen.height / 706f));
+
+        internal static void DrawProgress(GUIStyle style, string amount, string percent, float fraction)
+        {
+            float scale = HudScale;
+            if (scale <= 0) return;
+            var previous = GUI.matrix;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale,scale,1));
+            float x = Screen.width/scale - 270;
+            Fill(new Rect(x,22,248,81),Ink,14);
+            Fill(new Rect(x+133,33,99,23),Card,11);
+            style.fontSize = 13;
+            style.alignment = TextAnchor.MiddleCenter;
+            style.normal.textColor = Jade;
+            GUI.Label(new Rect(x+133,33,99,23),percent,style);
+            style.alignment = TextAnchor.MiddleLeft;
+            style.normal.textColor = Muted;
+            GUI.Label(new Rect(x+16,33,111,23),"ДОБЫТО",style);
+            style.normal.textColor = Color.white;
+            style.fontSize = 21;
+            GUI.Label(new Rect(x+16,54,216,29),amount,style);
+            Fill(new Rect(x+16,86,216,5),Rule,2);
+            if (fraction > 0) Fill(new Rect(x+16,86,216*Mathf.Clamp01(fraction),5),Jade,2);
+            GUI.matrix = previous;
         }
 
         private void DrawHud(float w, float h, float scale)
@@ -292,12 +374,15 @@ namespace DestroyTheMountain.Player
             if (Action(new Rect(x+906,y+22,81,46),"ESC   ×",false,Jade)) Close();
             Fill(new Rect(x+24,y+91,964,1),Rule);
             DrawCargo(x+26,y+110);
-            Text(new Rect(x+386,y+110,285,30),"Мастерская",Color.white,21,TextAnchor.MiddleLeft,true);
-            bool complete = Bag.NextCost(Upgrade.Head,Rules) == 0 && Bag.NextCost(Upgrade.Speed,Rules) == 0 &&
-                Bag.NextCost(Upgrade.Pack,Rules) == 0;
-            string hint = complete ? "Все улучшения открыты" : InReach ? "Нажми на карточку для покупки" : "Покупка на станции";
-            Text(new Rect(x+663,y+110,320,30),hint,Muted,14,TextAnchor.MiddleRight);
-            for (int i = 0; i < 3; i++) DrawUpgrade((Upgrade)i,x+386+i*204,y+158);
+            if (Action(new Rect(x+386,y+105,166,39),"Улучшения",!showTools,Jade)) showTools = false;
+            if (Action(new Rect(x+560,y+105,166,39),"Инструменты",showTools,Jade)) showTools = true;
+            string hint = !InReach ? "Покупка на станции" : showTools ? "Выбери инструмент" : "Выбери улучшение";
+            Text(new Rect(x+730,y+110,253,30),hint,Muted,14,TextAnchor.MiddleRight);
+            for (int i = 0; i < 3; i++)
+            {
+                if (showTools) DrawMachine(i,x+386+i*204,y+158);
+                else DrawUpgrade((Upgrade)i,x+386+i*204,y+158);
+            }
         }
 
         private void DrawCargo(float x, float y)

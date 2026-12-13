@@ -1,5 +1,7 @@
 #if UNITY_EDITOR
 using System;
+using System.IO;
+using DestroyTheMountain.Mountain;
 using UnityEditor;
 using UnityEngine;
 
@@ -22,6 +24,7 @@ namespace DestroyTheMountain.Player
                 if (!clip || clip.samples <= 0) throw new Exception($"Missing sound {name}.");
             }
 
+            CheckPurchases();
             var geometry = new ToolGeometry();
             for (int level=0;level<=3;level++) CheckMesh(geometry.Build(HandTool.Pick,false,level));
             foreach (var id in new[] {HandTool.Breaker, HandTool.Auger})
@@ -54,6 +57,54 @@ namespace DestroyTheMountain.Player
             cycle.Cancel();
             if (cycle.Selected!=HandTool.Pick || Tick(2.6f)) throw new Exception("Pending strike after cancel.");
             Debug.Log("Hand tools OK. Meshes, materials, sounds, timing and selection checked.");
+        }
+
+        private static void CheckPurchases()
+        {
+            var rules = new MiningBalance { breakerCost = 30, augerCost = 70 };
+            var bag = new MiningState();
+            bag.CycleTool(-1);
+            if (bag.SelectedSlot != 0 || bag.SelectTool(1) || bag.BuyTool(1,rules))
+                throw new Exception("New inventory must start with the pick alone.");
+            bag.Collect(new[] {100,0,0,0,0,0,0});
+            bag.Sell(rules);
+            if (bag.BuyTool(2,rules) || !bag.BuyTool(1,rules) || bag.BuyTool(1,rules) ||
+                bag.Coins != 70 || bag.SelectedSlot != 1)
+                throw new Exception("Incorrect tool order or duplicate debit.");
+            bag.CycleTool(-1);
+            if (bag.SelectedSlot != 0 || !bag.BuyTool(2,rules) || bag.Coins != 0)
+                throw new Exception("Locked slot or exact-price purchase failed.");
+
+            string path = Path.Combine(Application.temporaryCachePath,Guid.NewGuid()+".dtm");
+            try
+            {
+                DigJournal.Write(path,42,Array.Empty<DigCommand>(),bag);
+                DigJournal.Read(path,42,out var copy);
+                if (copy.SelectedSlot != 2 || copy.OwnedTools != 3 || copy.Coins != 0)
+                    throw new Exception("Tool inventory did not survive reload.");
+
+                // Construct a DTM2 payload without the two tool bytes, then a bare DTM1 header.
+                byte[] current = File.ReadAllBytes(path);
+                using var sha = System.Security.Cryptography.SHA256.Create();
+                for (int version = 2; version >= 1; version--)
+                {
+                    current[3] = (byte)('0'+version);
+                    int length = 12 + (version == 2 ? MiningState.PreviousBytes : 0);
+                    using (var file = File.Create(path))
+                    {
+                        file.Write(current,0,length);
+                        file.Write(sha.ComputeHash(current,0,length),0,32);
+                    }
+                    DigJournal.Read(path,42,out var migrated);
+                    if (migrated.OwnedTools != 3 || migrated.SelectedSlot != 0)
+                        throw new Exception($"DTM{version} migration removed tools.");
+                }
+            }
+            finally
+            {
+                File.Delete(path);
+                File.Delete(path+".tmp");
+            }
         }
 
         private static void CheckMesh(Mesh mesh)
