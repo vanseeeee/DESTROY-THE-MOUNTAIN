@@ -93,7 +93,12 @@ Shader "Mountain/Strata"
                 stone = lerp(stone,half3(.205,.215,.255),smoothstep(80,360,level)*.85);
                 float fault = abs(Noise(float2(p.x*.23+p.z*.17,p.y*.076) + .17*flecks + .032*fine)-.5);
                 float split = 1-smoothstep(.002,.016 + fwidth(fault),fault);
-                stone *= (.78 + .29*flecks + .15*fine) * (1-.32*split*(1-smoothstep(12,65,distance(_WorldSpaceCameraPos,p))));
+                stone *= (.78 + .29*flecks + .15*fine) * (1-.32*split*(1-smoothstep(12,65,range)));
+                // Broken ledges follow the broad beds. Fade narrow edges before they shimmer.
+                float ledge = sin(level*1.34 + 1.8*flecks + .24*fine);
+                float relief = (1-smoothstep(.04,.31,fwidth(ledge))) * (1-smoothstep(35,145,range));
+                float lip = smoothstep(.72,.98,ledge) - smoothstep(.72,.98,-ledge);
+                stone *= 1 + .16*lip*relief;
                 float turf = smoothstep(.67,.89,n.y+.29*(flecks-.5)) * (1-smoothstep(40,147,level));
                 half3 color = lerp(stone,lerp(half3(.095,.185,.05),half3(.27,.365,.086),seams),turf);
                 float snow = smoothstep(328,405,p.y + 71*(seams-.5) + 32*(flecks-.5)) * smoothstep(.24,.62,n.y);
@@ -109,7 +114,9 @@ Shader "Mountain/Strata"
                     float grit = .57*Noise(chipUV) + .43*Noise(p.xz*6-p.y*float2(3.2,2.1));
                     float facets = Noise(chipUV*2.7 + fine);
                     float fade = 1-smoothstep(9,18,range);
-                    slate *= 1 + (grit*.51+facets*.36-.435)*fade;
+                    float detail = (grit*.51+facets*.36-.435)*fade;
+                    slate *= 1 + detail;
+                    color *= 1 + detail*.75*(1-snow);
                 }
                 color = lerp(color,slate,smoothstep(.04,.9,i.rock.a));
                 Light sun = GetMainLight(TransformWorldToShadowCoord(p));

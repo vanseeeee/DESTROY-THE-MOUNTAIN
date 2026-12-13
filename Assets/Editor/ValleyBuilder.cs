@@ -111,6 +111,25 @@ namespace DestroyTheMountain.Editor
             Fir(entrance, new Vector3(-9, Height(grid, -9, -462), -462), 6.8f, .29f);
             Fir(entrance, new Vector3(-11, Height(grid, -11, -460), -460), 4.4f, .99f);
             Fir(entrance, new Vector3(12, Height(grid, 12, -460), -460), 8.1f, .51f);
+            Vector3 At(float x, float z) => new Vector3(x,Height(grid,x,z),z);
+            Grove(entrance,At(-6,-454),6.1f,.68f,true);
+            Grove(entrance,At(10,-450),5.5f,.34f,true);
+            Grove(entrance,At(-11,-449),4.3f,.17f,true);
+            for (int side = -1; side <= 1; side += 2)
+            for (int j = 0; j < 9; j++)
+            {
+                float z = -448 - j*3.1f + side*.93f*Mathf.Sin(2.3f*j);
+                if ((side < 0 && j == 4) || (side > 0 && j == 6)) continue;
+                float x = 1.8f*Mathf.Sin((z+471)*.115f) + side*(4.2f+1.31f*Mathf.Sin(j*4+side));
+                float phase = (float)rng.NextDouble();
+                Grove(entrance,At(x,z),.5f+phase*.47f,phase,false);
+                if (j%3 == 1) continue;
+                Cluster(entrance,At(x-side*.67f,z-.72f)+Vector3.up*.14f,.34f+phase*.56f,.29f+phase*.4f,
+                    new Color(.24f,.255f,.29f),phase*6);
+            }
+            Grove(entrance,At(-4.4f,-447),5.8f,.44f,true);
+            Grove(entrance,At(11,-446),1.04f,.19f,false);
+            Grove(entrance,At(9.7f,-445),.74f,.79f,false);
             yield return entrance.Finish("Firs_trail");
             for (int z = -Edge*Step; z < Edge*Step; z += Tile)
             for (int x = -Edge*Step; x < Edge*Step; x += Tile)
@@ -137,13 +156,95 @@ namespace DestroyTheMountain.Editor
                         if (crowded) continue;
                         roots.Add(p);
                         float size = 5f + (float)rng.NextDouble() * 9f;
-                        Fir(forest, p, size, (float)rng.NextDouble());
+                        float variation = (float)rng.NextDouble();
+                        if (variation < .18f) Grove(forest,p,size*.75f,variation*5,true);
+                        else Fir(forest,p,size,variation);
                     }
                     else if (trail && r < 499 && rng.NextDouble() < patch + .16f)
-                        Tuft(grass, p, patch, (float)rng.NextDouble());
+                    {
+                        float variation = (float)rng.NextDouble();
+                        Tuft(grass,p,patch,variation);
+                        if (variation < .07f && PathDistance(u,v) < 10)
+                            Flowers(forest,p,variation/.07f);
+                    }
                 }
                 if (forest.Points.Count > 0) yield return forest.Finish($"Firs_{x}_{z}");
                 if (grass.Points.Count > 0) yield return grass.Finish($"Grass_{x}_{z}", true);
+            }
+        }
+
+        // Stagger the rings so silhouettes stay irregular even at close range.
+        private static void Cluster(Batch batch, Vector3 center, float radius, float height, Color tint, float phase)
+        {
+            const int count = 8;
+            int bottom = batch.Vertex(center - Vector3.up * height, tint * .42f);
+            for (int layer = -1; layer <= 1; layer++)
+            {
+                int start = batch.Points.Count;
+                for (int i = 0; i < count; i++)
+                {
+                    float a = phase + i * (2*Mathf.PI/count) + .23f*layer;
+                    float r = radius * (1 - .27f*layer*layer + .12f*Mathf.Sin(3*a + phase));
+                    float y = height * (.66f*layer + .12f*Mathf.Sin(5*a));
+                    batch.Vertex(center + new Vector3(r*Mathf.Cos(a),y,r*.88f*Mathf.Sin(a)),
+                        tint * (.88f + .32f*layer + .09f*Mathf.Cos(a)));
+                    int u = start+i, v = start+(i+1)%count;
+                    if (layer < 0) batch.Triangle(bottom,u,v);
+                    else
+                    {
+                        batch.Triangle(u-count,u,v);
+                        batch.Triangle(u-count,v,v-count);
+                    }
+                }
+            }
+            int top = batch.Vertex(center + Vector3.up*height, tint*1.35f);
+            for (int i = 0; i < count; i++)
+                batch.Triangle(top-count+i,top,top-count+(i+1)%count);
+        }
+
+        private static void Grove(Batch batch, Vector3 p, float size, float phase, bool tree)
+        {
+            Color leaf = Color.Lerp(new Color(.047f,.23f,.077f),new Color(.29f,.43f,.049f),phase);
+            if (tree)
+            {
+                Color bark = new Color(.21f,.09f,.04f);
+                Ring(batch,p-Vector3.up*.29f,size*.065f,bark,0,false);
+                Ring(batch,p+new Vector3(.045f,.32f,0)*size,size*.042f,bark,.15f,true);
+                Ring(batch,p+Vector3.up*(size*.63f),size*.03f,bark,.28f,true);
+                p += Vector3.up*(size*.56f);
+                size *= .31f;
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                float a = phase*6 + i*2.0944f;
+                var offset = i == 3 ? new Vector3(0,.78f,0)
+                    : new Vector3(.58f*Mathf.Cos(a),.17f+i*.17f,.58f*Mathf.Sin(a));
+                Cluster(batch,p+offset*size,size*.85f,size*.73f,leaf*(.61f+.17f*i),a);
+            }
+        }
+
+        private static void Flowers(Batch batch, Vector3 p, float phase)
+        {
+            Color petal = phase < .34f ? new Color(1,.54f,.018f) :
+                phase < .67f ? new Color(.52f,.34f,.98f) : new Color(1,.97f,.81f);
+            for (int j = 0; j < 5; j++)
+            {
+                float angle = phase*6 + j*2.4f;
+                Vector3 root = p + new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*(.12f*j);
+                Vector3 head = root + new Vector3(.06f,.34f+.14f*Mathf.Sin(angle),0);
+                var edge = new Vector3(.014f,0,0);
+                int stem = batch.Vertex(root-edge-Vector3.up*.05f,Moss);
+                batch.Vertex(root+edge-Vector3.up*.05f,Moss);
+                batch.Vertex(head,Hay);
+                batch.Triangle(stem,stem+1,stem+2);
+                int center = batch.Vertex(head,new Color(1,.38f,.01f));
+                for (int i = 0; i < 10; i++)
+                {
+                    float a = i*Mathf.PI*.2f;
+                    float r = i%2 == 0 ? .095f : .042f;
+                    batch.Vertex(head+new Vector3(Mathf.Cos(a),.36f+.48f*Mathf.Sin(a),Mathf.Sin(a))*r,petal);
+                    batch.Triangle(center,center+1+(i+1)%10,center+1+i);
+                }
             }
         }
 
@@ -162,7 +263,13 @@ namespace DestroyTheMountain.Editor
                 Vector3 peak = root + Vector3.up * (height * (1 - .08f * i)) + dir * (.06f + .024f * i);
                 int a = batch.Vertex(root - side, baseTint);
                 batch.Vertex(root + side, baseTint);
+                Vector3 bend = root + (peak-root)*.6f - dir*.034f;
+                Color middle = Color.Lerp(baseTint,tip,.45f);
+                batch.Vertex(bend-side*.68f,middle);
+                batch.Vertex(bend+side*.68f,middle);
                 batch.Vertex(peak, tip);
+                batch.Triangle(a+1,a+3,a+2);
+                batch.Triangle(a+2,a+3,a+4);
                 batch.Triangle(a, a + 1, a + 2);
             }
         }

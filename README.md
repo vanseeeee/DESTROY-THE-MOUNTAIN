@@ -11,6 +11,10 @@ Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain g
 
 Controls include WASD move, mouse look, Shift sprint, Space jump, left mouse button dig, Escape unlock pointer, left click lock pointer again.
 
+## Trailhead scenery
+
+Regenerate the prototype scene once to see the new meadow, broadleaf trees, boulders and open shop display. The tool bar alone works in existing station scenes. Ground and shop retain mesh collision. Decorative plants and stones are visual only and grouped by tile. Grass vertex alpha controls wind from fixed roots through flexible midpoints to tips. Use **Test valley geometry** to check the baked data. Check grass movement, soft shadows and frame time in Unity with the active URP quality settings.
+
 ## Hand tools
 
 The three tools are available immediately for prototype testing. Existing station scenes with v4 terrain work without regeneration. The selected tool resets to the pickaxe at startup. Hold the left mouse button to work. Scroll in either direction or use the number keys outside the inventory. Opening the panel cancels the pending strike and stops motor audio.

@@ -33,8 +33,21 @@ namespace DestroyTheMountain.Editor
         {
             Vector3[] points = mesh.vertices;
             int[] indices = mesh.triangles;
-            if (indices.Length == 0 || mesh.colors.Length != points.Length)
+            Color[] colors = mesh.colors;
+            if (indices.Length == 0 || colors.Length != points.Length)
                 throw new Exception($"Missing geometry or colors in {mesh.name}");
+            if (mesh.name.StartsWith("Grass_"))
+            {
+                bool anchored = false, flexible = false, tip = false;
+                foreach (Color color in colors)
+                {
+                    anchored |= color.a == 0;
+                    flexible |= color.a > 0 && color.a < 1;
+                    tip |= color.a == 1;
+                }
+                if (!anchored || !flexible || !tip)
+                    throw new Exception($"Missing blade wind weights in {mesh.name}");
+            }
             foreach (Vector3 p in points)
             {
                 float radiusSquared = p.x * p.x + p.z * p.z;

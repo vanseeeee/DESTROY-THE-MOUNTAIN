@@ -49,6 +49,60 @@ namespace DestroyTheMountain.Editor
             Beam(x,y,z-.404f,.86f,.09f,.045f,Trim*.78f,.694f);
         }
 
+        private void Storefront()
+        {
+            // Dark tool board with warm timber slats, mounted picks and tins.
+            Beam(-.85f,1.78f,-1.83f,3.64f,1.69f,.14f,Iron);
+            for (int i = 0; i < 10; i++)
+                Beam(-2.39f+i*.342f,1.81f,-1.925f,.331f,1.36f,.044f,Wood*(.39f+.06f*(i%3)));
+            for (int i = 0; i < 3; i++)
+            {
+                float x = -2.13f + i*.63f;
+                Beam(x,2,-2.015f,.074f,.79f,.075f,Trim,.32f);
+                Beam(x-.094f,2.29f,-2.065f,.49f,.107f,.09f,i==2 ? Brass : new Color(.54f,.68f,.78f),.32f);
+                Beam(x+.082f,1.76f,-2.06f,.096f,.22f,.092f,Spruce*2,.32f);
+            }
+            for (int i = 0; i < 2; i++)
+            {
+                float y = 1.56f + i*.47f;
+                Beam(.21f,y,-2.08f,1.24f,.064f,.32f,Trim);
+                for (int j = 0; j < 4; j++)
+                {
+                    float x = -.23f+j*.29f;
+                    Beam(x,y+.18f,-2.07f,.215f,.28f,.22f,(i+j)%2==0 ? Brass : Spruce*2);
+                    Beam(x,y+.311f,-2.07f,.23f,.046f,.23f,Iron);
+                    Beam(x,y+.17f,-2.19f,.126f,.09f,.033f,Trim);
+                }
+            }
+
+            // Double-sided canvas, with a folded edge and hanging brass lamps.
+            for (int i = 0; i < 11; i++)
+            {
+                float x = -3.05f+i*.4f;
+                Color cloth = i%2 == 0 ? Roof*1.35f : Trim;
+                Vector3 a = new Vector3(x,2.93f,-1.93f), b = new Vector3(x,2.64f,-3.02f);
+                Vector3 span = new Vector3(.4f,0,0);
+                Quad(a,a+span,b+span,b,cloth);
+                Quad(b,b+span,a+span,a,cloth*.66f);
+                Beam(x+.2f,2.55f,-3.02f,.398f,.19f,.044f,cloth);
+                Beam(x+.2f,2.455f,-3.02f,.248f,.096f,.044f,cloth);
+            }
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = -.85f+side*1.91f;
+                Beam(x,1.79f,-2,.14f,1.88f,.24f,Trim);
+                Beam(x,2.64f,-2.48f,.1f,.09f,1.04f,Iron);
+                Beam(x,2.47f,-2.77f,.04f,.33f,.04f,Iron);
+                Beam(x,2.18f,-2.77f,.215f,.29f,.215f,new Color(2,1.15f,.23f));
+                Beam(x,2.34f,-2.77f,.31f,.08f,.31f,Brass);
+                Beam(x,2.02f,-2.77f,.26f,.08f,.26f,Iron);
+            }
+            Beam(-2.12f,4.14f,.78f,.51f,1.75f,.49f,Wood);
+            for (int i = 0; i < 6; i++)
+                Beam(-2.12f,4.1f+i*.17f,.78f,.55f,.15f,.53f,Roof*.7f);
+            Beam(-2.12f,5.08f,.78f,.69f,.14f,.66f,Iron);
+        }
+
         public Mesh Build()
         {
             Beam(0,.15f,0,6.6f,.36f,3.8f,Iron);
@@ -81,10 +135,7 @@ namespace DestroyTheMountain.Editor
             Beam(0,4.51f,0,.25f,.2f,4.79f,Iron);
             Beam(0,2.99f,-1.85f,6.6f,.18f,.18f,Trim);
 
-            // Recessed counter, roller shutter, scale and lamp.
-            Beam(-.85f,1.78f,-1.83f,3.64f,1.69f,.14f,Iron);
-            for (int i = 0; i < 6; i++)
-                Beam(-.85f,1.32f+i*.18f,-1.928f,3.38f,.154f,.054f,Spruce*(.73f+i*.08f));
+            Storefront();
             Beam(-.85f,1.05f,-2.06f,4.08f,.18f,.88f,Wood);
             Beam(-.85f,1.12f,-2.08f,4.12f,.064f,.91f,Brass);
             Beam(-.85f,2.6f,-2.05f,4.06f,.16f,.98f,Iron);

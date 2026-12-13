@@ -48,9 +48,15 @@ Shader "Mountain/Summer Sky"
                 float glow = saturate(dot(d,_MainLightPosition.xyz));
                 sky += float3(1,.82,.53) * (.44*pow(glow,20) + 2*smoothstep(.9985,.999,glow));
                 float2 uv = d.xz * 2.4 / max(.09,d.y) + float2(_Time.y*.017,0);
-                float field = Noise(uv)*.64 + Noise(uv*2.3)*.26 + Noise(uv*5.2)*.10;
+                float wisps = Noise(uv*float2(.45,3.8) - _Time.y*.009);
+                sky = lerp(sky,float3(.91,.95,1),.26*smoothstep(.55,.88,wisps)*smoothstep(.1,.6,d.y));
+                float mass = Noise(uv);
+                float field = mass*.64 + Noise(uv*2.3)*.26 + Noise(uv*5.2)*.10;
                 float cloud = smoothstep(.54,.6,field) * smoothstep(.04,.31,d.y);
                 float3 vapor = lerp(float3(.64,.77,.89), float3(1,.974,.88), smoothstep(.58,.71,field));
+                float sunward = Noise(uv + .21*_MainLightPosition.xz);
+                float silver = saturate((mass-sunward)*4) * (1-smoothstep(.58,.73,field));
+                vapor += float3(1,.82,.59)*silver*.36;
                 return half4(lerp(sky,vapor,cloud),1);
             }
             ENDHLSL

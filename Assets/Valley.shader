@@ -32,7 +32,12 @@ Shader "Mountain/Valley"
                 Varyings o;
                 o.world = TransformObjectToWorld(position);
                 float phase = dot(o.world.xz, float2(.76,.48)) - _Time.y*2;
-                o.world.xz += float2(1,.34) * _Wind * color.a * (sin(phase) + .32*sin(phase*2.7));
+                if (_Wind > 0)
+                {
+                    float gust = .74 + .36*sin(dot(o.world.xz,float2(.21,-.13)) - _Time.y*1.17);
+                    float bend = _Wind * color.a * color.a * gust;
+                    o.world.xz += bend * float2(.42+sin(phase), .3*sin(phase*1.7));
+                }
                 o.positionCS = TransformWorldToHClip(o.world);
                 o.normal = TransformObjectToWorldNormal(normal);
                 o.fog = ComputeFogFactor(o.positionCS.z);

@@ -26,10 +26,11 @@ namespace DestroyTheMountain.Editor
             var sun = lightObject.AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.shadows = LightShadows.Soft;
+            sun.shadowStrength = .86f;
             RenderSettings.fog = true;
             RenderSettings.fogColor = new Color(.73f, .84f, .92f);
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = .0009f;
+            RenderSettings.fogDensity = .00112f;
             RenderSettings.skybox = MakeMaterial("SummerSky", "Mountain/Summer Sky", Color.white);
             sun.intensity = 1.6f;
             sun.color = new Color(1f, .91f, .76f);
