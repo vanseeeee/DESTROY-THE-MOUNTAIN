@@ -1,0 +1,66 @@
+using UnityEngine;
+
+namespace DestroyTheMountain.Player
+{
+    // One timing source for pose, contact and sound. No catch-up bursts after a slow frame.
+    internal sealed class ToolCycle
+    {
+        public HandTool Selected { get; private set; }
+        public bool Running { get; private set; }
+        public float Phase { get; private set; } = 1;
+        public float Lower { get; private set; }
+        public bool Started { get; private set; }
+        private HandTool requested;
+        private float switchAt = -1;
+        private float start, duration;
+        private bool pending;
+
+        public float Radius => Selected == HandTool.Breaker ? 1.16f : 1f;
+        public float Strength => Selected == HandTool.Pick ? 1 : Selected == HandTool.Breaker ? 1.2f : 1.4f;
+        public float Advance => Selected == HandTool.Auger ? .72f : 0;
+
+        public void Cancel()
+        {
+            requested = Selected;
+            switchAt = -1;
+            Lower = 0;
+            pending = Started = Running = false;
+            Phase = 1;
+        }
+
+        public bool Tick(float now, bool held, float scroll, int slot, float pickPeriod, float speed)
+        {
+            Started = false;
+            if (slot >= 0 && slot < 3) requested = (HandTool)slot;
+            else if (scroll != 0) requested = (HandTool)(((int)requested + (scroll > 0 ? 2 : 1)) % 3);
+            if (requested != Selected && switchAt < 0) switchAt = now;
+            if (switchAt >= 0)
+            {
+                Running = pending = false;
+                Phase = 1;
+                float t = (now-switchAt)/.24f;
+                Lower = Mathf.Sin(Mathf.Clamp01(t)*Mathf.PI);
+                if (t >= .5f) Selected = requested;
+                if (t < 1) return false;
+                Lower = 0;
+                switchAt = -1;
+            }
+            Running = held && Selected != HandTool.Pick;
+            if (Phase < 1) Phase = Mathf.Clamp01((now-start)/duration);
+            if (pending && Phase >= .55f)
+            {
+                pending = false;
+                Phase = .55f;
+                return true;
+            }
+            if (!held || Phase < 1) return false;
+            Started = true;
+            start = now;
+            float period = Selected == HandTool.Pick ? pickPeriod : Selected == HandTool.Breaker ? .16f : .115f;
+            duration = Mathf.Max(.055f,period/Mathf.Max(1,speed));
+            Phase = 0;
+            pending = Selected == HandTool.Pick;
+            return !pending;
+        }
+    }
+}

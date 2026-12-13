@@ -1,0 +1,241 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace DestroyTheMountain.Player
+{
+    internal enum HandTool { Pick, Breaker, Auger }
+
+    // All profiles are in millimetres. Each moving assembly is a single mesh.
+    internal sealed class ToolGeometry
+    {
+        private const int Ink=0x172638, Rubber=0x263645, Iron=0x536e81, Edge=0xacc5cf,
+            Brass=0xf5ab39, Copper=0xb15b28, Ivory=0xffedbb, Teal=0x168b90, Mint=0x65ffe3;
+        private readonly List<Vector3> vertices = new List<Vector3>();
+        private readonly List<Color32> colors = new List<Color32>();
+        private readonly List<int> indices = new List<int>();
+        private static readonly Vector3 X=Vector3.right, Y=Vector3.up, Z=Vector3.forward;
+
+        private void Face(Vector3 a, Vector3 b, Vector3 c, int color)
+        {
+            int start=vertices.Count;
+            vertices.Add(a*.001f);
+            vertices.Add(b*.001f);
+            vertices.Add(c*.001f);
+            byte finish = color == Mint ? (byte)255 : color == Iron || color == Edge || color == Brass ? (byte)155 : (byte)22;
+            var tint = new Color32((byte)(color>>16),(byte)(color>>8),(byte)color,finish);
+            for (int i=0;i<3;i++)
+            {
+                colors.Add(tint);
+                indices.Add(start+i);
+            }
+        }
+
+        private void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int color)
+        {
+            Face(a,b,c,color);
+            Face(a,c,d,color);
+        }
+
+        private void Tube(Vector3 a, Vector3 b, float r, float end, int color, int sides=12)
+        {
+            var axis=(b-a).normalized;
+            var u=Vector3.Cross(axis, Mathf.Abs(Vector3.Dot(axis,Y))>.94f ? Z : Y).normalized;
+            var v=Vector3.Cross(axis,u);
+            Vector3 last=u;
+            for (int j=1;j<=sides;j++)
+            {
+                float t=2*Mathf.PI*j/sides;
+                Vector3 next=j==sides ? u : u*Mathf.Cos(t)+v*Mathf.Sin(t);
+                Quad(a+r*last,a+r*next,b+end*next,b+end*last,color);
+                Face(a,a+r*next,a+r*last,color);
+                Face(b,b+end*last,b+end*next,color);
+                last=next;
+            }
+        }
+
+        private void Housing(Vector3 center, float width, float height, float depth, float bevel, int color)
+        {
+            float x=width/2, y=height/2, r=bevel;
+            var ring=new[] {new Vector3(x,y-r,0),new Vector3(x-r,y,0),new Vector3(r-x,y,0),
+                new Vector3(-x,y-r,0),new Vector3(-x,r-y,0),new Vector3(r-x,-y,0),
+                new Vector3(x-r,-y,0),new Vector3(x,r-y,0)};
+            var back=center-Z*depth/2;
+            var front=center+Z*depth/2;
+            for(int i=0;i<8;i++)
+            {
+                var a=ring[i];
+                var b=ring[(i+1)%8];
+                Quad(back+a,back+b,front+b,front+a,color);
+                Face(back,back+b,back+a,color);
+                Face(front,front+a,front+b,color);
+            }
+        }
+
+        private void Grip(Vector3 palm, int side)
+        {
+            // Flared work jacket, ribbed cuff and reinforced leather palm.
+            var wrist=palm+new Vector3(34*side,-27,-51);
+            var elbow=palm+new Vector3(152*side,-218,-164);
+            var down=(elbow-wrist).normalized;
+            Tube(wrist+down*25,elbow,51,82,0x1b4f60);
+            Tube(wrist+down*66,wrist+down*80,61,64,Teal);
+            Tube(wrist+down*68,wrist+down*73,63,64,Ivory);
+            Tube(wrist,wrist+down*34,46,54,Ink);
+            for(int i=0;i<4;i++) Tube(wrist+down*(6+i*7),wrist+down*(9+i*7),51+i,51+i,Rubber);
+            Tube(wrist+down*31,wrist+down*44,56,57,Brass);
+            Housing(palm+new Vector3(25*side,0,-18),66,113,68,17,0x743c26);
+            Housing(palm+new Vector3(32*side,0,-49),56,83,12,10,0xb6602e);
+            for(int i=0;i<4;i++)
+            {
+                var p=palm+Y*(38-25*i);
+                float r=13-i*.65f;
+                var bend=p+new Vector3(-29*side,0,9);
+                var knuckle=p+new Vector3(-21*side,-3,-26);
+                Tube(p+new Vector3(31*side,1,18),bend,r,r,0x9a4c26,9);
+                Tube(bend,knuckle,r+1,r,0xc57836,9);
+                Tube(knuckle,p+new Vector3(16*side,-7,-37),r,r-2,0xe29a50,9);
+            }
+            var joint=palm+new Vector3(42*side,27,-45);
+            var thumb=palm+new Vector3(-5*side,48,-42);
+            Tube(wrist,joint,25,21,0xad572b);
+            Tube(joint,thumb,22,17,0xe79847);
+            Tube(thumb,thumb+new Vector3(-19*side,-13,13),17,14,0xffb966);
+        }
+
+        private void Pick(int level)
+        {
+            Tube(-Y*146,Y*320,23,20,0xa65828);
+            Tube(-Y*133,Y*95,25,24,Ink);
+            for(int i=0;i<13;i++) Tube(Y*(-130+i*17),Y*(-115+i*17),26,25,Teal);
+            Tube(Y*95,Y*108,27,24,Brass);
+            Tube(Y*222,Y*268,23,29,Rubber);
+            for(int i=0;i<4;i++) Tube(Y*(227+i*10),Y*(231+i*10),26+i,26+i,Copper);
+            int trim=level>0 ? Brass : Edge;
+            // Tapered, recurved forged blade with separate bevels and polished cutting edge.
+            int[] stations={-258,-217,-154,-79,-32,33,96,164,203};
+            int[] heights={193,237,281,305,311,310,299,276,258};
+            int[] widths={2,12,20,27,32,31,24,19,10};
+            int[] depths={2,11,16,22,26,26,25,31,41};
+            Vector3[] prev=null;
+            for(int i=0;i<stations.Length;i++)
+            {
+                int w=widths[i], d=depths[i];
+                var c=X*stations[i]+Y*heights[i];
+                var ring=new[]{c+Y*w,c+Y*(w*.55f)+Z*d,c-Y*(w*.53f)+Z*d,c-Y*w,
+                    c-Y*(w*.53f)-Z*d,c+Y*(w*.55f)-Z*d};
+                for(int j=0;j<6;j++)
+                {
+                    int k=(j+1)%6;
+                    if(prev!=null) Quad(prev[j],prev[k],ring[k],ring[j],
+                        i==1||i==8 ? trim : j==1||j==4 ? Iron : j==3||j==2 ? Rubber : Edge);
+                    if(i==0) Face(c,ring[k],ring[j],trim);
+                    if(i==8) Face(c,ring[j],ring[k],trim);
+                }
+                prev=ring;
+            }
+            Housing(Y*307,79,85,72,13,Ink);
+            Housing(Y*307,60,91,78,10,level>=2 ? Teal : Copper);
+            Tube(Y*307-Z*39,Y*307-Z*47,22,20,Brass,8);
+            Tube(Y*307-Z*47,Y*307-Z*50,13,11,level==3 ? Mint : Iron,6);
+            Tube(Y*350,Y*362,26,21,Brass);
+            Grip(Vector3.zero,1);
+        }
+
+        private void Machine(bool drill)
+        {
+            int paint=drill ? Teal : 0xf38620;
+            var center=Y*65;
+            if (!drill) Housing(center+Z*98,177,154,225,32,Ink);
+            else Tube(center+Z*185,center+Z*212,92,79,Ink,16);
+            if (drill)
+            {
+                Tube(center+Z*10,center+Z*190,107,94,paint,16);
+                for (int i=0;i<4;i++)
+                    Tube(center+Z*(47+i*32),center+Z*(56+i*32),108-i*2,106-i*2,Iron,16);
+                Tube(center-Z*34,center+Z*15,91,109,Teal,16);
+                Tube(center-Z*42,center-Z*34,82,91,Edge,16);
+                Tube(center-Z*48,center-Z*42,70,72,Ink,16);
+                for(int i=0;i<12;i++)
+                {
+                    float t=i*Mathf.PI/6;
+                    var lamp=center+(X*Mathf.Cos(t)+Y*Mathf.Sin(t))*52;
+                    Tube(lamp-Z*48,lamp-Z*52,7,6,i<9 ? Mint : Iron,8);
+                }
+                Tube(center-Z*48,center-Z*55,30,26,Brass,8);
+            }
+            else
+            {
+                Housing(center+Z*94,184,158,167,34,paint);
+                Housing(center+Z*30,194,163,13,35,Brass);
+                Housing(center-Z*18,148,128,26,29,Rubber);
+                Housing(center-Z*33,115,91,9,16,Iron);
+                Housing(center-Z*40,106,82,9,14,Ink);
+                for(int i=0;i<5;i++)
+                    Housing(center+new Vector3(-34+i*17,8,-46),10,39,6,3,i==4 ? Brass : Mint);
+                for(int i=0;i<6;i++) Housing(center+new Vector3(-92,0,53+i*17),6,63,11,2,Ink);
+                for(int i=-1;i<=1;i+=2)
+                {
+                    Tube(center+X*(75*i)-Z*25,center+X*(75*i)-Z*32,8,7,Edge,6);
+                    Tube(center+new Vector3(57*i,63,18),center+new Vector3(57*i,63,175),12,12,Iron);
+                }
+                Housing(center+Y*83+Z*102,76,15,104,6,Ink);
+                for(int i=0;i<3;i++) Housing(center+Y*92+Z*(74+i*25),51,4,9,1,Brass);
+            }
+            Tube(center+Z*205,center+Z*254,79,63,Iron,16);
+            Tube(center+Z*230,center+Z*244,76,74,Brass,16);
+            for(int i=0;i<6;i++) Tube(center+Z*(254+11*i),center+Z*(264+11*i),61,54,Rubber,16);
+            Tube(center+Z*318,center+Z*355,52,40,Edge,16);
+            // Rear grip and forward stabilizer.
+            var rear=new Vector3(52,-38,-15);
+            var front=new Vector3(-188,5,156);
+            Tube(rear-Y*68,rear+Y*91,21,22,Rubber);
+            Tube(front-Y*70,front+Y*73,21,22,Rubber);
+            Tube(front+Y*70,center+Z*183,23,25,Iron);
+            Tube(front-Y*70,front-Y*58,26,26,Brass);
+            Grip(rear,1);
+            Grip(front,-1);
+        }
+
+        private void Bit(bool drill)
+        {
+            Tube(-Z*44,Z*210,29,21,Iron);
+            if (!drill)
+            {
+                Tube(Z*150,Z*218,30,26,Edge,8);
+                Tube(Z*218,Z*310,26,3,Iron,8);
+                return;
+            }
+            Tube(Z*210,Z*293,29,3,Edge);
+            // Two helical flights with a thick rim.
+            for(int side=0;side<2;side++)
+            for(int i=0;i<72;i++)
+            {
+                Vector3 Flight(int j,float r)
+                {
+                    float t=side*Mathf.PI+j*.225f;
+                    return Z*(j*3.5f)+(X*Mathf.Cos(t)+Y*Mathf.Sin(t))*r*(1-.66f*Mathf.Clamp01((j-48)/24f));
+                }
+                var a=Flight(i,14);var b=Flight(i,59);
+                var c=Flight(i+1,59);var d=Flight(i+1,14);
+                var step=Z*9;
+                Quad(a,d,c,b,Iron);
+                Quad(a+step,b+step,c+step,d+step,Edge);
+                Quad(b,c,c+step,b+step,Brass);
+            }
+        }
+
+        public Mesh Build(HandTool tool, bool bit=false, int level=0)
+        {
+            vertices.Clear(); colors.Clear(); indices.Clear();
+            if (bit) Bit(tool==HandTool.Auger);
+            else if (tool==HandTool.Pick) Pick(level);
+            else Machine(tool==HandTool.Auger);
+            var mesh=new Mesh {name=tool+(bit ? " bit" : " grip")};
+            mesh.SetVertices(vertices);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(indices,0);
+            mesh.RecalculateNormals();
+            return mesh;
+        }
+    }
+}

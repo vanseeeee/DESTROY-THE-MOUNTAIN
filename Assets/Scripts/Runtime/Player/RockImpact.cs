@@ -4,16 +4,18 @@ using UnityEngine.Rendering;
 
 namespace DestroyTheMountain.Player
 {
-    // One pair of particle emitters and two overlapping voices per local pickaxe.
+    // Three bounded emitters and two impact voices shared across all hand tools.
     internal sealed class RockImpact
     {
         private readonly GameObject root;
-        private readonly ParticleSystem chips, dust;
-        private readonly Material stone, powder;
+        private readonly ParticleSystem chips, dust, sparks;
+        private readonly Material stone, powder, glow;
         private readonly Mesh shard;
         private readonly AudioSource[] voices = new AudioSource[2];
         private readonly AudioClip[] hits = Resources.LoadAll<AudioClip>("Impacts");
         private readonly AudioClip ring = Resources.Load<AudioClip>("CrystalRing");
+        private readonly AudioClip breakerHit = Resources.Load<AudioClip>("Tools/Clank");
+        private readonly AudioClip drillHit = Resources.Load<AudioClip>("Tools/Grind");
         private int voice;
         private int last = -1;
 
@@ -24,6 +26,10 @@ namespace DestroyTheMountain.Player
             chips = Emitter("Shards", .26f, .56f, .037f, .145f);
             var main = chips.main;
             main.gravityModifier = 1;
+            var shrink = chips.sizeOverLifetime;
+            shrink.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+                new Keyframe(0,1), new Keyframe(.67f,.94f), new Keyframe(1,0)));
+            shrink.enabled = true;
             var renderer = chips.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = ParticleSystemRenderMode.Mesh;
             shard = new Mesh
@@ -41,7 +47,10 @@ namespace DestroyTheMountain.Player
             stone = shardShader ? new Material(shardShader) : new Material(lit) { color = new Color(.56f,.44f,.35f) };
             renderer.sharedMaterial = stone;
 
-            dust = Emitter("Powder", .18f, .42f, .42f, 1.15f);
+            dust = Emitter("Powder", .28f, .62f, .46f, 1.24f);
+            var expand = dust.sizeOverLifetime;
+            expand.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0,.35f,1,1.4f));
+            expand.enabled = true;
             powder = new Material(Resources.Load<Shader>("RockPowder"));
             dust.GetComponent<ParticleSystemRenderer>().sharedMaterial = powder;
             var fade = dust.colorOverLifetime;
@@ -50,6 +59,19 @@ namespace DestroyTheMountain.Player
                 new[] { new GradientAlphaKey(.36f, 0), new GradientAlphaKey(0, 1) });
             fade.color = gradient;
             fade.enabled = true;
+
+            sparks = Emitter("Hot flecks", .09f, .29f, .014f, .036f);
+            var sparkMain = sparks.main;
+            sparkMain.gravityModifier = .75f;
+            glow = new Material(Resources.Load<Shader>("HotFlecks"));
+            var trails = sparks.GetComponent<ParticleSystemRenderer>();
+            trails.renderMode = ParticleSystemRenderMode.Stretch;
+            trails.velocityScale = .025f;
+            trails.lengthScale = 1.8f;
+            trails.sharedMaterial = glow;
+            var cool = sparks.colorOverLifetime;
+            cool.color = gradient;
+            cool.enabled = true;
 
             for (int i = 0; i < voices.Length; i++)
             {
@@ -98,13 +120,21 @@ namespace DestroyTheMountain.Player
             _ => new Color(.56f,.44f,.35f)
         };
 
-        public void Play(Vector3 point, Vector3 normal, Mineral? mineral)
+        public void Play(Vector3 point, Vector3 normal, Mineral? mineral, HandTool tool)
         {
             var source = voices[voice];
             voice = (voice + 1) % voices.Length;
             source.transform.position = point;
             source.pitch = Random.Range(.94f, 1.06f);
-            if (hits.Length > 0)
+            bool powered = tool != HandTool.Pick;
+            source.volume = powered ? .32f : .64f;
+            var mechanical = tool == HandTool.Breaker ? breakerHit : drillHit;
+            if (powered && mechanical)
+            {
+                source.clip = mechanical;
+                source.Play();
+            }
+            else if (hits.Length > 0)
             {
                 int next = Random.Range(0, hits.Length);
                 if (next == last) next = (next + 1) % hits.Length;
@@ -117,19 +147,32 @@ namespace DestroyTheMountain.Player
                 source.PlayOneShot(ring, mineral == Mineral.Iron ? .32f : .56f);
 
             var tint = ShardColor(mineral);
-            for (int i = 0; i < 24; i++)
+            int debris = powered ? 16 : 27;
+            int hot = tool == HandTool.Auger ? 11 : powered || mineral.HasValue ? 8 : 4;
+            Vector3 tangent = Vector3.Cross(normal, Mathf.Abs(normal.y) > .9f ? Vector3.right : Vector3.up).normalized;
+            Vector3 across = Vector3.Cross(normal,tangent);
+            for (int i = 0; i < debris+hot; i++)
             {
-                bool powderPuff = i < 7;
+                bool powderPuff = i < (powered ? 4 : 7);
+                bool spark = i >= debris;
+                float angle = Random.Range(0,2*Mathf.PI);
+                var radial = tangent*Mathf.Cos(angle) + across*Mathf.Sin(angle);
+                var spray = normal*Random.Range(.7f,2.8f) + radial*Random.Range(.45f,3.8f);
+                if (tool == HandTool.Auger) spray += Vector3.Cross(normal,radial)*1.6f;
                 var particle = new ParticleSystem.EmitParams
                 {
                     startColor = powderPuff ? Color.white : Color.Lerp(tint, Color.white, Random.Range(0f,.13f)),
-                    position = point + normal * .08f + Random.insideUnitSphere * .26f,
-                    velocity = (normal * Random.Range(1.1f, 3f) + Vector3.up + Random.insideUnitSphere * 2.4f)
-                        * (powderPuff ? .36f : 1f),
-                    rotation = Random.Range(0f, 360f),
-                    angularVelocity = Random.Range(-470f, 470f)
+                    position = point + normal * .09f + radial * Random.Range(0,.14f),
+                    velocity = (spray + Vector3.up*.92f) * (spark ? 1.55f : powderPuff ? .32f : 1),
+                    rotation = spark ? 0 : Random.Range(0f, 360f),
+                    angularVelocity = spark ? 0 : Random.Range(-470f, 470f)
                 };
-                (powderPuff ? dust : chips).Emit(particle, 1);
+                if (!powderPuff && !spark && i%5==0)
+                {
+                    particle.startSize = Random.Range(.14f,.23f);
+                    particle.velocity *= .68f;
+                }
+                (spark ? sparks : powderPuff ? dust : chips).Emit(particle, 1);
             }
         }
 
@@ -138,6 +181,7 @@ namespace DestroyTheMountain.Player
             Object.Destroy(root);
             Object.Destroy(stone);
             Object.Destroy(powder);
+            Object.Destroy(glow);
             Object.Destroy(shard);
         }
     }

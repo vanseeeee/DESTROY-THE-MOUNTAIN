@@ -47,6 +47,8 @@ namespace DestroyTheMountain.Player
         private float Distance => Vector3.Distance(transform.position, counter.position);
         private bool InReach => Distance <= 5.5f;
 
+        private static readonly string[] ToolLabels = { "Кирка", "Отбойный молоток", "Ручной бур" };
+        internal HandTool Equipped { get; set; }
         internal Mineral? AimedOre { get; set; }
 
         public void ShowYield(int amount, Mineral? aimed = null)
@@ -226,6 +228,10 @@ namespace DestroyTheMountain.Player
         private void DrawHud(float w, float h, float scale)
         {
             Fill(new Rect(22,22,248,81),Ink,14);
+            Fill(new Rect(22,111,248,42),Ink,12);
+            Text(new Rect(36,111,178,42),ToolLabels[(int)Equipped],Color.white,15,TextAnchor.MiddleLeft,true);
+            for (int i=0;i<3;i++)
+                Fill(new Rect(216+i*13,128,9,9), i==(int)Equipped ? Jade : Rule,4);
             Money(new Rect(38,28,174,27),$"{Bag.Coins:N0}",Gold,19,TextAnchor.MiddleLeft);
             Text(new Rect(197,28,56,27),"TAB",Muted,13,TextAnchor.MiddleRight);
             Text(new Rect(38,55,218,24),$"Рюкзак    {Bag.Load:N0} / {Capacity:N0}",Color.white,15);
@@ -245,7 +251,7 @@ namespace DestroyTheMountain.Player
             {
                 Vector3 p = view.WorldToScreenPoint(counter.position + Vector3.up*3.5f);
                 float x = p.z > 0 ? Mathf.Clamp(p.x/scale,103,w-103) : p.x < Screen.width*.5f ? w-103 : 103;
-                float y = p.z > 0 ? Mathf.Clamp(h-p.y/scale,128,h-96) : h/2;
+                float y = p.z > 0 ? Mathf.Clamp(h-p.y/scale,180,h-96) : h/2;
                 var marker = new Rect(x-87,y-16,174,32);
                 Fill(marker, Ink,10);
                 string location = $"Станция  {Distance:F0} м";

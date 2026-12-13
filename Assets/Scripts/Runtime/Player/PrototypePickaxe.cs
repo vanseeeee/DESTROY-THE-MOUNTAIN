@@ -14,148 +14,46 @@ namespace DestroyTheMountain.Player
         [SerializeField] private float cooldown = .27f;
         [SerializeField] private GameObject viewmodelPrefab;
         private MiningPanel panel;
-        private int headLevel = -1;
-        private float SwingDuration => cooldown / (progressSource ? progressSource.Inventory.SpeedFactor : 1);
-        private bool pendingHit;
+        private readonly ToolCycle cycle = new ToolCycle();
+        private ToolRig rig;
         [SerializeField] private DestructibleMountain progressSource;
         private int displayedSamples;
         private string excavation;
         private GUIStyle readout;
-        private float nextDigAt, swingAt = -100f;
-        private Transform tool;
-        private Material wood, steel, glove;
-        private Mesh headMesh;
         private RockImpact impact;
         private PrototypeFirstPersonController motor;
-        private readonly Vector3 rest = new Vector3(.32f,-.25f,.76f);
-
         private void Awake()
         {
             if (!playerCamera) playerCamera = GetComponentInChildren<Camera>();
             if (!playerCamera) return;
             Shader shader = Shader.Find("Universal Render Pipeline/Lit");
             if (!shader) shader = Shader.Find("Standard");
-            wood = new Material(shader) { color = new Color(.35f,.19f,.08f) };
-            steel = new Material(shader) { color = new Color(.35f,.4f,.44f) };
-            steel.SetFloat("_Metallic", .35f);
-            steel.SetFloat("_Smoothness", .28f);
-            glove = new Material(shader) { color = new Color(.12f,.15f,.17f) };
-            tool = new GameObject("Prototype Pickaxe Viewmodel").transform;
-            tool.SetParent(playerCamera.transform,false);
-            tool.localPosition = rest;
-            bool useBundledModel = !viewmodelPrefab;
-            if (useBundledModel) viewmodelPrefab = Resources.Load<GameObject>("Tools/Pickaxe");
-            if (viewmodelPrefab)
-            {
-                var model = Instantiate(viewmodelPrefab, tool, false);
-                foreach (var col in model.GetComponentsInChildren<Collider>()) col.enabled = false;
-                foreach (var rend in model.GetComponentsInChildren<Renderer>())
-                {
-                    rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    if (!useBundledModel) continue;
-                    var materials = rend.sharedMaterials;
-                    for (int i = 0; i < materials.Length; i++)
-                        materials[i] = materials[i] && materials[i].name.Contains("Steel") ? steel : wood;
-                    rend.sharedMaterials = materials;
-                }
-            }
-            else
-            {
-                Part(PrimitiveType.Cylinder, new Vector3(0,.04f,0), new Vector3(.034f,.31f,.034f), Quaternion.identity,wood);
-                Part(PrimitiveType.Cylinder, new Vector3(0,.30f,0), new Vector3(.052f,.045f,.052f), Quaternion.identity,steel);
-                BuildHead();
-                Part(PrimitiveType.Capsule,new Vector3(.015f,-.19f,-.025f),new Vector3(.105f,.075f,.09f),Quaternion.Euler(0,0,18),glove);
-                Part(PrimitiveType.Capsule,new Vector3(.07f,-.31f,-.055f),new Vector3(.12f,.16f,.11f),Quaternion.Euler(0,0,25),glove);
-            }
+            rig = new ToolRig(playerCamera.transform,viewmodelPrefab);
             impact = new RockImpact(transform, shader);
             motor = GetComponent<PrototypeFirstPersonController>();
             panel = GetComponent<MiningPanel>();
         }
 
-        private void BuildHead()
-        {
-            // Head runs along local Z, with the long pointed end facing forward.
-            float[] z = {-.23f,-.15f,-.065f,.065f,.17f,.29f,.39f};
-            float[] y = {.27f,.30f,.34f,.34f,.32f,.27f,.21f};
-            float[] w = {.047f,.043f,.039f,.037f,.028f,.014f,.001f};
-            float[] h = {.014f,.023f,.035f,.035f,.025f,.013f,.001f};
-            var vertices = new System.Collections.Generic.List<Vector3>();
-            var triangles = new System.Collections.Generic.List<int>();
-            for(int i=0;i<z.Length;i++)
-            {
-                vertices.Add(new Vector3(-w[i],y[i]-h[i],z[i]));
-                vertices.Add(new Vector3(w[i],y[i]-h[i],z[i]));
-                vertices.Add(new Vector3(w[i],y[i]+h[i],z[i]));
-                vertices.Add(new Vector3(-w[i],y[i]+h[i],z[i]));
-            }
-            for(int i=0;i<z.Length-1;i++)
-            for(int j=0;j<4;j++)
-            {
-                int a=i*4+j,b=i*4+(j+1)%4,c=a+4,d=b+4;
-                triangles.Add(a);triangles.Add(c);triangles.Add(b);
-                triangles.Add(b);triangles.Add(c);triangles.Add(d);
-            }
-            int k=(z.Length-1)*4;
-            triangles.AddRange(new[]{0,2,1,0,3,2,k,k+1,k+2,k,k+2,k+3});
-            headMesh=new Mesh {name="Forged pickaxe head"};
-            headMesh.SetVertices(vertices);headMesh.SetTriangles(triangles,0);
-            headMesh.RecalculateNormals();headMesh.RecalculateBounds();
-            var obj=new GameObject("Forged steel head");
-            obj.transform.SetParent(tool,false);
-            obj.transform.localRotation = Quaternion.identity;
-            obj.AddComponent<MeshFilter>().sharedMesh=headMesh;
-            var renderer=obj.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial=steel;
-            renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-        }
-
-        private void Part(PrimitiveType type, Vector3 pos, Vector3 scale, Quaternion rotation, Material material)
-        {
-            var part = GameObject.CreatePrimitive(type);
-            part.transform.SetParent(tool,false);
-            part.transform.localPosition = pos;
-            part.transform.localScale = scale;
-            part.transform.localRotation = rotation;
-            var collider = part.GetComponent<Collider>();
-            collider.enabled = false; Destroy(collider);
-            var renderer = part.GetComponent<Renderer>();
-            renderer.sharedMaterial = material;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        }
-
         private void LateUpdate()
         {
             if (panel) panel.AimedOre = null;
-            if (!playerCamera) return;
-            if (panel && panel.BlocksInput)
+            if (!playerCamera || (panel && panel.BlocksInput) || Cursor.lockState != CursorLockMode.Locked)
             {
-                pendingHit = false;
-                swingAt = -100f;
+                cycle.Cancel();
+                rig?.Hide();
                 return;
             }
-            if (progressSource && headLevel != progressSource.Inventory.Level(Upgrade.Head))
-            {
-                headLevel = progressSource.Inventory.Level(Upgrade.Head);
-                steel.color = Color.Lerp(new Color(.35f,.4f,.44f), new Color(.92f,.65f,.24f), headLevel / 3f);
-            }
-            if (tool)
-            {
-                float t = Mathf.Clamp01((Time.time-swingAt)/Mathf.Max(.01f,SwingDuration));
-                float strike = t < .25f ? Mathf.SmoothStep(0f,-.35f,t/.25f) :
-                    t < .55f ? Mathf.SmoothStep(-.35f,1f,(t-.25f)/.30f) :
-                    Mathf.SmoothStep(1f,0f,(t-.55f)/.45f);
-                tool.localPosition = rest + new Vector3(-.13f,.025f,.17f)*strike;
-                tool.localRotation = Quaternion.SlerpUnclamped(Quaternion.Euler(-12f, -65f, -22f), Quaternion.Euler(24f, -8f, 0f), strike);
-            }
-            if (Cursor.lockState != CursorLockMode.Locked) { pendingHit = false; return; }
-            bool strikeNow = pendingHit && Time.time >= swingAt + Mathf.Max(.01f,SwingDuration)*.55f;
-            if (strikeNow) pendingHit = false;
-            if (panel || strikeNow) Aim(strikeNow);
-            if (Mouse.current?.leftButton.isPressed != true ||
-                Time.time < nextDigAt) return;
-            nextDigAt = Time.time + SwingDuration;
-            swingAt = Time.time;
-            pendingHit = true;
+            var keys = Keyboard.current;
+            int slot = keys?.digit1Key.wasPressedThisFrame == true ? 0 :
+                keys?.digit2Key.wasPressedThisFrame == true ? 1 : keys?.digit3Key.wasPressedThisFrame == true ? 2 : -1;
+            var mouse = Mouse.current;
+            var inventory = progressSource ? progressSource.Inventory : null;
+            float speed = inventory?.SpeedFactor ?? 1;
+            bool hit = cycle.Tick(Time.time,mouse?.leftButton.isPressed == true,
+                mouse?.scroll.ReadValue().y ?? 0,slot,cooldown,speed);
+            rig.Pose(cycle,inventory?.Level(Upgrade.Head) ?? 0,speed);
+            if (panel) panel.Equipped = cycle.Selected;
+            if (panel || hit) Aim(hit);
         }
 
         private void Aim(bool strikeNow)
@@ -177,17 +75,20 @@ namespace DestroyTheMountain.Player
         private void Strike(DestructibleMountain mountain, Vector3 center, Vector3 contact,
             Vector3 normal, Mineral? mineral)
         {
+            center += playerCamera.transform.forward * cycle.Advance;
+            float radius = digRadius * cycle.Radius;
+            float power = digStrength * cycle.Strength;
             if (!panel)
             {
                 // Older prototype scenes have no station to empty a backpack.
-                mountain.ApplyDig(new DigCommand(center, digRadius, digStrength));
+                mountain.ApplyDig(new DigCommand(center, radius, power));
             }
             else
             {
                 var bag = mountain.Inventory;
                 int before = bag.Load;
-                var result = mountain.Mine(new DigCommand(center, digRadius * bag.RadiusFactor,
-                    digStrength * bag.StrengthFactor));
+                var result = mountain.Mine(new DigCommand(center, radius * bag.RadiusFactor,
+                    power * bag.StrengthFactor));
                 if (result == DestructibleMountain.StrikeResult.Full)
                 {
                     panel.Notify("Не хватает места · сдайте добычу на станции");
@@ -199,13 +100,14 @@ namespace DestroyTheMountain.Player
             }
 
             progressSource = mountain;
-            impact.Play(contact, normal, mineral);
+            impact.Play(contact, normal, mineral, cycle.Selected);
             if (motor) motor.Kick();
         }
 
         private void OnDisable()
         {
-            pendingHit = false;
+            cycle.Cancel();
+            rig?.Hide();
             if (panel) panel.AimedOre = null;
         }
 
@@ -247,12 +149,8 @@ namespace DestroyTheMountain.Player
 
         private void OnDestroy()
         {
-            if (tool) Destroy(tool.gameObject);
+            rig?.Dispose();
             impact?.Dispose();
-            if (headMesh) Destroy(headMesh);
-            if (wood) Destroy(wood);
-            if (steel) Destroy(steel);
-            if (glove) Destroy(glove);
         }
     }
 }
