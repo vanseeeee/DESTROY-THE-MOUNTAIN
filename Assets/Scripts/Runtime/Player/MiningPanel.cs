@@ -22,7 +22,7 @@ namespace DestroyTheMountain.Player
         private static readonly Color[] Accents = { new Color(.45f,.8f,1), Gold, Jade };
         private static readonly float[] UpgradeRows = { 0, 412, 788, 1254 };
         private static readonly float[] MiningRows = { 0, 410, 801, 1254 };
-        private Texture2D tools, minerals, coin;
+        private Texture2D tools, minerals, coin, handTools;
         private readonly GUIContent priceLabel = new GUIContent();
         private bool noticeWithCoin;
         private GUIStyle label;
@@ -31,6 +31,7 @@ namespace DestroyTheMountain.Player
 
         private void Awake()
         {
+            handTools = Resources.Load<Texture2D>("Station/HandTools");
             coin = Resources.Load<Texture2D>("Station/Coin");
             tools = Resources.Load<Texture2D>("Station/Upgrades");
             minerals = Resources.Load<Texture2D>("Station/Inventory");
@@ -47,7 +48,7 @@ namespace DestroyTheMountain.Player
         private float Distance => Vector3.Distance(transform.position, counter.position);
         private bool InReach => Distance <= 5.5f;
 
-        private static readonly string[] ToolLabels = { "Кирка", "Отбойный молоток", "Ручной бур" };
+        private static readonly string[] ToolKeys = { "1", "2", "3" };
         internal HandTool Equipped { get; set; }
         internal Mineral? AimedOre { get; set; }
 
@@ -203,7 +204,7 @@ namespace DestroyTheMountain.Player
             else DrawHud(w,h,scale);
             if (Time.unscaledTime < expires)
             {
-                var bar = new Rect(w/2-206,h-48,412,36);
+                var bar = new Rect(w/2-206,h-(open ? 48 : 160),412,36);
                 Fill(bar,Ink,10);
                 if (noticeWithCoin) Money(bar,notice,Gold,16);
                 else Text(bar,notice,Gold,16,TextAnchor.MiddleCenter);
@@ -217,7 +218,7 @@ namespace DestroyTheMountain.Player
             Fill(new Rect(x-5,y-5,10,10),Jade,5);
             Fill(new Rect(x-2,y-2,4,4),Panel,2);
 
-            float left = x-132, top = y*1.39f;
+            float left = x-132, top = y+65;
             Fill(new Rect(left,top,264,58),Ink,15);
             Icon((int)kind,left+29,top+29,42);
             Text(new Rect(left+56,top+6,117,24),Names[(int)kind],Color.white,17,TextAnchor.MiddleLeft,true);
@@ -225,13 +226,27 @@ namespace DestroyTheMountain.Player
             Money(new Rect(left+157,top+6,94,46),$"{Rules.Price(kind):N0}",Gold,18,TextAnchor.MiddleRight);
         }
 
+        private void DrawTools(float center, float top)
+        {
+            for (int i = 0; i < ToolKeys.Length; i++)
+            {
+                bool active = i == (int)Equipped;
+                float x = center + (i-1)*84, y = top - (active ? 5 : 0);
+                Fill(new Rect(x-38,y+3,76,94),new Color(0,0,0,.24f),13);
+                Fill(new Rect(x-38,y,76,94),active ? Jade : Ink,13);
+                Fill(new Rect(x-34,y+4,68,66),Color.white,9);
+                if (handTools)
+                    GUI.DrawTextureWithTexCoords(new Rect(x-30,y+7,60,60),handTools,
+                        new Rect(i/3f,0,1f/3,1));
+                Text(new Rect(x-37,y+69,74,25),ToolKeys[i],active ? Panel : Color.white,
+                    16,TextAnchor.MiddleCenter,true);
+            }
+        }
+
         private void DrawHud(float w, float h, float scale)
         {
             Fill(new Rect(22,22,248,81),Ink,14);
-            Fill(new Rect(22,111,248,42),Ink,12);
-            Text(new Rect(36,111,178,42),ToolLabels[(int)Equipped],Color.white,15,TextAnchor.MiddleLeft,true);
-            for (int i=0;i<3;i++)
-                Fill(new Rect(216+i*13,128,9,9), i==(int)Equipped ? Jade : Rule,4);
+            DrawTools(w/2,h-110);
             Money(new Rect(38,28,174,27),$"{Bag.Coins:N0}",Gold,19,TextAnchor.MiddleLeft);
             Text(new Rect(197,28,56,27),"TAB",Muted,13,TextAnchor.MiddleRight);
             Text(new Rect(38,55,218,24),$"Рюкзак    {Bag.Load:N0} / {Capacity:N0}",Color.white,15);
@@ -243,7 +258,7 @@ namespace DestroyTheMountain.Player
                 DrawTarget(w/2,h/2,AimedOre.Value);
             if (InReach)
             {
-                var prompt = new Rect(w/2-146,h*(targeting ? .81f : .68f),292,42);
+                var prompt = new Rect(w/2-146,h/2+(targeting ? 134 : 78),292,42);
                 Fill(prompt,Ink,10);
                 Text(prompt,"[ E ]   Продажа и мастерская",Jade,17,TextAnchor.MiddleCenter);
             }
@@ -251,7 +266,7 @@ namespace DestroyTheMountain.Player
             {
                 Vector3 p = view.WorldToScreenPoint(counter.position + Vector3.up*3.5f);
                 float x = p.z > 0 ? Mathf.Clamp(p.x/scale,103,w-103) : p.x < Screen.width*.5f ? w-103 : 103;
-                float y = p.z > 0 ? Mathf.Clamp(h-p.y/scale,180,h-96) : h/2;
+                float y = p.z > 0 ? Mathf.Clamp(h-p.y/scale,180,h-188) : h/2;
                 var marker = new Rect(x-87,y-16,174,32);
                 Fill(marker, Ink,10);
                 string location = $"Станция  {Distance:F0} м";

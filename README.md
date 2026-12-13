@@ -21,7 +21,7 @@ The three tools are available immediately for prototype testing. Existing statio
 | 2 | Jackhammer | 0.16 s period, 16% wider radius and 20% higher strength |
 | 3 | Hand auger | 0.115 s period, 40% higher strength and 0.72 m forward offset |
 
-The existing radius, strength and speed upgrades apply to all three. Inspect the active slot below the backpack. **Tools > Destroy the Mountain > Test hand tools** checks generated geometry, resources, timing and selection. In Play Mode, try switching mid-swing, approaching a wall, releasing the mouse and opening the station while a motor is running.
+The existing radius, strength and speed upgrades apply to all three. The bottom-center toolbar shows the three tools above their number keys. The raised mint slot marks the active tool. **Tools > Destroy the Mountain > Test hand tools** checks generated geometry, resources, timing and selection. In Play Mode, try switching mid-swing, approaching a wall, releasing the mouse and opening the station while a motor is running.
 
 ## Mining and trade
 

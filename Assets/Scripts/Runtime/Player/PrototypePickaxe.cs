@@ -140,7 +140,9 @@ namespace DestroyTheMountain.Player
                 readout = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 16 };
                 readout.normal.textColor = Color.white;
             }
-            var stats = new Rect(18, Screen.height - 61, 336, 40);
+            float width = Mathf.Min(336f, Screen.width * .33f);
+            readout.fontSize = (int)(16 * width / 336);
+            var stats = new Rect(18, Screen.height - 61, width, 40);
             GUI.color = new Color(.035f, .07f, .085f, .78f);
             GUI.DrawTexture(stats, Texture2D.whiteTexture);
             GUI.color = previous;

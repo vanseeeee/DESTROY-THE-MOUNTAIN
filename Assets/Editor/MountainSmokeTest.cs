@@ -105,6 +105,9 @@ namespace DestroyTheMountain.Editor
                 if (!texture || texture.width != texture.height)
                     throw new Exception($"Missing or invalid station art at {atlas}.");
             }
+            var icons = Resources.Load<Texture2D>("Station/HandTools");
+            if (!icons || Mathf.Abs(icons.width - 3 * icons.height) > 2)
+                throw new Exception("Expected three square hand tool icons in a row.");
             var root = new GameObject("Temporary mining test");
             root.transform.position = Vector3.right * 2200;
             try
