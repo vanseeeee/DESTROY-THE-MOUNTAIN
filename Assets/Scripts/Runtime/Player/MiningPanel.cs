@@ -42,6 +42,8 @@ namespace DestroyTheMountain.Player
         private bool open;
         private int closedFrame = -1;
         internal bool HasGarage { get; set; }
+        internal float HelpUntil { get; set; }
+        internal float RecallFraction { get; set; }
         internal bool Driving { get; set; }
         internal string VehiclePrompt { get; set; }
         public bool BlocksInput => open || Time.frameCount == closedFrame;
@@ -221,7 +223,7 @@ namespace DestroyTheMountain.Player
             else DrawHud(w,h,scale);
             if (Time.unscaledTime < expires)
             {
-                var bar = new Rect(w/2-206,h-(open ? 48 : 160),412,36);
+                var bar = new Rect(w/2-206,Driving ? 100 : h-(open ? 48 : 160),412,36);
                 Fill(bar,Ink,10);
                 if (noticeWithCoin) Money(bar,notice,Gold,16);
                 else Text(bar,notice,Gold,16,TextAnchor.MiddleCenter);
@@ -343,13 +345,23 @@ namespace DestroyTheMountain.Player
             Fill(new Rect(22,22,248,81),Ink,14);
             if (Driving)
             {
-                var controls = new Rect(w/2-330,h-77,660,51);
-                Fill(controls,Ink,15);
-                Text(controls,"W S   ход     A D   поворот     ЛКМ   бурить     F   выйти     G  2 с   гараж",Jade,16,TextAnchor.MiddleCenter,true);
+                if (RecallFraction > 0)
+                {
+                    Fill(new Rect(w/2-130,24,260,46),Ink,12);
+                    Text(new Rect(w/2-130,25,260,32),"Возврат в гараж",Gold,15,TextAnchor.MiddleCenter,true);
+                    Fill(new Rect(w/2-112,58,224*RecallFraction,4),Gold,2);
+                }
+                else if (Time.unscaledTime < HelpUntil)
+                {
+                    var controls = new Rect(w/2-250,24,500,65);
+                    Fill(controls,Ink,14);
+                    Text(new Rect(w/2-250,29,500,26),"W S   ход     A D   поворот     ЛКМ   бурить",Jade,16,TextAnchor.MiddleCenter,true);
+                    Text(new Rect(w/2-250,55,500,26),"L   фары     F   выйти     G  2 с   гараж     H   помощь",Muted,15,TextAnchor.MiddleCenter);
+                }
             }
             else DrawTools(w/2,h-110);
             Money(new Rect(38,28,174,27),$"{Bag.Coins:N0}",Gold,19,TextAnchor.MiddleLeft);
-            Text(new Rect(197,28,56,27),Driving ? "БУР" : "TAB",Muted,13,TextAnchor.MiddleRight);
+            Text(new Rect(197,28,56,27),Driving ? "H  ?" : "TAB",Muted,13,TextAnchor.MiddleRight);
             Text(new Rect(38,55,218,24),$"Рюкзак    {Bag.Load:N0} / {Capacity:N0}",Color.white,15);
             Fill(new Rect(38,86,216,5),new Color(.2f,.29f,.31f));
             float fraction = Mathf.Clamp01((float)Bag.Load / Capacity);

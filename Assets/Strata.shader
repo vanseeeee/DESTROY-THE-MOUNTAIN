@@ -15,6 +15,7 @@ Shader "Mountain/Strata"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "CrawlerLight.hlsl"
 
             struct Varyings
             {
@@ -81,6 +82,7 @@ Shader "Mountain/Strata"
                     facetColor += reflected * (.08+.13*gem) * pow(exposure,5);
                     half edge = 1-smoothstep(.003,.065,min(i.rock.a,1-i.rock.a));
                     facetColor += reflected * edge * exposure * (.24+.36*gem) * (1-smoothstep(5,16,range));
+                    facetColor += pigment * CrawlerLight(p,n) * .55;
                     return half4(MixFog(facetColor,i.fog),1);
                 }
                 float2 uv = p.xz + p.y * float2(.51,-.82);
@@ -123,6 +125,7 @@ Shader "Mountain/Strata"
                 half3 ambient = lerp(half3(.19,.16,.18),half3(.49,.57,.72),n.y*.5+.5);
                 half3 lit = color * (ambient + sun.color * saturate(dot(n,sun.direction)) * sun.shadowAttenuation);
                 half incidence = saturate(dot(n,toEye/max(.01,range)));
+                lit += color * CrawlerLight(p,n);
                 lit += color * half3(.88,.81,.70) * lamp * (.22+.78*incidence) * i.rock.a;
                 return half4(MixFog(lit,i.fog),1);
             }

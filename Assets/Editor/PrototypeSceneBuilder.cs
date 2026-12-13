@@ -105,6 +105,36 @@ namespace DestroyTheMountain.Editor
             bay.AddComponent<MeshCollider>().sharedMesh = bay.GetComponent<MeshFilter>().sharedMesh;
             var crawler = Part(new RigBuilder().Chassis(),null,home);
             var rotor = Part(new RigBuilder().Rotor(),crawler.transform,new Vector3(0,1.25f,2.25f));
+            var dash = Part(new RigBuilder().Console(),crawler.transform,new Vector3(0,2.14f,.84f));
+            dash.transform.localRotation = Quaternion.Euler(24,0,0);
+            var cab = new SerializedObject(crawler.AddComponent<CrawlerCab>());
+            var clusterMesh = dash.GetComponent<MeshFilter>().sharedMesh;
+            var digits = cab.FindProperty("digits");
+            digits.arraySize = 10;
+            for (int i=0;i<10;i++)
+            {
+                Mesh digit = new RigBuilder().Digit(i);
+                AssetDatabase.AddObjectToAsset(digit,clusterMesh);
+                digits.GetArrayElementAtIndex(i).objectReferenceValue = digit;
+            }
+            for (int s=-1;s<=1;s+=2)
+            {
+                var stick = Part(new RigBuilder().Stick(),crawler.transform,new Vector3(s*.49f,2,.302f));
+                var needle = Part(new RigBuilder().Pointer(),dash.transform,new Vector3(s*.327f,0,-.062f));
+                needle.transform.localRotation = Quaternion.Euler(0,0,210);
+                var number = new GameObject(s<0 ? "Tens" : "Units");
+                number.transform.SetParent(dash.transform,false);
+                number.transform.localPosition = new Vector3(s*.043f,.003f,-.051f);
+                var filter = number.AddComponent<MeshFilter>();
+                filter.sharedMesh = (Mesh)digits.GetArrayElementAtIndex(0).objectReferenceValue;
+                number.AddComponent<MeshRenderer>().sharedMaterial = material;
+                cab.FindProperty(s<0 ? "leftStick" : "rightStick").objectReferenceValue = stick.transform;
+                cab.FindProperty(s<0 ? "rotorGauge" : "loadGauge").objectReferenceValue = needle.transform;
+                cab.FindProperty(s<0 ? "tens" : "units").objectReferenceValue = filter;
+            }
+            cab.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(clusterMesh);
+            AssetDatabase.SaveAssetIfDirty(clusterMesh);
             var drive = crawler.AddComponent<CharacterController>();
             drive.height = 3.4f;
             drive.center = Vector3.up*1.7f;

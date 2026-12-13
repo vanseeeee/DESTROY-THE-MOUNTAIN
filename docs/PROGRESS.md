@@ -116,3 +116,10 @@ The host should validate reach and tool cooldown, assign a sequence number and b
 - [x] Crawler cuts use the existing Mine operation, terrain journal and automatic shipment. DTM4 appends parked position and yaw. DTM1–3 remain readable. Added Test crawler geometry and extended Test hand tools with pose and migration checks.
 - [x] Temporary .NET tests with substitute Unity APIs counted 1,392 garage, 5,088 chassis and 792 rotor triangles. Checked entry before and after unlocking, simulated blocked and clear exits, reset and recall. Scripted inputs and synthetic collision contacts produced 3,582 units, 2 automatic shipments and 16,656 total value including remaining cargo. Tested non-finite parking data rejection, legacy reads, backup fallback, tool selection and trade. C# 9 syntax validation covered 27 files.
 - [ ] Verify actual Unity 6.6 scene serialization, PhysX queries, track clearance, pitch limits, controls, sound, and cutting frame times on Windows. The stand-in does not simulate real vehicle dynamics. The current model uses a capsule and fixed treads.
+
+## Crawler cockpit and tunnel lighting
+
+- [x] Built a tilted instrument cluster, two animated control levers, padded seat and grab handles. Baked ten reusable speedometer digits. Needles follow rotor speed and cargo fill. Updated the geometry test to include the new parts.
+- [x] Work lights follow the chassis in the terrain and valley shaders. L toggles the lights. The H hint and G return indicator sit above the console. The light approximation is local to one driver and does not cast shadows.
+- [x] Temporary .NET tests with substitute Unity APIs checked 9 m/s displayed as 32 km/h, opposing lever angles, full rotor speed, half cargo, light toggle and shutdown, both recall paths and mining payouts. Offline previews cover parking, controls and a tunnel cut. Checked C# 9 syntax in 28 files.
+- [ ] Regenerate and reopen the prototype in Unity 6.6. Verify URP shader compilation, serialized digit references, speed against a wall, lighting in a tunnel and gauge readability on Windows.

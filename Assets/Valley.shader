@@ -12,6 +12,7 @@ Shader "Mountain/Valley"
         HLSLINCLUDE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "CrawlerLight.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float _Wind;
@@ -61,7 +62,7 @@ Shader "Mountain/Valley"
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
                 half3 indirect = lerp(half3(.24,.21,.23),half3(.48,.57,.72),n.y*.5+.5);
                 half3 direct = sun.color * saturate(dot(n,sun.direction)) * sun.shadowAttenuation;
-                return half4(MixFog(i.tint * (indirect + direct), i.fog), 1);
+                return half4(MixFog(i.tint * (indirect + direct + CrawlerLight(i.world,n)), i.fog), 1);
             }
             ENDHLSL
         }

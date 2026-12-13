@@ -66,6 +66,154 @@ namespace DestroyTheMountain.Editor
             }
         }
 
+        private static readonly Color Rubber = new Color(.013f,.024f,.034f);
+        private static readonly Color Mint = new Color(.17f,1.52f,1.08f);
+
+        // These parts share a local instrument plane, tilted toward the driver.
+        public Mesh Console()
+        {
+            Beam(0,0,.085f,1.64f,.285f,.17f,Rubber);
+            Beam(0,.141f,.077f,1.69f,.038f,.23f,Iron);
+            Beam(0,.143f,-.044f,1.66f,.014f,.016f,Brass);
+            Beam(0,-.139f,-.005f,1.66f,.026f,.044f,Steel);
+            Beam(0,0,-.008f,.332f,.239f,.032f,Steel);
+            Beam(0,0,-.024f,.315f,.223f,.023f,Spruce);
+            Beam(0,0,-.037f,.296f,.199f,.012f,Rubber);
+            // Small KM/H legend below the seven-segment windows.
+            void Stroke(float x, float y, float length, float tilt=0) =>
+                Beam(x,-.081f+y,-.047f,.003f,length,.004f,Light,tilt);
+            Stroke(-.034f,0,.019f);
+            Stroke(-.029f,.004f,.014f,-.79f);
+            Stroke(-.029f,-.004f,.014f,.79f);
+            Stroke(-.017f,0,.019f);
+            Stroke(-.013f,.004f,.013f,.62f);
+            Stroke(-.005f,.004f,.013f,-.62f);
+            Stroke(-.001f,0,.019f);
+            Stroke(.009f,0,.022f,-.41f);
+            Stroke(.02f,0,.019f);
+            Stroke(.032f,0,.019f);
+            Stroke(.026f,0,.012f,1.57f);
+            // Road markings flank the digital speed readout.
+            for(int s=-1;s<=1;s+=2)
+            {
+                Beam(s*.111f,0,-.046f,.008f,.126f,.005f,Mint,s*.22f);
+                for(int i=0;i<3;i++)
+                    Beam(s*(.139f-.009f*i),-.04f+i*.042f,-.046f,.005f,.023f,.005f,Spruce*3,s*.22f);
+
+                float x=s*.327f;
+                Vector3 center=new Vector3(x,0,0);
+                Drum(center,-.029f,.006f,.136f,.139f,Steel);
+                Drum(center,-.036f,-.028f,.128f,.128f,Brass);
+                Drum(center,-.042f,-.035f,.12f,.122f,Rubber);
+                for(int i=0;i<=24;i++)
+                {
+                    float a=(210-i*10)*Mathf.PI/180;
+                    bool major=i%4==0;
+                    float radius=major?.094f:.102f;
+                    Beam(x+radius*Mathf.Cos(a),radius*Mathf.Sin(a),-.046f,
+                        major?.031f:.014f,major?.009f:.005f,.005f,
+                        i>19 ? Paint*1.6f : s<0 ? Light : Mint,a);
+                }
+                // Three cutter flutes on the left, a cargo box on the right.
+                if (s<0)
+                {
+                    for(int i=0;i<3;i++)
+                        Beam(x,-.056f-i*.013f,-.048f,.05f-i*.012f,.008f,.005f,Light,.22f);
+                }
+                else
+                {
+                    Beam(x,-.067f,-.048f,.042f,.034f,.005f,Mint);
+                    Beam(x,-.067f,-.052f,.007f,.034f,.003f,Spruce);
+                }
+
+                // Recessed vents, guarded toggle switches and corner fasteners.
+                Beam(s*.572f,.03f,-.014f,.151f,.163f,.027f,Iron);
+                for(int i=-2;i<=2;i++)
+                    Beam(s*.572f,.03f+i*.027f,-.034f,.126f,.014f,.018f,Steel);
+                for(int i=-1;i<=1;i++)
+                {
+                    Beam(s*.572f+i*.052f,-.089f,-.021f,.043f,.052f,.042f,Steel);
+                    Beam(s*.572f+i*.052f,-.081f,-.047f,.035f,.029f,.026f,i==0?Paint:Rubber);
+                }
+                Beam(s*.727f,0,-.025f,.11f,.214f,.05f,Iron);
+                for(int i=-1;i<=1;i++)
+                    Drum(new Vector3(s*.727f,i*.061f,0),-.061f,-.049f,.019f,.021f,
+                        i==1 ? Mint : i==0 ? Brass : Roof);
+                for(int row=-1;row<=1;row+=2)
+                    Drum(new Vector3(s*.481f,row*.106f,0),-.016f,.001f,.011f,.011f,Steel);
+            }
+            return mesh.Finish("Instrument cluster");
+        }
+
+        public Mesh Pointer()
+        {
+            Beam(.039f,0,0,.119f,.009f,.009f,new Color(2,.22f,.035f));
+            Drum(new Vector3(0,0,0),-.012f,.008f,.018f,.018f,Steel);
+            return mesh.Finish("Gauge needle");
+        }
+
+        public Mesh Stick()
+        {
+            Beam(0,.112f,0,.035f,.235f,.035f,Steel);
+            for (int i=0;i<4;i++)
+                Beam(0,.03f+i*.023f,0,.117f-i*.017f,.021f,.136f-i*.016f,Rubber);
+            Beam(0,.243f,0,.083f,.19f,.095f,Iron);
+            for(int i=0;i<5;i++)
+                Beam(0,.172f+i*.023f,0,.093f,.014f,.103f,Rubber);
+            Beam(0,.329f,0,.106f,.071f,.119f,Paint);
+            Beam(0,.345f,0,.116f,.044f,.122f,Rubber);
+            Beam(0,.373f,0,.047f,.022f,.062f,Roof*2);
+            Beam(0,.341f,-.064f,.061f,.009f,.007f,Mint);
+            return mesh.Finish("Track control");
+        }
+
+        public Mesh Digit(int value)
+        {
+            int[] masks = { 63,6,91,79,102,109,125,7,127,111 };
+            for(int i=0;i<7;i++)
+            {
+                bool horizontal=i==0 || i==3 || i==6;
+                float x=horizontal ? 0 : i<3 ? .029f : -.029f;
+                float y=i==6 ? 0 : i==0 ? .061f : i==3 ? -.061f : i==1 || i==5 ? .031f : -.031f;
+                Beam(x,y,0,horizontal?.05f:.012f,horizontal?.012f:.05f,.005f,
+                    (masks[value] & (1<<i))!=0 ? Mint : Spruce*.37f);
+            }
+            return mesh.Finish("Speed "+value);
+        }
+
+        private void Cabin()
+        {
+            // Bucket seat, stitched spine, padded side bolsters and headrest.
+            Beam(0,1.69f,-.3f,.82f,.24f,.94f,Rubber);
+            Beam(0,2.1f,-.82f,.83f,1,.2f,Iron);
+            Beam(0,2.73f,-.82f,.56f,.24f,.2f,Rubber);
+            for(int i=0;i<7;i++) Beam(0,1.87f+i*.098f,-.703f,.49f,.084f,.09f,Spruce);
+            Beam(0,1.761f,.978f,1.64f,.472f,.32f,Iron);
+            Beam(0,1.885f,.732f,1.51f,.192f,.17f,Rubber);
+            Beam(0,1.949f,.631f,1.52f,.022f,.04f,Paint);
+            for (int i=-8;i<=8;i++)
+                Beam(i*.078f,1.875f,.634f,.043f,.068f,.03f,Steel*.46f,.28f);
+            for(int s=-1;s<=1;s+=2)
+            {
+                Beam(s*.347f,2.15f,-.685f,.154f,.86f,.23f,Rubber);
+                Beam(s*.302f,2.15f,-.562f,.022f,.79f,.019f,Brass);
+                Beam(s*.49f,1.82f,-.18f,.25f,.31f,1.13f,Iron);
+                Beam(s*.49f,2f,-.34f,.258f,.089f,.68f,Rubber);
+                Beam(s*.49f,1.976f,.302f,.245f,.062f,.262f,Brass);
+                Beam(s*.921f,2.62f,.812f,.049f,1.11f,.097f,Iron);
+                for(int j=-1;j<=1;j+=2)
+                {
+                    Beam(s*.91f,2.52f+j*.19f,.722f,.065f,.045f,.177f,Steel);
+                    Beam(s*.802f,3.015f+j*.034f,.847f,.332f,.039f,.114f,Iron,s*.68f);
+                }
+                Beam(s*.91f,2.52f,.634f,.05f,.42f,.055f,Brass);
+                Beam(s*.91f,2.52f,.634f,.058f,.21f,.064f,Rubber);
+                Beam(s*.69f,3.095f,0,.059f,.07f,1.69f,Steel);
+            }
+            Beam(0,3.119f,.906f,1.93f,.114f,.165f,Iron);
+            Beam(0,3.069f,.818f,.65f,.019f,.018f,Light);
+        }
+
         public Mesh Chassis()
         {
             Beam(0,.92f,0,2.58f,.78f,3.95f,Iron);
@@ -106,10 +254,7 @@ namespace DestroyTheMountain.Editor
             }
             Beam(0,3.26f,0,2.49f,.18f,2.42f,Paint);
             Beam(0,3.16f,0,2.34f,.09f,2.37f,Iron);
-            Beam(0,2.08f,-.8f,.86f,1.02f,.24f,Iron);
-            Beam(0,1.9f,.79f,1.7f,.39f,.42f,Iron);
-            for (int i=-2;i<=2;i++)
-                Beam(i*.25f,2.101f,.75f,.17f,.025f,.17f,i==0?Brass:Light);
+            Cabin();
             Drum(new Vector3(0,1.25f,0),1.45f,2.33f,.61f,.56f,Steel);
             return mesh.Finish("Boreal crawler");
         }

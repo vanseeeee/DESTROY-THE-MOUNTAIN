@@ -45,6 +45,10 @@ namespace DestroyTheMountain.Editor
             CheckPart(new RigBuilder().Garage());
             CheckPart(new RigBuilder().Chassis());
             CheckPart(new RigBuilder().Rotor());
+            CheckPart(new RigBuilder().Console());
+            CheckPart(new RigBuilder().Pointer());
+            CheckPart(new RigBuilder().Stick());
+            for (int i=0;i<10;i++) CheckPart(new RigBuilder().Digit(i));
         }
 
         private static int Validate(Mesh mesh, bool ground, bool inValley = true)

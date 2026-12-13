@@ -65,8 +65,12 @@ Generate a new scene once with **Tools > Destroy the Mountain > Create Prototype
 | F near the chassis | Board or dismount. Leave space on either side or behind the crawler. |
 | W / S and A / D | Drive and steer. Mouse movement looks around the cab. |
 | Hold left mouse | Spin up the cutter and drill straight ahead. Steering controls drilling direction. |
+| L | Toggle forward work lights. They follow the chassis while looking around. |
+| Hold H | Show driving controls after the six-second hint disappears. |
 | Hold G for two seconds in the seat | Return with the crawler to the garage if stuck. |
 | G on foot by the empty garage | Recall a distant crawler. Stand clear of the parking spot. |
+
+Regenerate an older crawler scene once to install the new cockpit. The center display reads horizontal speed in km/h. The left needle tracks cutter spin and the right needle tracks backpack fill. The track levers show driver input. Holding G shows the return countdown above the windshield.
 
 The cutter feeds 11 m radius operations through the same inventory, automatic sale and excavation journal as hand tools. The capsule controller approximates the chassis. The visual nose can overlap rock. Track links are static. Multiplayer vehicle control is pending.
 

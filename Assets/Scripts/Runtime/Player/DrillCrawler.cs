@@ -18,6 +18,10 @@ namespace DestroyTheMountain.Player
         private MiningPanel panel;
         private PrototypePickaxe pick;
         private AudioSource engine;
+        private CrawlerCab cab;
+        private bool lamps = true;
+        private static readonly int Beam = Shader.PropertyToID("_DtmCrawlerForward");
+
         private Vector3 home, eyes;
         private Quaternion look;
         private float speed, fall, pitch, yaw, spin, nextCut;
@@ -25,6 +29,20 @@ namespace DestroyTheMountain.Player
         private float resetTime;
         private Transform Body => drive.transform;
         private MiningState Bag => mountain.Inventory;
+
+        private void UpdateCab(float throttle=0, float turn=0, float dt=0)
+        {
+            if (cab)
+            {
+                var velocity = drive.velocity;
+                velocity.y = 0;
+                float metresPerSecond = dt > 0 ? velocity.magnitude : 0;
+                float fill = (float)Bag.Load/Bag.Capacity(mountain.Balance);
+                cab.Refresh(metresPerSecond,spin,fill,throttle,turn,dt > 0 ? dt : 1);
+            }
+            Vector3 axis = Body.forward;
+            Shader.SetGlobalVector(Beam,new Vector4(axis.x,axis.y,axis.z,panel.Driving && lamps ? 1 : 0));
+        }
 
         private void Awake()
         {
@@ -34,6 +52,7 @@ namespace DestroyTheMountain.Player
             motor = GetComponent<PrototypeFirstPersonController>();
             pick = GetComponent<PrototypePickaxe>();
             home = Body.position;
+            cab = drive.GetComponent<CrawlerCab>();
             engine = Body.gameObject.AddComponent<AudioSource>();
             engine.clip = Resources.Load<AudioClip>("Tools/Auger");
             engine.loop = true;
@@ -83,7 +102,9 @@ namespace DestroyTheMountain.Player
             panel.Driving = true;
             panel.VehiclePrompt = null;
             speed = fall = yaw = resetTime = 0;
-            pitch = 6;
+            pitch = 8;
+            panel.HelpUntil = Time.unscaledTime+6;
+            UpdateCab();
             Seat();
         }
 
@@ -110,13 +131,21 @@ namespace DestroyTheMountain.Player
                 engine.Stop();
                 return;
             }
+            if (keys.lKey.wasPressedThisFrame)
+            {
+                lamps = !lamps;
+                panel.Notify(lamps ? "Фары включены" : "Фары выключены");
+            }
+            if (keys.hKey.isPressed) panel.HelpUntil = Time.unscaledTime+.25f;
             float dt = Time.deltaTime;
             resetTime = keys.gKey.isPressed ? resetTime + dt : 0;
+            panel.RecallFraction = resetTime*.5f;
             if (resetTime >= 2)
             {
                 Park(home,0);
                 Bag.Park(home,0);
-                speed = fall = 0;
+                speed = fall = spin = panel.RecallFraction = 0;
+                UpdateCab();
                 resetTime = 0;
                 Seat();
                 panel.Notify("Буровая возвращена в гараж");
@@ -141,7 +170,12 @@ namespace DestroyTheMountain.Player
             engine.pitch = .45f + spin*.42f + Mathf.Abs(speed)*.019f;
             engine.volume = .13f + spin*.24f;
             if (!engine.isPlaying && engine.clip) engine.Play();
-            if (!drilling || spin < .5f || Time.time < nextCut) return;
+            if (drilling && spin >= .5f && Time.time >= nextCut) Cut();
+            UpdateCab(throttle,turn,dt);
+        }
+
+        private void Cut()
+        {
             nextCut = Time.time + .22f;
             // Cast from inside the controller so a wall close to the nose is still found.
             var origin = Body.position + Vector3.up*1.35f;
@@ -170,6 +204,8 @@ namespace DestroyTheMountain.Player
                 view.transform.localRotation = look;
                 engine.Stop();
                 panel.Driving = false;
+                spin = panel.RecallFraction = 0;
+                UpdateCab();
                 walker.enabled = true;
                 motor.enabled = true;
                 return;
@@ -180,6 +216,7 @@ namespace DestroyTheMountain.Player
         private void OnDisable()
         {
             if (engine) engine.Stop();
+            Shader.SetGlobalVector(Beam,Vector4.zero);
         }
     }
 }
