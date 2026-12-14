@@ -75,7 +75,10 @@ namespace DestroyTheMountain.Editor
                 float path = Mathf.SmoothStep(0, 1, PathDistance(x, z) - 1.8f + patch * .65f);
                 y *= Mathf.Lerp(.12f, 1, Mathf.SmoothStep(0, 1, PathDistance(x, z) / 9));
                 Color meadow = Color.Lerp(Moss, Hay, patch);
-                Color color = Color.Lerp(new Color(.48f, .32f, .15f), meadow, path);
+                float cool = Mathf.SmoothStep(0,1,(noise-.34f)*3.2f);
+                meadow = Color.Lerp(meadow,new Color(.047f,.25f,.135f),cool*.58f);
+                Color soil = Color.Lerp(new Color(.33f,.203f,.108f),new Color(.57f,.399f,.217f),patch);
+                Color color = Color.Lerp(soil, meadow, path);
                 // Excavation exposes the valley floor. Leave bare gravel within the footprint.
                 Color gravel = Color.Lerp(new Color(.145f, .103f, .09f), new Color(.31f, .23f, .17f), patch);
                 float edge = Mathf.SmoothStep(0, 1, (radius + 2 * patch - 429) / 17);
@@ -108,13 +111,13 @@ namespace DestroyTheMountain.Editor
             Vector3[] grid = ground.vertices;
             var roots = new List<Vector3>();
             var entrance = new Batch();
-            Fir(entrance, new Vector3(-9, Height(grid, -9, -462), -462), 6.8f, .29f);
-            Fir(entrance, new Vector3(-11, Height(grid, -11, -460), -460), 4.4f, .99f);
-            Fir(entrance, new Vector3(12, Height(grid, 12, -460), -460), 8.1f, .51f);
+            Fir(entrance, new Vector3(-9, Height(grid, -9, -462), -462), 6.8f, .29f,true);
+            Fir(entrance, new Vector3(-11, Height(grid, -11, -460), -460), 4.4f, .99f,true);
+            Fir(entrance, new Vector3(12, Height(grid, 12, -460), -460), 8.1f, .51f,true);
             Vector3 At(float x, float z) => new Vector3(x,Height(grid,x,z),z);
-            Grove(entrance,At(-6,-454),6.1f,.68f,true);
-            Grove(entrance,At(10,-450),5.5f,.34f,true);
-            Grove(entrance,At(-15,-449),4.3f,.17f,true);
+            TrailTree(entrance,At(-7.7f,-455),6.1f,.68f);
+            TrailTree(entrance,At(10,-450),5.5f,.34f);
+            TrailTree(entrance,At(-15,-449),4.3f,.17f);
             for (int side = -1; side <= 1; side += 2)
             for (int j = 0; j < 9; j++)
             {
@@ -127,7 +130,7 @@ namespace DestroyTheMountain.Editor
                 Cluster(entrance,At(x-side*.67f,z-.72f)+Vector3.up*.14f,.34f+phase*.56f,.29f+phase*.4f,
                     new Color(.24f,.255f,.29f),phase*6);
             }
-            Grove(entrance,At(-3.3f,-447),5.8f,.44f,true);
+            TrailTree(entrance,At(-3.3f,-447),5.8f,.44f);
             Grove(entrance,At(11,-446),1.04f,.19f,false);
             Grove(entrance,At(9.7f,-445),.74f,.79f,false);
             // Broken groups soften the foot of the distant forest.
@@ -139,6 +142,25 @@ namespace DestroyTheMountain.Editor
                 if (i%3==0) Grove(entrance,At(x,z),4+v*5,v,true);
                 else Fir(entrance,At(x,z),4+v*7,v);
             }
+            // Keep the distribution independent of the forest seed and clear of the garage.
+            var verge=new Batch();
+            for(int i=0;i<36;i++)
+            {
+                float side=i%2==0 ? 1 : -1;
+                float z=-449-i*.79f;
+                float path=1.8f*Mathf.Sin((z+471)*.115f);
+                float phase=.5f+.5f*Mathf.Sin(i*2.41f);
+                if (phase>.26f)
+                    Lupines(verge,At(path+side*(2.22f+phase*1.23f),z),phase);
+                for(int j=0;j<5;j++)
+                {
+                    float r=.042f+.092f*(1+Mathf.Sin(j*3.1f+i))*.5f;
+                    float x=path+side*(1.71f+.57f*Mathf.Cos(i*7+j*2));
+                    var pebble=At(x,z+.33f*Mathf.Sin(j*4+i));
+                    Cluster(entrance,pebble,r*1.36f,r*.54f,new Color(.35f,.254f,.174f),j+i);
+                }
+            }
+            yield return verge.Finish("Grass_lupines",true);
             yield return entrance.Finish("Firs_trail");
             for (int z = -Edge*Step; z < Edge*Step; z += Tile)
             for (int x = -Edge*Step; x < Edge*Step; x += Tile)
@@ -211,6 +233,80 @@ namespace DestroyTheMountain.Editor
             int top = batch.Vertex(center + Vector3.up*height, tint*1.35f);
             for (int i = 0; i < count; i++)
                 batch.Triangle(top-count+i,top,top-count+(i+1)%count);
+        }
+
+        // Detailed trees are limited to the approaches visible from the path.
+        private static void TrailTree(Batch batch,Vector3 root,float size,float phase)
+        {
+            var bark=new Color(.159f,.067f,.036f);
+            var shade=new Color(.023f,.145f,.086f);
+            var sun=Color.Lerp(new Color(.29f,.51f,.085f),new Color(.82f,.42f,.043f),phase*phase);
+            Vector3 fork=root+new Vector3(.033f,.37f,-.015f)*size;
+            Ring(batch,root-Vector3.up*.27f,size*.064f,bark,0,false);
+            Ring(batch,root+Vector3.up*(size*.109f),size*.044f,bark,.13f,true);
+            Ring(batch,fork,size*.035f,bark,.27f,true);
+            Ring(batch,root+Vector3.up*(size*.78f),size*.014f,bark,.32f,true);
+            for (int i=0;i<7;i++)
+            {
+                float a=phase*6+i*2.4f;
+                var dir=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+                var side=new Vector3(-dir.z,0,dir.x);
+                float rise=i/6f;
+                var crown=root+(dir*(.302f-.28f*rise)+Vector3.up*(.576f+.363f*rise))*size;
+                var elbow=fork+(dir*.14f+Vector3.up*(.042f+.29f*rise))*size;
+                var branch=fork+Vector3.up*(rise*size*.14f);
+                Ring(batch,branch,.024f*size,bark,a,false);
+                Ring(batch,elbow,.017f*size,bark,a,true);
+                Ring(batch,crown,.009f*size,bark,a,true);
+                float width=size*(.181f+.036f*Mathf.Cos(3*a));
+                var leaf=Color.Lerp(shade,sun,.18f+.66f*rise);
+                Cluster(batch,crown,width*1.16f,width*.76f,leaf,a);
+                for (int j=0;j<5;j++)
+                {
+                    float b=j*2.4f+a;
+                    var offset=side*Mathf.Sin(b)+dir*Mathf.Cos(b);
+                    float d=.53f+.12f*Mathf.Cos(2*b);
+                    var center=crown+(offset*.83f+Vector3.up*(.13f+.34f*Mathf.Sin(3*b)))*width;
+                    Cluster(batch,center,width*d,width*d*.82f,Color.Lerp(leaf,sun,.17f+.17f*Mathf.Sin(3*b)),b);
+                }
+            }
+        }
+
+        // Two-sided wind mesh. Each raceme tapers from deep blue to pale violet.
+        private static void Lupines(Batch batch,Vector3 p,float phase)
+        {
+            for(int j=0;j<5;j++)
+            {
+                float angle=j*2.4f+phase*6;
+                var dir=new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle));
+                var side=new Vector3(-dir.z,0,dir.x);
+                var foot=p+dir*(j*.099f)-Vector3.up*.043f;
+                float height=.83f+.21f*Mathf.Sin(angle);
+                var top=foot+Vector3.up*height+dir*.114f;
+                int stem=batch.Vertex(foot-side*.016f,new Color(.022f,.11f,.058f,0));
+                batch.Vertex(foot+side*.016f,new Color(.022f,.11f,.058f,0));
+                batch.Vertex(top,new Color(.34f,.46f,.077f,1));
+                batch.Triangle(stem,stem+1,stem+2);
+                for(int k=0;k<16;k++)
+                {
+                    float t=k/16f;
+                    float a=angle+k*2.4f;
+                    var outwards=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+                    var cross=new Vector3(-outwards.z,0,outwards.x);
+                    var basePoint=foot+(top-foot)*(.55f+.45f*t);
+                    float r=.087f-.045f*t;
+                    var tint=Color.Lerp(new Color(.119f,.058f,.57f,.55f),new Color(.8f,.59f,1,1),t);
+                    int n=batch.Vertex(basePoint,tint);
+                    var rim=basePoint+outwards*r*.77f+Vector3.up*.042f;
+                    batch.Vertex(rim-cross*r*.55f,tint);
+                    batch.Vertex(rim+cross*r*.55f,tint);
+                    tint.r+=.17f;
+                    tint.g+=.14f;
+                    batch.Vertex(rim+Vector3.up*.049f-outwards*.014f,tint);
+                    batch.Triangle(n,n+1,n+2);
+                    batch.Triangle(n+2,n+1,n+3);
+                }
+            }
         }
 
         private static void Grove(Batch batch, Vector3 p, float size, float phase, bool tree)
@@ -331,7 +427,7 @@ namespace DestroyTheMountain.Editor
             }
         }
 
-        private static void Fir(Batch batch, Vector3 p, float size, float variation)
+        private static void Fir(Batch batch, Vector3 p, float size, float variation, bool detailed=false)
         {
             Color bark = new Color(.135f, .067f, .038f);
             Ring(batch, p - Vector3.up * .52f, size * .028f, bark, 0, false);
@@ -343,6 +439,19 @@ namespace DestroyTheMountain.Editor
                 float angle = variation * 6 + i * .83f;
                 float radius = size * (.22f - i * .035f);
                 var center = p + new Vector3(.016f * Mathf.Sin(angle), .19f + i * .158f, .012f * i) * size;
+                if (detailed)
+                {
+                    for(int j=0;j<9;j++)
+                    {
+                        float a=angle+j*(2*Mathf.PI/9);
+                        var dir=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+                        var tip=center+dir*(radius*(1.07f+.19f*Mathf.Sin(3*a)));
+                        var baseTint=leaf*(.61f+.075f*i+.125f*Mathf.Sin(5*a));
+                        Ring(batch,tip-Vector3.up*(radius*.085f),radius*.05f,baseTint*.62f,a,false);
+                        Ring(batch,tip-dir*(radius*.31f)+Vector3.up*(radius*.096f),radius*.375f,baseTint,a,true);
+                        Ring(batch,tip-dir*(radius*.68f)+Vector3.up*(radius*.64f),radius*.118f,baseTint*1.6f,a,true);
+                    }
+                }
                 Ring(batch, center, radius * .28f, leaf * .42f, angle, false);
                 Ring(batch, center + Vector3.up * (.03f * size), radius, leaf * (.6f + .09f * i), angle, true);
                 Ring(batch, center + Vector3.up * (.17f * size), radius * .57f, leaf * (1 + .12f * i), angle, true);

@@ -151,3 +151,10 @@ The host should validate reach and tool cooldown, assign a sequence number and b
 - [x] Added an original synthesized mono fracture layer and included it in Test hand tools. Recorded [offline previews](previews/README.md) with approximate physics, lighting and audio.
 - [x] Temporary .NET tests ran the emission and queue logic with substitute APIs across three tiers and four surface normals. Verified burst counts, delay, one-shot delivery, four pending wakes and expiry. Checked C# 9 syntax in 30 files.
 - [ ] In Unity run Test hand tools, then drill while driving and with both autonomous drills active. Check near-camera visibility, sound levels, particle saturation and frame cost. Particles use gravity and initial floor deflection without mesh collisions.
+
+## Alpine trail and exposed strata
+
+- [x] Added four branching broadleaf trees, detailed boughs on three nearby firs, a wind-weighted lupine patch and gravel along the trail. Kept the distant vegetation generator and tree placement seed. Moved one tree to reveal the parked crawler from spawn.
+- [x] Added cliff runoff and sediment bands, cooler meadow shadows, foothill haze and more snow coverage. Kept the mining field, collider positions and DTM4 save format.
+- [x] Temporary .NET harness with substitute APIs generated 232 vegetation batches and 660,180 triangles, up from 231 and 634,929. Checked winding on the ground, nonzero triangle area and clearance from the excavation. Compared all 320,000 ground triangles with the previous offline mesh and verified two unique triangles per cell. C# 9 syntax checked across 30 files. See [offline views](previews/README.md).
+- [ ] Regenerate in Unity, run Test valley geometry, inspect the Strata shader at different distances and profile wind animation and frame cost on Windows.

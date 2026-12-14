@@ -13,7 +13,7 @@ Controls include WASD move, mouse look, Shift sprint, Space jump, left mouse but
 
 ## Trailhead scenery
 
-Regenerate the prototype scene once to see the new meadow, broadleaf trees, boulders and open shop display. The tool bar alone works in existing station scenes. Ground and shop retain mesh collision. Decorative plants and stones are visual only and grouped by tile. Grass vertex alpha controls wind from fixed roots through flexible midpoints to tips. Use **Test valley geometry** to check the baked data. Check grass movement, soft shadows and frame time in Unity with the active URP quality settings.
+Regenerate the prototype scene once to bake the layered trees, wind-driven lupines and gravel along the [trail to the station](docs/previews/README.md). The Strata shader adds weathering, sediment bands and a lower snow line without changing the saved density field. The tool bar alone works in existing station scenes. Ground and shop retain mesh collision. Decorative plants and stones are visual only and grouped by tile. Grass vertex alpha controls wind from fixed roots through flexible midpoints to tips. Use **Test valley geometry** to check the baked data. Check grass movement, soft shadows and frame time in Unity with the active URP quality settings.
 
 ## Hand tools
 

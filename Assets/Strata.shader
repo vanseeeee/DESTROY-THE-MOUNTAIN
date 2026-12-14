@@ -105,9 +105,18 @@ Shader "Mountain/Strata"
                 float terraces = Noise(float2(p.x*.095-p.z*.073,p.y*.46)+.34*flecks);
                 float weather = smoothstep(.47,.68,terraces+.13*(fine-.5));
                 stone *= lerp(half3(.81,.85,.94),half3(1.13,1.065,.97),weather);
+                // Broad sediment bands remain legible across the valley. The runoff
+                // pattern stretches vertically and fades out on flatter shelves.
+                float cliff = 1-smoothstep(.42,.83,n.y);
+                float course = sin((p.y+.13*p.x-.07*p.z+8*seams)*.224);
+                float chalk = smoothstep(.62,.95,course)*smoothstep(.24,.56,seams);
+                float runoff = Noise(p.xz*.074+p.y*float2(.004,-.003)+.09*seams);
+                float wet = cliff*(1-smoothstep(.25,.55,runoff));
+                stone = lerp(stone,half3(.093,.116,.169),wet*.73);
+                stone = lerp(stone,half3(.54,.399,.28),chalk*(1-wet)*.47);
                 float turf = smoothstep(.67,.89,n.y+.29*(flecks-.5)) * (1-smoothstep(40,147,level));
-                half3 color = lerp(stone,lerp(half3(.095,.185,.05),half3(.27,.365,.086),seams),turf);
-                float snow = smoothstep(328,405,p.y + 71*(seams-.5) + 32*(flecks-.5)) * smoothstep(.24,.62,n.y);
+                half3 color = lerp(stone,lerp(half3(.036,.142,.094),half3(.255,.382,.078),seams),turf);
+                float snow = smoothstep(294,376,p.y + 71*(seams-.5) + 32*(flecks-.5)) * smoothstep(.24,.62,n.y);
                 color = lerp(color,half3(.77,.85,.94),snow);
                 // Exposed rock keeps its world-space veins as the cavity widens.
                 float band = abs(sin(1.45*p.y + .32*p.x - .43*p.z + 1.7*flecks + .24*fine));
@@ -139,6 +148,8 @@ Shader "Mountain/Strata"
                 half incidence = saturate(dot(n,toEye/max(.01,range)));
                 lit += color * CrawlerLight(p,n);
                 lit += color * half3(.88,.81,.70) * lamp * (.22+.78*incidence) * i.rock.a;
+                float haze = smoothstep(85,410,range)*(1-smoothstep(42,255,p.y));
+                lit = lerp(lit,half3(.42,.56,.73),haze*.24*(1-saturate(i.rock.a)));
                 return half4(MixFog(lit,i.fog),1);
             }
             ENDHLSL
