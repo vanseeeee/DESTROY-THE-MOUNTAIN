@@ -176,18 +176,8 @@ namespace DestroyTheMountain.Player
         private void OnGUI()
         {
             if (Cursor.lockState != CursorLockMode.Locked || Event.current.type != EventType.Repaint) return;
-            float x=Screen.width*.5f, y=Screen.height*.5f;
-            Color previous=GUI.color;
             if (!panel || (!panel.Driving && !panel.AimedOre.HasValue))
-            {
-                GUI.color=new Color(0,0,0,.65f);
-                GUI.DrawTexture(new Rect(x-7,y-2,14,4),Texture2D.whiteTexture);
-                GUI.DrawTexture(new Rect(x-2,y-7,4,14),Texture2D.whiteTexture);
-                GUI.color=Color.white;
-                GUI.DrawTexture(new Rect(x-6,y-1,12,2),Texture2D.whiteTexture);
-                GUI.DrawTexture(new Rect(x-1,y-6,2,12),Texture2D.whiteTexture);
-                GUI.color=previous;
-            }
+                MiningPanel.DrawReticle();
             if (!progressSource || progressSource.InitialSamples <= 0) return;
             if (displayedSamples != progressSource.RemovedSamples)
             {

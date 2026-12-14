@@ -31,6 +31,12 @@ Press Esc on foot or while driving to pause. Настройки adjusts volume, 
 
 Regenerate the prototype scene once to bake the layered trees, wind-driven lupines and gravel along the [trail to the station](docs/previews/README.md). The Strata shader adds weathering, sediment bands and a lower snow line without changing the saved density field. The tool bar alone works in existing station scenes. Ground and shop retain mesh collision. Decorative plants and stones are visual only and grouped by tile. Grass vertex alpha controls wind from fixed roots through flexible midpoints to tips. Use **Test valley geometry** to check the baked data. Check grass movement, soft shadows and frame time in Unity with the active URP quality settings.
 
+## игровой интерфейс
+
+числа под иконками соответствуют клавишам 1–6. на каждом купленном инструменте видны десять делений. первые пять заполняются голубым и открывают покупку следующей модели, ещё пять отмечены персиковым. справа сверху виден объём добычи в м³ и доля разобранной горы. при удержании G в полёте шкала заряда временно показывает время до возврата.
+
+[посмотреть интерфейс пешком и в технике](docs/previews/README.md#игровой-интерфейс)
+
 ## фонарь и освещение
 
 **L** включает налобный фонарь пешком и на скайлифте. он следует за прицелом и плавно гаснет на расстоянии до 28 м. в буровой эта клавиша переключает фары. после выхода из кабины фонарь возвращается в прежнее состояние. в начале сеанса он выключен. индикатор находится под плашкой добычи.

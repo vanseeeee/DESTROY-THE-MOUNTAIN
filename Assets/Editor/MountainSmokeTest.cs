@@ -105,7 +105,8 @@ namespace DestroyTheMountain.Editor
                 if (!shader || !shader.isSupported || ShaderUtil.ShaderHasError(shader))
                     throw new Exception($"Missing or invalid shader {name}.");
             }
-            foreach (string plate in new[] { "Station/Survey", "Station/Margin", "Station/Scope" })
+            foreach (string plate in new[] { "Station/Survey", "Station/Margin", "Station/Scope",
+                "Station/Field", "Station/Ribbon", "Station/Console", "Station/Reticle" })
                 if (!Resources.Load<Texture2D>(plate)) throw new Exception($"Missing UI texture {plate}.");
             foreach (string atlas in new[] { "Station/Upgrades", "Station/Inventory", "Station/Coin" })
             {
