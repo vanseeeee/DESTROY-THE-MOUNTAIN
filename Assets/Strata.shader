@@ -16,6 +16,7 @@ Shader "Mountain/Strata"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "CrawlerLight.hlsl"
+            #include "Headlamp.hlsl"
             #include "ValleySun.hlsl"
 
             struct Varyings
@@ -63,9 +64,10 @@ Shader "Mountain/Strata"
                 half3 n = normalize(i.normal);
                 float3 toEye = _WorldSpaceCameraPos-p;
                 float range = length(toEye);
-                float lamp = 1-smoothstep(1,11,range);
+                half3 beam = Headlamp(p,n);
                 if (i.facet.x > .5)
                 {
+                    float lamp = .55*(1-smoothstep(1,11,range)) + .38*beam.g;
                     float3 view = toEye / max(.01,range);
                     half facing = saturate(dot(n,view));
                     half gem = i.facet.y;
@@ -92,8 +94,8 @@ Shader "Mountain/Strata"
                 float fine = Noise((p.xy + p.z*float2(.7,.44))*2.4);
                 float level = p.y + p.x*.17 + 32*seams + 3*flecks;
                 float beds = smoothstep(-.4,.45,sin(level*.26 + 2*sin(level*.076)));
-                half3 stone = lerp(half3(.215,.169,.153),half3(.31,.235,.19),beds*.52 + .48*seams);
-                stone = lerp(stone,half3(.205,.215,.255),smoothstep(80,360,level)*.85);
+                half3 stone = lerp(half3(.245,.179,.157),half3(.36,.265,.196),beds*.52 + .48*seams);
+                stone = lerp(stone,half3(.226,.249,.307),smoothstep(80,360,level)*.85);
                 float fault = abs(Noise(float2(p.x*.23+p.z*.17,p.y*.076) + .17*flecks + .032*fine)-.5);
                 float split = 1-smoothstep(.002,.016 + fwidth(fault),fault);
                 stone *= (.78 + .29*flecks + .15*fine) * (1-.32*split*(1-smoothstep(12,65,range)));
@@ -115,7 +117,7 @@ Shader "Mountain/Strata"
                 stone = lerp(stone,half3(.093,.116,.169),wet*.73);
                 stone = lerp(stone,half3(.54,.399,.28),chalk*(1-wet)*.47);
                 float turf = smoothstep(.67,.89,n.y+.29*(flecks-.5)) * (1-smoothstep(40,147,level));
-                half3 color = lerp(stone,lerp(half3(.036,.142,.094),half3(.255,.382,.078),seams),turf);
+                half3 color = lerp(stone,lerp(half3(.046,.182,.098),half3(.274,.438,.104),seams),turf);
                 float snow = smoothstep(294,376,p.y + 71*(seams-.5) + 32*(flecks-.5)) * smoothstep(.24,.62,n.y);
                 color = lerp(color,half3(.77,.85,.94),snow);
                 // Exposed rock keeps its world-space veins as the cavity widens.
@@ -143,13 +145,13 @@ Shader "Mountain/Strata"
                 float3 gradient=(ddx(h)*tx + ddy(h)*ty)*sign(det)/max(1e-7,abs(det));
                 n=normalize(n-gradient*min(1.0,.48/max(.001,length(gradient))));
                 Light sun = GetMainLight(TransformWorldToShadowCoord(p));
-                half3 ambient = lerp(half3(.19,.16,.18),half3(.49,.57,.72),n.y*.5+.5);
-                half3 lit = color * (ambient + sun.color * saturate(dot(n,sun.direction)) * sun.shadowAttenuation*SunBreaks(p));
-                half incidence = saturate(dot(n,toEye/max(.01,range)));
-                lit += color * CrawlerLight(p,n);
-                lit += color * half3(.88,.81,.70) * lamp * (.22+.78*incidence) * i.rock.a;
+                half3 ambient = lerp(half3(.24,.22,.28),half3(.54,.63,.79),n.y*.5+.5);
+                half3 daylight = ambient + sun.color * saturate(dot(n,sun.direction)) * sun.shadowAttenuation*SunBreaks(p);
+                // Fresh cuts receive less skylight, especially under overhangs.
+                half cavity = smoothstep(.08,.95,i.rock.a) * (1-smoothstep(.18,.88,n.y));
+                half3 lit = color * (lerp(daylight,ambient*.58,cavity) + CrawlerLight(p,n) + beam);
                 float haze = smoothstep(85,410,range)*(1-smoothstep(42,255,p.y));
-                lit = lerp(lit,half3(.42,.56,.73),haze*.24*(1-saturate(i.rock.a)));
+                lit = lerp(lit,half3(.42,.56,.73),haze*.16*(1-saturate(i.rock.a)));
                 return half4(MixFog(lit,i.fog),1);
             }
             ENDHLSL

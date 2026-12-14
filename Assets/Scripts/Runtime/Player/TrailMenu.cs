@@ -19,11 +19,11 @@ namespace DestroyTheMountain.Player
         private Vector3 eyes;
         private Quaternion look;
         private GUIStyle label, thumb;
-        private Texture2D shade;
-        private static readonly Color Ink = new Color(.038f,.103f,.116f);
-        private static readonly Color Mint = new Color(.49f,.95f,.77f);
+        private Texture2D shade, margin;
+        private static readonly Color Ink = new Color(.09f,.106f,.2f);
+        private static readonly Color Ice = new Color(.60f,.815f,1);
         private static readonly Color Gold = new Color(1,.76f,.26f);
-        private static readonly Color Soft = new Color(.78f,.87f,.88f);
+        private static readonly Color Soft = new Color(.80f,.835f,.97f);
 
         private void Start()
         {
@@ -40,10 +40,11 @@ namespace DestroyTheMountain.Player
             fov=Mathf.Clamp(PlayerPrefs.GetFloat("dtm.fov",view.fieldOfView),55,95);
             orbit=PlayerPrefs.GetInt("dtm.orbit",1)!=0;
             Apply();
+            margin=Resources.Load<Texture2D>("Station/Margin");
             shade=new Texture2D(128,1,TextureFormat.RGBA32,false);
             shade.wrapMode=TextureWrapMode.Clamp;
             for (int i=0;i<128;i++)
-                shade.SetPixel(i,0,new Color(.016f,.055f,.078f,.94f*(1-Mathf.SmoothStep(0,1,i/127f))));
+                shade.SetPixel(i,0,new Color(.065f,.085f,.195f,.94f*(1-Mathf.SmoothStep(0,1,i/127f))));
             shade.Apply(false,true);
             Show();
             Panorama();
@@ -162,8 +163,8 @@ namespace DestroyTheMountain.Player
         {
             var rect=new Rect(x,y,356,57);
             bool hover=rect.Contains(Event.current.mousePosition);
-            Box(rect,primary ? (hover ? Color.white : Mint) :
-                new Color(.08f,.16f,.19f,hover ? .98f : .85f),13);
+            Box(rect,primary ? (hover ? new Color(.75f,.89f,1) : Ice) :
+                new Color(.16f,.195f,.35f,hover ? .98f : .85f),13);
             Text(new Rect(x+22,y,240,57),title,20,primary ? Ink : Color.white,true);
             if (hint!=null) Text(new Rect(x+225,y,110,57),hint,13,primary ? Ink : Soft,true,TextAnchor.MiddleRight);
             return GUI.Button(rect,GUIContent.none,GUIStyle.none);
@@ -172,12 +173,12 @@ namespace DestroyTheMountain.Player
         private float Slider(float x,float y,string title,float value,float min,float max,string display)
         {
             Text(new Rect(x,y,275,29),title,18,Color.white,true);
-            Text(new Rect(x+275,y,81,29),display,17,Mint,true,TextAnchor.MiddleRight);
+            Text(new Rect(x+275,y,81,29),display,17,Ice,true,TextAnchor.MiddleRight);
             var track=new Rect(x,y+33,356,26);
             float next=GUI.HorizontalSlider(track,value,min,max,GUIStyle.none,thumb);
             float width=(next-min)/(max-min)*340;
-            Box(new Rect(x+8,y+43,340,6),new Color(.25f,.36f,.38f),3);
-            Box(new Rect(x+8,y+43,width,6),Mint,3);
+            Box(new Rect(x+8,y+43,340,6),new Color(.31f,.365f,.56f),3);
+            Box(new Rect(x+8,y+43,width,6),Ice,3);
             Box(new Rect(x+width,y+38,16,16),Color.white,8);
             return next;
         }
@@ -207,19 +208,31 @@ namespace DestroyTheMountain.Player
             GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
             float w=Screen.width/scale,h=Screen.height/scale;
             float x=Mathf.Min(w*.077f,120),y=(h-516)*.5f;
-            if (playing) Box(new Rect(0,0,w,h),new Color(0,.04f,.05f,.39f));
+            if (playing) Box(new Rect(0,0,w,h),new Color(.04f,.05f,.145f,.39f));
             GUI.DrawTexture(new Rect(0,0,Mathf.Max(845,w*.66f),h),shade);
+            if (margin) GUI.DrawTextureWithTexCoords(new Rect(0,0,240,h),margin,new Rect(0,0,1,1));
+            for (int side=0;side<2;side++)
+            {
+                float edge=side==0 ? 28 : w-31;
+                float left=side==0 ? 28 : w-95;
+                Box(new Rect(left,29,67,3),Ice,1);
+                Box(new Rect(left,h-32,67,3),Ice,1);
+                Box(new Rect(edge,29,3,47),Ice,1);
+                Box(new Rect(edge,h-76,3,47),Ice,1);
+                for (int i=0;i<5;i++)
+                    Box(new Rect(edge-1,h*.5f-31+i*14,5,7),i==2 ? Gold : Soft,2);
+            }
             if (settings) Options(x,y+25);
             else
             {
-                Box(new Rect(x,y+10,32,4),Mint,2);
-                Text(new Rect(x+44,y,320,24),"DESTROY THE MOUNTAIN",15,Mint,true);
+                Box(new Rect(x,y+10,32,4),Ice,2);
+                Text(new Rect(x+44,y,320,24),"DESTROY THE MOUNTAIN",15,Ice,true);
                 Text(new Rect(x-4,y+32,460,99),"СНЕСИ",84,Color.white,true);
                 Text(new Rect(x-4,y+113,460,99),"ГОРУ",84,Gold,true);
                 Text(new Rect(x,y+212,445,32),playing ? "Пауза" : save.MenuStatus,16,Color.white,true);
                 if (Button(x,y+265,playing || save.HasWorld ? "Продолжить" : "Играть",true,"ENTER")) resume=true;
                 var coop=new Rect(x,y+334,356,57);
-                Box(coop,new Color(.06f,.13f,.15f,.67f),13);
+                Box(coop,new Color(.12f,.145f,.27f,.67f),13);
                 Text(new Rect(x+22,coop.y,148,57),"Кооператив",20,Soft,true);
                 Text(new Rect(x+172,coop.y,163,57),"В РАЗРАБОТКЕ",13,Gold,true,TextAnchor.MiddleRight);
                 if (Button(x,y+403,"Настройки")) settings=true;

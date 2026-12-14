@@ -44,7 +44,7 @@ Shader "Mountain/Summer Sky"
             half4 Frag(Varyings i) : SV_Target
             {
                 float3 d = normalize(i.direction);
-                float3 sky = lerp(unity_FogColor.rgb, float3(.063,.32,.72), smoothstep(-.1,.78,d.y));
+                float3 sky = lerp(unity_FogColor.rgb, float3(.077,.363,.765), smoothstep(-.1,.78,d.y));
                 float glow = saturate(dot(d,_MainLightPosition.xyz));
                 sky += float3(1,.82,.53) * (.44*pow(glow,20) + 2*smoothstep(.9985,.999,glow));
                 float haze=pow(1-saturate(d.y*2.9),4);
@@ -56,7 +56,7 @@ Shader "Mountain/Summer Sky"
                 float mass = Noise(uv);
                 float field = mass*.64 + Noise(uv*2.3)*.26 + Noise(uv*5.2)*.10;
                 float cloud = smoothstep(.54,.6,field) * smoothstep(.04,.31,d.y);
-                float3 vapor = lerp(float3(.48,.65,.85), float3(1,.974,.88), smoothstep(.58,.71,field));
+                float3 vapor = lerp(float3(.57,.708,.89), float3(1,.965,.865), smoothstep(.58,.71,field));
                 float sunward = Noise(uv + .21*_MainLightPosition.xz);
                 float silver = saturate((mass-sunward)*4) * (1-smoothstep(.58,.73,field));
                 vapor += float3(1,.82,.59)*silver*.36;

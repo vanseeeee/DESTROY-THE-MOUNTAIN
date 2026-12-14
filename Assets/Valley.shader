@@ -14,6 +14,7 @@ Shader "Mountain/Valley"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "CrawlerLight.hlsl"
+            #include "Headlamp.hlsl"
             #include "ValleySun.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
@@ -63,14 +64,15 @@ Shader "Mountain/Valley"
             {
                 half3 n = normalize(i.normal);
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
-                half3 indirect = lerp(half3(.24,.21,.23),half3(.48,.57,.72),n.y*.5+.5);
+                half3 indirect = lerp(half3(.30,.28,.35),half3(.55,.64,.78),n.y*.5+.5);
                 half3 direct = sun.color * saturate(dot(n,sun.direction)) * sun.shadowAttenuation*SunBreaks(i.world);
                 float3 eye=normalize(_WorldSpaceCameraPos-i.world);
                 half grazing=pow(saturate(1-abs(dot(eye,n))),3);
                 half leaf=saturate((i.tint.g-i.tint.r)*6);
                 indirect+=leaf*grazing*half3(.16,.18,.08);
                 if (_Wind>0) indirect+=half3(.42,.29,.12)*pow(saturate(dot(-eye,sun.direction)),4);
-                half3 lit=i.tint * (indirect + direct + CrawlerLight(i.world,n));
+                half3 albedo = i.tint * lerp(half3(1,1,1),half3(1.09,1.14,1.04),leaf);
+                half3 lit=albedo * (indirect + direct + CrawlerLight(i.world,n) + Headlamp(i.world,n));
                 if (_Metal>0)
                 {
                     half shine=saturate(dot(n,normalize(sun.direction+eye)));

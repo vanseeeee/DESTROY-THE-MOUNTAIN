@@ -99,6 +99,14 @@ namespace DestroyTheMountain.Editor
         public static void CheckTrade()
         {
             if (!Application.isPlaying) throw new InvalidOperationException("Enter Play Mode first.");
+            foreach (string name in new[] { "Mountain/Strata", "Mountain/Valley", "Mountain/Summer Sky" })
+            {
+                var shader = Shader.Find(name);
+                if (!shader || !shader.isSupported || ShaderUtil.ShaderHasError(shader))
+                    throw new Exception($"Missing or invalid shader {name}.");
+            }
+            foreach (string plate in new[] { "Station/Survey", "Station/Margin", "Station/Scope" })
+                if (!Resources.Load<Texture2D>(plate)) throw new Exception($"Missing UI texture {plate}.");
             foreach (string atlas in new[] { "Station/Upgrades", "Station/Inventory", "Station/Coin" })
             {
                 var texture = Resources.Load<Texture2D>(atlas);
