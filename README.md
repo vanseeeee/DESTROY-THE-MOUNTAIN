@@ -64,7 +64,10 @@ Generate a new scene once with **Tools > Destroy the Mountain > Create Prototype
 | --- | --- |
 | F near the chassis | Board or dismount. Leave space on either side or behind the crawler. |
 | W / S and A / D | Drive and steer. Mouse movement looks around the cab. |
-| Hold left mouse | Spin up the cutter and drill straight ahead. Steering controls drilling direction. |
+| Space | Brake in the cab |
+| 1 / 2 / 3 in cab | Mechanical cutter / laser at 0.1% removed / annihilator at 1% |
+| Hold left mouse | Drill straight ahead or aim a powered module with the camera at rock within 32 m |
+| Q on foot | With crawler unlocked, aim at rock within 18 m to launch one of two automatic drills |
 | L | Toggle forward work lights. They follow the chassis while looking around. |
 | Hold H | Show driving controls after the six-second hint disappears. |
 | Hold G for two seconds in the seat | Return with the crawler to the garage if stuck. |
@@ -72,7 +75,9 @@ Generate a new scene once with **Tools > Destroy the Mountain > Create Prototype
 
 Regenerate an older crawler scene once to install the new cockpit. The center display reads horizontal speed in km/h. The left needle tracks cutter spin and the right needle tracks backpack fill. The track levers show driver input. Holding G shows the return countdown above the windshield.
 
-The cutter feeds 11 m radius operations through the same inventory, automatic sale and excavation journal as hand tools. The capsule controller approximates the chassis. The visual nose can overlap rock. Track links are static. Multiplayer vehicle control is pending.
+The cutter feeds 11 m radius operations through the same inventory, automatic sale and excavation journal as hand tools. The capsule controller approximates the chassis. The visual nose can overlap rock. Both tracks animate in one mesh. Four ground probes tilt the visual frame. Multiplayer vehicle control is pending.
+
+Regenerate once to install the spiral cutter, moving belts, interchangeable modules and automatic drills. The laser makes 13 m cuts every 0.32 s and the annihilator makes 26 m cuts every 1.65 s. Automatic drills run up to 16 cuts along the launch direction and stop after three consecutive misses. DTM4 retains the resulting cuts and earnings. The selected module and jobs in flight reset on load.
 
 Run **Test crawler geometry** and **Test hand tools** from the project menu. In Play Mode check boarding, the garage exit, drilling against a slope, full-pack payout and dismounting in a confined space. Save, relaunch and check the parked position, then recall it from the garage.
 
@@ -88,7 +93,7 @@ To check the round trip, dig a tunnel, note the volume, press F5, then stop and 
 - Density-field terrain is split into chunks; each dig changes local samples and regenerates nearby surface meshes and mesh colliders.
 - Surface nets extract shared vertices from a 1008 × 612 × 1008 m field. The initial height map is sampled at 1.5 m intervals. Signed 24³ pages store local changes, including caves and overhangs.
 - Dig commands use world-space center and radius, enabling later authoritative host replay. Local implementation only; **networking is not included**.
-- Three handheld tools and a piloted crawler use the same local mining and save path. Autonomous mining remains open. Completion time is not balanced. The initial surface is baked when the editor creates the scene. Chunk object creation, save replay, dig updates and collider cooking still run on the main thread.
+- Three handheld tools and a piloted crawler use the same local mining and save path. Two automatic drills can also mine locally. Completion time is not balanced. The initial surface is baked when the editor creates the scene. Chunk object creation, save replay, dig updates and collider cooking still run on the main thread.
 
 ## Status
 See `docs/PROGRESS.md` for implementation state and known limitations.

@@ -32,8 +32,8 @@ namespace DestroyTheMountain.Editor
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogDensity = .00112f;
             RenderSettings.skybox = MakeMaterial("SummerSky", "Mountain/Summer Sky", Color.white);
-            sun.intensity = 1.6f;
-            sun.color = new Color(1f, .91f, .76f);
+            sun.intensity = 1.46f;
+            sun.color = new Color(1f, .925f, .804f);
             lightObject.transform.rotation = Quaternion.Euler(42f, -35f, 0f);
             RenderSettings.sun = sun;
             RenderSettings.ambientMode = AmbientMode.Flat;
@@ -103,9 +103,20 @@ namespace DestroyTheMountain.Editor
             var home = new Vector3(-10,0,-440);
             var bay = Part(new RigBuilder().Garage(),null,home);
             bay.AddComponent<MeshCollider>().sharedMesh = bay.GetComponent<MeshFilter>().sharedMesh;
-            var crawler = Part(new RigBuilder().Chassis(),null,home);
-            var rotor = Part(new RigBuilder().Rotor(),crawler.transform,new Vector3(0,1.25f,2.25f));
-            var dash = Part(new RigBuilder().Console(),crawler.transform,new Vector3(0,2.14f,.84f));
+            var crawler = new GameObject("Crawler");
+            crawler.transform.position=home;
+            var frame = Part(new RigBuilder().Chassis(),crawler.transform,Vector3.zero);
+            var belts = Part(new RigBuilder().Belts(),frame.transform,Vector3.zero);
+            var gear = new SerializedObject(crawler.AddComponent<CrawlerRunningGear>());
+            gear.FindProperty("carriage").objectReferenceValue=frame.transform;
+            gear.FindProperty("belts").objectReferenceValue=belts.GetComponent<MeshFilter>();
+            gear.ApplyModifiedPropertiesWithoutUndo();
+            var rotor = Part(new RigBuilder().Rotor(),frame.transform,new Vector3(0,1.25f,2.25f));
+            var cutter=MakeMaterial("Cutter","Mountain/Valley",Color.white);
+            cutter.SetFloat("_Metal",1);
+            EditorUtility.SetDirty(cutter);
+            rotor.GetComponent<MeshRenderer>().sharedMaterial=cutter;
+            var dash = Part(new RigBuilder().Console(),frame.transform,new Vector3(0,2.14f,.84f));
             dash.transform.localRotation = Quaternion.Euler(24,0,0);
             var cab = new SerializedObject(crawler.AddComponent<CrawlerCab>());
             var clusterMesh = dash.GetComponent<MeshFilter>().sharedMesh;
@@ -119,7 +130,7 @@ namespace DestroyTheMountain.Editor
             }
             for (int s=-1;s<=1;s+=2)
             {
-                var stick = Part(new RigBuilder().Stick(),crawler.transform,new Vector3(s*.49f,2,.302f));
+                var stick = Part(new RigBuilder().Stick(),frame.transform,new Vector3(s*.49f,2,.302f));
                 var needle = Part(new RigBuilder().Pointer(),dash.transform,new Vector3(s*.327f,0,-.062f));
                 needle.transform.localRotation = Quaternion.Euler(0,0,210);
                 var number = new GameObject(s<0 ? "Tens" : "Units");
@@ -135,6 +146,25 @@ namespace DestroyTheMountain.Editor
             cab.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(clusterMesh);
             AssetDatabase.SaveAssetIfDirty(clusterMesh);
+            var industry = new SerializedObject(player.AddComponent<IndustrialTools>());
+            var pods = industry.FindProperty("moles");
+            pods.arraySize=2;
+            for (int i=0;i<2;i++)
+            {
+                var head=Part(new RigBuilder().Emitter(i==1),frame.transform,rotor.transform.localPosition);
+                head.SetActive(false);
+                industry.FindProperty(i==0 ? "laser" : "array").objectReferenceValue=head.transform;
+                var pod=Part(new RigBuilder().Drone(),null,home);
+                var bit=Object.Instantiate(rotor,pod.transform,false);
+                bit.transform.localPosition=Vector3.forward*.14f;
+                bit.transform.localScale=Vector3.one*.64f;
+                pod.SetActive(false);
+                pods.GetArrayElementAtIndex(i).objectReferenceValue=pod.transform;
+            }
+            industry.FindProperty("mountain").objectReferenceValue=mountain;
+            industry.FindProperty("view").objectReferenceValue=camera;
+            industry.FindProperty("rotor").objectReferenceValue=rotor.transform;
+            industry.ApplyModifiedPropertiesWithoutUndo();
             var drive = crawler.AddComponent<CharacterController>();
             drive.height = 3.4f;
             drive.center = Vector3.up*1.7f;

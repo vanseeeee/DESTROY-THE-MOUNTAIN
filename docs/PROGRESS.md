@@ -123,3 +123,12 @@ The host should validate reach and tool cooldown, assign a sequence number and b
 - [x] Work lights follow the chassis in the terrain and valley shaders. L toggles the lights. The H hint and G return indicator sit above the console. The light approximation is local to one driver and does not cast shadows.
 - [x] Temporary .NET tests with substitute Unity APIs checked 9 m/s displayed as 32 km/h, opposing lever angles, full rotor speed, half cargo, light toggle and shutdown, both recall paths and mining payouts. Offline previews cover parking, controls and a tunnel cut. Checked C# 9 syntax in 28 files.
 - [ ] Regenerate and reopen the prototype in Unity 6.6. Verify URP shader compilation, serialized digit references, speed against a wall, lighting in a tunnel and gauge readability on Windows.
+
+## Industrial equipment and valley detail
+
+- [x] Added differential track animation, acceleration, braking and a four-probe visual suspension. The chassis still uses CharacterController.
+- [x] Added laser and annihilator modules, charge display, two short autonomous tunnel jobs, shared mining transactions, automatic sales and impact effects. Jobs and module choice last for the session.
+- [x] Replaced the block teeth with twin tapered helical flights, bevels, brass inlays, a pilot tip and a dedicated reflective material. Automatic drills share this mesh.
+- [x] Added rock relief, cloud shading, meadow foliage and seed heads, hand tool fittings, layered dust sprites and debris. Preserved the terrain field and DTM4 format.
+- [x] Temporary .NET harness with substitute APIs generated the 5,184-triangle cutter and valley meshes. Mock contacts exercised track motion, boarding, driving, module cuts and simultaneous drill payouts. C# 9 syntax checked across 30 files. See [offline previews](previews/README.md).
+- [ ] In Unity 6.6 regenerate the scene, run Test hand tools, Test crawler geometry and Test valley geometry. Verify shader compilation, rotating bevels, clearance from the cab, slopes, collider refresh, save replay and frame time with two drills and the annihilator active.

@@ -138,6 +138,13 @@ namespace DestroyTheMountain.Player
             Tube(Y*307-Z*39,Y*307-Z*47,22,20,Brass,8);
             Tube(Y*307-Z*47,Y*307-Z*50,13,11,level==3 ? Mint : Iron,6);
             Tube(Y*350,Y*362,26,21,Brass);
+            // Forged grip collar, inset brass pins and two contrasting binding bands.
+            for(int s=-1;s<=1;s+=2)
+            {
+                Tube(Y*307+X*(s*26)-Z*39,Y*307+X*(s*26)-Z*45,4,3,Edge,6);
+                Tube(Y*182+X*(s*16)-Z*11,Y*182+X*(s*16)-Z*16,4,3,Brass,8);
+            }
+            for(int j=0;j<4;j++) Tube(Y*(114+j*6),Y*(118+j*6),23,23,j%2==0?Teal:Rubber);
             Grip(Vector3.zero,1);
         }
 
@@ -180,6 +187,22 @@ namespace DestroyTheMountain.Player
                 }
                 Housing(center+Y*83+Z*102,76,15,104,6,Ink);
                 for(int i=0;i<3;i++) Housing(center+Y*92+Z*(74+i*25),51,4,9,1,Brass);
+            }
+            // Braided return lines and captive fasteners on the motor housing.
+            for(int s=-1;s<=1;s+=2)
+            {
+                Vector3 clip=center+X*(s*62)+Y*48;
+                Vector3 bend=center+X*(s*85)+Y*81+Z*28;
+                Vector3 socket=center+X*(s*77)+Y*66+Z*118;
+                Tube(clip-Z*20,bend,6,6,Rubber,8);
+                Tube(bend,socket,6,6,Rubber,8);
+                Tube(socket-Z*8,socket+Z*8,9,9,Brass,8);
+                for(int i=0;i<3;i++)
+                {
+                    Vector3 pin=center+X*(s*72)+Y*(i*24-24);
+                    Tube(pin-Z*31,pin-Z*48,6,5,Edge,6);
+                    Tube(pin-Z*48,pin-Z*50,3,3,Ink,6);
+                }
             }
             Tube(center+Z*205,center+Z*254,79,63,Iron,16);
             Tube(center+Z*230,center+Z*244,76,74,Brass,16);

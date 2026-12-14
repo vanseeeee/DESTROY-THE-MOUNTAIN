@@ -130,6 +130,15 @@ namespace DestroyTheMountain.Editor
             Grove(entrance,At(-3.3f,-447),5.8f,.44f,true);
             Grove(entrance,At(11,-446),1.04f,.19f,false);
             Grove(entrance,At(9.7f,-445),.74f,.79f,false);
+            // Broken groups soften the foot of the distant forest.
+            for (int i=0;i<42;i++)
+            {
+                float x=(i%2==0 ? -1 : 1)*(16+i*.93f);
+                float z=-457-6*Mathf.Cos(i*2.47f);
+                float v=.5f+.47f*Mathf.Sin(i*4.83f);
+                if (i%3==0) Grove(entrance,At(x,z),4+v*5,v,true);
+                else Fir(entrance,At(x,z),4+v*7,v);
+            }
             yield return entrance.Finish("Firs_trail");
             for (int z = -Edge*Step; z < Edge*Step; z += Tile)
             for (int x = -Edge*Step; x < Edge*Step; x += Tile)
@@ -164,7 +173,9 @@ namespace DestroyTheMountain.Editor
                     {
                         float variation = (float)rng.NextDouble();
                         Tuft(grass,p,patch,variation);
-                        if (variation < .07f && PathDistance(u,v) < 10)
+                        if (variation > .83f && PathDistance(u,v) < 13 && PathDistance(u,v) > 2.3f)
+                            Meadow(grass,p,patch);
+                        if (variation < .108f && PathDistance(u,v) < 10)
                             Flowers(forest,p,variation/.07f);
                     }
                 }
@@ -244,6 +255,52 @@ namespace DestroyTheMountain.Editor
                     float r = i%2 == 0 ? .095f : .042f;
                     batch.Vertex(head+new Vector3(Mathf.Cos(a),.36f+.48f*Mathf.Sin(a),Mathf.Sin(a))*r,petal);
                     batch.Triangle(center,center+1+(i+1)%10,center+1+i);
+                }
+            }
+        }
+
+        // Double-sided meadow ribbons. The vertex alpha is the wind weight.
+        private static void Meadow(Batch batch,Vector3 p,float phase)
+        {
+            Color baseTint=new Color(.025f,.127f,.061f,0);
+            Color leaf=new Color(.23f,.51f,.11f,.48f);
+            Color tip=new Color(.54f,.68f,.137f,1);
+            for (int i=0;i<8;i++)
+            {
+                float a=i*2.4f+phase*6;
+                var dir=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+                var side=new Vector3(-dir.z,0,dir.x)*.084f;
+                Vector3 middle=p+dir*.23f+Vector3.up*(.26f+.11f*Mathf.Sin(a));
+                Vector3 peak=p+dir*(.47f+.12f*Mathf.Cos(3*a))+Vector3.up*(.19f+.18f*phase);
+                int start=batch.Vertex(p-Vector3.up*.046f,baseTint);
+                batch.Vertex(middle-side,leaf);
+                batch.Vertex(middle+Vector3.up*.047f,tip);
+                batch.Vertex(middle+side,leaf);
+                batch.Vertex(peak,tip);
+                batch.Triangle(start,start+1,start+2);
+                batch.Triangle(start,start+2,start+3);
+                batch.Triangle(start+1,start+4,start+2);
+                batch.Triangle(start+2,start+4,start+3);
+            }
+            for(int i=0;i<3;i++)
+            {
+                float a=phase*4+i*2.1f;
+                var dir=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+                var side=new Vector3(-dir.z,0,dir.x);
+                var stalk=p+Vector3.up*(.53f+.18f*phase+.046f*i)+dir*.18f;
+                int root=batch.Vertex(p-side*.018f,baseTint);
+                batch.Vertex(p+side*.018f,baseTint);
+                batch.Vertex(stalk+Vector3.up*.22f,tip);
+                batch.Triangle(root,root+1,root+2);
+                for(int j=0;j<6;j++)
+                {
+                    var q=stalk+Vector3.up*(j*.037f)+dir*(j*.009f);
+                    var fan=side*(j%2==0?1:-1);
+                    var gold=new Color(1,.71f,.24f,1);
+                    int k=batch.Vertex(q,gold);
+                    batch.Vertex(q+fan*.057f+Vector3.up*.078f,new Color(1,.92f,.59f,1));
+                    batch.Vertex(q+Vector3.up*.055f,gold);
+                    batch.Triangle(k,k+1,k+2);
                 }
             }
         }

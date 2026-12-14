@@ -45,6 +45,10 @@ namespace DestroyTheMountain.Editor
             CheckPart(new RigBuilder().Garage());
             CheckPart(new RigBuilder().Chassis());
             CheckPart(new RigBuilder().Rotor());
+            CheckPart(new RigBuilder().Belts());
+            CheckPart(new RigBuilder().Drone());
+            CheckPart(new RigBuilder().Emitter(false));
+            CheckPart(new RigBuilder().Emitter(true));
             CheckPart(new RigBuilder().Console());
             CheckPart(new RigBuilder().Pointer());
             CheckPart(new RigBuilder().Stick());

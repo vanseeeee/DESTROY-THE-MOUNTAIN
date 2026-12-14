@@ -34,8 +34,8 @@ namespace DestroyTheMountain.Player
             panel = GetComponent<MiningPanel>();
         }
 
-        internal void CrawlerImpact(Vector3 point, Vector3 normal) =>
-            impact.Play(point,normal,null,HandTool.Auger);
+        internal void CrawlerImpact(Vector3 point, Vector3 normal, int tier=1) =>
+            impact.Play(point,normal,null,HandTool.Auger,tier);
 
         private void LateUpdate()
         {

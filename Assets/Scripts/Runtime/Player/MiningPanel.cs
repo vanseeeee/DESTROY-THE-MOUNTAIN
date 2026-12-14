@@ -44,6 +44,11 @@ namespace DestroyTheMountain.Player
         internal bool HasGarage { get; set; }
         internal float HelpUntil { get; set; }
         internal float RecallFraction { get; set; }
+        internal bool Industry { get; set; }
+        internal int Module { get; set; }
+        internal int ActiveBores { get; set; }
+        internal float Charge { get; set; } = 1;
+        private static readonly string[] Modules = { "1   Бур", "2   Лазер", "3   Аннигилятор" };
         internal bool Driving { get; set; }
         internal string VehiclePrompt { get; set; }
         public bool BlocksInput => open || Time.frameCount == closedFrame;
@@ -223,7 +228,7 @@ namespace DestroyTheMountain.Player
             else DrawHud(w,h,scale);
             if (Time.unscaledTime < expires)
             {
-                var bar = new Rect(w/2-206,Driving ? 100 : h-(open ? 48 : 160),412,36);
+                var bar = new Rect(w/2-206,Driving ? 192 : h-(open ? 48 : 160),412,36);
                 Fill(bar,Ink,10);
                 if (noticeWithCoin) Money(bar,notice,Gold,16);
                 else Text(bar,notice,Gold,16,TextAnchor.MiddleCenter);
@@ -345,6 +350,17 @@ namespace DestroyTheMountain.Player
             Fill(new Rect(22,22,248,81),Ink,14);
             if (Driving)
             {
+                if (Industry)
+                {
+                    Fill(new Rect(w-270,111,248,39),Ink,12);
+                    Text(new Rect(w-256,113,220,25),Modules[Module],Module==2 ? Gold : Jade,15,TextAnchor.MiddleCenter,true);
+                    Fill(new Rect(w-254,139,216*Charge,4),Module==2 ? Gold : Jade,2);
+                    if (Module!=0)
+                    {
+                        Fill(new Rect(w/2-5,h/2-5,10,10),Ink,5);
+                        Fill(new Rect(w/2-3,h/2-3,6,6),Charge>=1 ? Jade : Gold,3);
+                    }
+                }
                 if (RecallFraction > 0)
                 {
                     Fill(new Rect(w/2-130,24,260,46),Ink,12);
@@ -353,9 +369,10 @@ namespace DestroyTheMountain.Player
                 }
                 else if (Time.unscaledTime < HelpUntil)
                 {
-                    var controls = new Rect(w/2-250,24,500,65);
+                    var controls = new Rect(w/2-250,24,500,Industry ? 91 : 65);
                     Fill(controls,Ink,14);
                     Text(new Rect(w/2-250,29,500,26),"W S   ход     A D   поворот     ЛКМ   бурить",Jade,16,TextAnchor.MiddleCenter,true);
+                    if (Industry) Text(new Rect(w/2-250,81,500,25),"1  Бур    2  Лазер    3  Аннигилятор    Пробел  тормоз",Gold,14,TextAnchor.MiddleCenter);
                     Text(new Rect(w/2-250,55,500,26),"L   фары     F   выйти     G  2 с   гараж     H   помощь",Muted,15,TextAnchor.MiddleCenter);
                 }
             }
@@ -373,6 +390,12 @@ namespace DestroyTheMountain.Player
                 Fill(badge,Ink,12);
                 if (sold) Money(badge,$"Автопродажа  +{recentSales:N0}",Gold,15);
                 else Text(badge,"Автопродажа включена",Jade,14,TextAnchor.MiddleCenter,true);
+            }
+            if (Industry && Bag.CrawlerReady && (!Driving || ActiveBores>0))
+            {
+                Fill(new Rect(22,152,248,32),Ink,10);
+                Text(new Rect(22,152,248,32),Driving ? $"Автобуры   {ActiveBores} / 2" :
+                    $"[ Q ]   Автобуры   {ActiveBores} / 2",Jade,14,TextAnchor.MiddleCenter);
             }
             if (Driving) return;
             if (VehiclePrompt != null)

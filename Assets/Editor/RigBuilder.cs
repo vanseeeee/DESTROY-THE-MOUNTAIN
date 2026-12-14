@@ -1,4 +1,5 @@
 using UnityEngine;
+using DestroyTheMountain.Player;
 
 namespace DestroyTheMountain.Editor
 {
@@ -214,6 +215,65 @@ namespace DestroyTheMountain.Editor
             Beam(0,3.069f,.818f,.65f,.019f,.018f,Light);
         }
 
+        public Mesh Belts()
+        {
+            for(int side=-1;side<=1;side+=2)
+            for(int i=0;i<TrackLoop.Pads;i++)
+            {
+                int first=mesh.Points.Count;
+                float x=side*TrackLoop.Offset;
+                Beam(x,0,0,.82f,.108f,.209f,Iron*1.35f);
+                Beam(x,-.063f,0,.74f,.035f,.055f,Steel*.7f);
+                Beam(x+side*.415f,0,0,.034f,.064f,.106f,i%5==0 ? Brass : Steel);
+                TrackLoop.Sample(i*TrackLoop.Length/TrackLoop.Pads,out float y,out float z,out float angle);
+                for (int j=first;j<mesh.Points.Count;j++)
+                    mesh.Points[j]=TrackLoop.Place(mesh.Points[j],y,z,Mathf.Sin(angle),Mathf.Cos(angle));
+            }
+            return mesh.Finish("Crawler belts");
+        }
+
+        public Mesh Emitter(bool annihilator)
+        {
+            Color core=annihilator ? new Color(1.65f,.26f,2.2f) : Light;
+            var center=new Vector3(0,0,0);
+            Drum(center,0,.31f,.68f,.71f,Steel);
+            Drum(center,.31f,1.47f,.54f,.41f,Iron);
+            for(int i=0;i<4;i++)
+            {
+                float z=.39f+i*.26f,r=.58f-i*.035f;
+                Drum(center,z,z+.08f,r,r,core);
+            }
+            Drum(center,1.43f,1.66f,.49f,.42f,Brass);
+            Drum(center,1.66f,1.77f,.35f,.3f,core);
+            int fins=annihilator ? 8 : 4;
+            for(int i=0;i<fins;i++)
+            {
+                float a=i*2*Mathf.PI/fins;
+                float x=Mathf.Cos(a),y=Mathf.Sin(a);
+                Beam(.63f*x,.63f*y,.96f,.15f,.23f,1.36f,annihilator ? Spruce : Paint,a);
+                Beam(.68f*x,.68f*y,1.33f,.095f,.131f,.82f,Steel,a);
+                Beam(.68f*x,.68f*y,1.78f,.107f,.14f,.12f,core,a);
+            }
+            return mesh.Finish(annihilator ? "Void array" : "Prism array");
+        }
+
+        public Mesh Drone()
+        {
+            var origin=new Vector3(0,0,0);
+            Drum(origin,-.81f,.15f,.47f,.61f,Spruce);
+            Drum(origin,-.93f,-.81f,.32f,.48f,Brass);
+            Drum(origin,-.96f,-.93f,.25f,.25f,Light);
+            for(int i=0;i<6;i++)
+            {
+                float a=i*Mathf.PI/3;
+                float x=Mathf.Cos(a),y=Mathf.Sin(a);
+                Beam(x*.59f,y*.59f,-.25f,.21f,.31f,1.06f,Paint,a);
+                Beam(x*.59f,y*.59f,-.81f,.15f,.22f,.13f,Iron,a);
+                Beam(x*.59f,y*.59f,-.9f,.082f,.16f,.06f,Light,a);
+            }
+            return mesh.Finish("Tunnel mole");
+        }
+
         public Mesh Chassis()
         {
             Beam(0,.92f,0,2.58f,.78f,3.95f,Iron);
@@ -232,14 +292,6 @@ namespace DestroyTheMountain.Editor
                     Drum(center,-.39f,.39f,.35f,.35f,Steel,true);
                     Drum(center,-.415f,.415f,.21f,.21f,Brass,true);
                     Drum(center,-.43f,.43f,.09f,.09f,Iron,true);
-                }
-                for (int i=-7;i<=7;i++)
-                    Beam(x,.085f,i*.24f,.82f,.15f,.185f,Iron*1.5f);
-                for(int j=-1;j<=1;j+=2)
-                for(int i=-2;i<=2;i++)
-                {
-                    float a=i*.49f;
-                    Beam(x,.6f+.5f*Mathf.Sin(a),j*(1.55f+.51f*Mathf.Cos(a)),.82f,.16f,.16f,Steel*.46f);
                 }
                 Beam(x,1.24f,0,.91f,.17f,4.23f,Brass);
                 Beam(x,1.5f,.65f,.55f,.4f,2.56f,Paint);
@@ -262,17 +314,61 @@ namespace DestroyTheMountain.Editor
         public Mesh Rotor()
         {
             var origin=new Vector3(0,0,0);
-            Drum(origin,0,.32f,.86f,.86f,Paint);
-            Drum(origin,.32f,2.09f,.78f,.09f,Steel);
-            for(int j=0;j<3;j++)
-            for(int i=0;i<14;i++)
+            var edge=new Color(.79f,.89f,.96f);
+            var blue=new Color(.085f,.147f,.205f);
+            Drum(origin,0,.17f,.83f,.93f,Iron);
+            Drum(origin,.17f,.30f,.93f,.93f,Paint);
+            Drum(origin,.30f,.36f,.93f,.86f,Brass);
+            Drum(origin,.36f,.395f,.82f,.81f,Rubber);
+            Drum(origin,.395f,.425f,.80f,.76f,Steel);
+            // The spindle ends inside the collar and pilot. Share the rings at the seam.
+            const int count=64;
+            int start=mesh.Points.Count;
+            for (int i=0;i<count;i++)
             {
-                float a=j*2.094395f+i*.30f;
-                float r=.83f-i*.047f;
-                Beam(Mathf.Cos(a)*r,Mathf.Sin(a)*r,.39f+i*.122f,.28f,.33f,.175f,
-                    i%3==0 ? Brass : Iron,a);
+                float a=i*2*Mathf.PI/count;
+                var radial=new Vector3(Mathf.Cos(a),Mathf.Sin(a),0);
+                int k=mesh.Vertex(radial*.684f+new Vector3(0,0,.425f),blue);
+                mesh.Vertex(radial*.107f+new Vector3(0,0,2.14f),blue);
+                int next=start+2*((i+1)%count);
+                mesh.Triangle(k,next,k+1);
+                mesh.Triangle(k+1,next,next+1);
             }
-            Drum(origin,2.04f,2.28f,.17f,.034f,Brass);
+            for (int i=0;i<12;i++)
+            {
+                float a=i*Mathf.PI/6;
+                var bolt=new Vector3(.865f*Mathf.Cos(a),.865f*Mathf.Sin(a),0);
+                Drum(bolt,.34f,.374f,.041f,.029f,Iron);
+            }
+
+            // Sweep a bevelled cutting edge along two tapered flights. Share normals
+            // along the helix, keeping the honed edges sharp across its width.
+            float[] phase={-.79f,-.41f,-.24f,-.14f,.13f,.29f,.58f,.87f};
+            float[] profile={-.23f,.78f,1,1,1,.87f,.24f,-.23f};
+            Color[] finish={Steel,edge,Brass,new Color(.42f,.57f,.68f),Trim,Brass,Iron};
+            const int steps=112;
+            Vector3 Flight(int arm,int step,int section)
+            {
+                float t=step/(float)steps;
+                float z=.38f+1.77f*t;
+                float a=arm*Mathf.PI+8.8f*t+1.8f*t*t+phase[section];
+                float height=(.35f-.266f*t)*Mathf.Min(1,Mathf.Min(step*.19f,(steps-step)*.21f));
+                float r=.684f-(z-.425f)*.577f/1.715f + height*profile[section];
+                return new Vector3(r*Mathf.Cos(a),r*Mathf.Sin(a),z);
+            }
+            for(int arm=0;arm<2;arm++)
+            for(int side=0;side<finish.Length;side++)
+            for(int i=0;i<=steps;i++)
+            {
+                int k=mesh.Vertex(Flight(arm,i,side),finish[side]);
+                mesh.Vertex(Flight(arm,i,side+1),finish[side]);
+                if(i==0) continue;
+                mesh.Triangle(k-2,k-1,k);
+                mesh.Triangle(k,k-1,k+1);
+            }
+            Drum(origin,2.075f,2.153f,.16f,.146f,Iron);
+            Drum(origin,2.153f,2.19f,.146f,.136f,Brass);
+            Drum(origin,2.19f,2.39f,.136f,.012f,edge);
             return mesh.Finish("Spiral cutter");
         }
     }

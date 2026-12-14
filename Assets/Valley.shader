@@ -2,6 +2,7 @@ Shader "Mountain/Valley"
 {
     Properties
     {
+        _Metal ("Polished cutter", Float) = 0
         _Wind ("Wind strength", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
     }
@@ -13,8 +14,10 @@ Shader "Mountain/Valley"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "CrawlerLight.hlsl"
+            #include "ValleySun.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
+                float _Metal;
                 float _Wind;
                 float _Cull;
             CBUFFER_END
@@ -61,8 +64,21 @@ Shader "Mountain/Valley"
                 half3 n = normalize(i.normal);
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
                 half3 indirect = lerp(half3(.24,.21,.23),half3(.48,.57,.72),n.y*.5+.5);
-                half3 direct = sun.color * saturate(dot(n,sun.direction)) * sun.shadowAttenuation;
-                return half4(MixFog(i.tint * (indirect + direct + CrawlerLight(i.world,n)), i.fog), 1);
+                half3 direct = sun.color * saturate(dot(n,sun.direction)) * sun.shadowAttenuation*SunBreaks(i.world);
+                float3 eye=normalize(_WorldSpaceCameraPos-i.world);
+                half grazing=pow(saturate(1-abs(dot(eye,n))),3);
+                half leaf=saturate((i.tint.g-i.tint.r)*6);
+                indirect+=leaf*grazing*half3(.16,.18,.08);
+                if (_Wind>0) indirect+=half3(.42,.29,.12)*pow(saturate(dot(-eye,sun.direction)),4);
+                half3 lit=i.tint * (indirect + direct + CrawlerLight(i.world,n));
+                if (_Metal>0)
+                {
+                    half shine=saturate(dot(n,normalize(sun.direction+eye)));
+                    half sky=smoothstep(-.15,.42,reflect(-eye,n).y);
+                    lit+=half3(.10,.15,.21)*(sky*.55+grazing);
+                    lit+=sun.color*sun.shadowAttenuation*(.23*pow(shine,18)+.64*pow(shine,96));
+                }
+                return half4(MixFog(lit,i.fog), 1);
             }
             ENDHLSL
         }

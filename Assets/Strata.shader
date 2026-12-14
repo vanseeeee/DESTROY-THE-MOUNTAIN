@@ -16,6 +16,7 @@ Shader "Mountain/Strata"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "CrawlerLight.hlsl"
+            #include "ValleySun.hlsl"
 
             struct Varyings
             {
@@ -101,6 +102,9 @@ Shader "Mountain/Strata"
                 float relief = (1-smoothstep(.04,.31,fwidth(ledge))) * (1-smoothstep(35,145,range));
                 float lip = smoothstep(.72,.98,ledge) - smoothstep(.72,.98,-ledge);
                 stone *= 1 + .16*lip*relief;
+                float terraces = Noise(float2(p.x*.095-p.z*.073,p.y*.46)+.34*flecks);
+                float weather = smoothstep(.47,.68,terraces+.13*(fine-.5));
+                stone *= lerp(half3(.81,.85,.94),half3(1.13,1.065,.97),weather);
                 float turf = smoothstep(.67,.89,n.y+.29*(flecks-.5)) * (1-smoothstep(40,147,level));
                 half3 color = lerp(stone,lerp(half3(.095,.185,.05),half3(.27,.365,.086),seams),turf);
                 float snow = smoothstep(328,405,p.y + 71*(seams-.5) + 32*(flecks-.5)) * smoothstep(.24,.62,n.y);
@@ -121,9 +125,17 @@ Shader "Mountain/Strata"
                     color *= 1 + detail*.75*(1-snow);
                 }
                 color = lerp(color,slate,smoothstep(.04,.9,i.rock.a));
+                // Screen derivatives of a world-space height give continuous relief across chunk borders.
+                float h = (.065*terraces + .017*fine - .026*split + .013*lip*relief)
+                    *(1-smoothstep(12,65,range))*(1-snow*.85);
+                float3 dx=ddx(p), dy=ddy(p);
+                float3 tx=cross(dy,n), ty=cross(n,dx);
+                float det=dot(dx,tx);
+                float3 gradient=(ddx(h)*tx + ddy(h)*ty)*sign(det)/max(1e-7,abs(det));
+                n=normalize(n-gradient*min(1.0,.48/max(.001,length(gradient))));
                 Light sun = GetMainLight(TransformWorldToShadowCoord(p));
                 half3 ambient = lerp(half3(.19,.16,.18),half3(.49,.57,.72),n.y*.5+.5);
-                half3 lit = color * (ambient + sun.color * saturate(dot(n,sun.direction)) * sun.shadowAttenuation);
+                half3 lit = color * (ambient + sun.color * saturate(dot(n,sun.direction)) * sun.shadowAttenuation*SunBreaks(p));
                 half incidence = saturate(dot(n,toEye/max(.01,range)));
                 lit += color * CrawlerLight(p,n);
                 lit += color * half3(.88,.81,.70) * lamp * (.22+.78*incidence) * i.rock.a;

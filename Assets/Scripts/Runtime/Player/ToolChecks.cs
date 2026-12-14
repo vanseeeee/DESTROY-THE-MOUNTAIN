@@ -12,12 +12,19 @@ namespace DestroyTheMountain.Player
         [MenuItem("Tools/Destroy the Mountain/Test hand tools")]
         private static void Run()
         {
-            foreach (var name in new[] {"HandTools", "HotFlecks", "RockPowder", "OreShards"})
+            foreach (var name in new[] {"HandTools", "HotFlecks", "RockPowder", "OreShards", "ExcavationBeam"})
             {
                 var shader = Resources.Load<Shader>(name);
                 if (!shader || !shader.isSupported || ShaderUtil.ShaderHasError(shader))
                     throw new Exception($"Missing or invalid shader {name}.");
             }
+            TrackLoop.Sample(-.25f,out float y,out float z,out float angle);
+            TrackLoop.Sample(TrackLoop.Length-.25f,out float y2,out float z2,out float angle2);
+            if (Mathf.Abs(y-y2)+Mathf.Abs(z-z2)+Mathf.Abs(angle-angle2)>.0001f)
+                throw new Exception("Track loop discontinuity in reverse.");
+            if (IndustrialTools.Available(99,100000)!=0 || IndustrialTools.Available(100,100000)!=1 ||
+                IndustrialTools.Available(999,100000)!=1 || IndustrialTools.Available(1000,100000)!=2)
+                throw new Exception("Unexpected crawler module unlock threshold.");
             foreach (var name in new[] {"Swing", "Breaker", "Auger", "Clank", "Grind"})
             {
                 var clip = Resources.Load<AudioClip>("Tools/" + name);

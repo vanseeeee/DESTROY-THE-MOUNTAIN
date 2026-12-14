@@ -28,8 +28,14 @@ Shader "Mountain/Rock Powder"
             }
             half4 Frag(Varyings i) : SV_Target
             {
-                float falloff = saturate(1 - dot(i.uv,i.uv));
-                return half4(.56,.405,.28,i.opacity * falloff * falloff);
+                float2 p=i.uv;
+                float2 curl=sin(p.yx*6.3+_Time.y*1.4)+.43*sin(p*13.7-_Time.y);
+                float2 q=p+.084*curl;
+                float falloff=saturate(1-dot(q,q))*(1-smoothstep(.72,1,length(p)));
+                float depth=sqrt(falloff);
+                half3 tint=lerp(half3(.24,.17,.145),half3(.91,.725,.46),
+                    saturate(.34+.39*depth+.29*q.y+.13*curl.x));
+                return half4(tint,i.opacity * falloff * (.52+.48*depth));
             }
             ENDHLSL
         }

@@ -19,6 +19,9 @@ namespace DestroyTheMountain.Player
         private PrototypePickaxe pick;
         private AudioSource engine;
         private CrawlerCab cab;
+        private CrawlerRunningGear gear;
+        private IndustrialTools industry;
+        private float steering;
         private bool lamps = true;
         private static readonly int Beam = Shader.PropertyToID("_DtmCrawlerForward");
 
@@ -53,6 +56,8 @@ namespace DestroyTheMountain.Player
             pick = GetComponent<PrototypePickaxe>();
             home = Body.position;
             cab = drive.GetComponent<CrawlerCab>();
+            gear = drive.GetComponent<CrawlerRunningGear>();
+            industry = GetComponent<IndustrialTools>();
             engine = Body.gameObject.AddComponent<AudioSource>();
             engine.clip = Resources.Load<AudioClip>("Tools/Auger");
             engine.loop = true;
@@ -101,7 +106,7 @@ namespace DestroyTheMountain.Player
             walker.enabled = false;
             panel.Driving = true;
             panel.VehiclePrompt = null;
-            speed = fall = yaw = resetTime = 0;
+            speed = fall = yaw = resetTime = steering = 0;
             pitch = 8;
             panel.HelpUntil = Time.unscaledTime+6;
             UpdateCab();
@@ -110,6 +115,8 @@ namespace DestroyTheMountain.Player
 
         private void Park(Vector3 point, float angle)
         {
+            if (gear) gear.ResetPose();
+            steering=0;
             drive.enabled = false;
             Body.SetPositionAndRotation(point,Quaternion.Euler(0,angle,0));
             drive.enabled = true;
@@ -117,7 +124,8 @@ namespace DestroyTheMountain.Player
 
         private void Seat()
         {
-            transform.SetPositionAndRotation(Body.position,Body.rotation);
+            Transform seat=gear ? gear.Frame : Body;
+            transform.SetPositionAndRotation(seat.position,seat.rotation);
             view.transform.localPosition = new Vector3(0,2.68f,-.32f);
             view.transform.localRotation = Quaternion.Euler(pitch,yaw,0);
         }
@@ -156,13 +164,20 @@ namespace DestroyTheMountain.Player
             Vector2 delta = mouse?.delta.ReadValue() ?? Vector2.zero;
             yaw = Mathf.Clamp(yaw + delta.x*.09f,-79,79);
             pitch = Mathf.Clamp(pitch - delta.y*.09f,-24,36);
+            if (industry) industry.Select(keys);
             bool drilling = mouse?.leftButton.isPressed == true;
             spin = Mathf.MoveTowards(spin,drilling ? 1 : 0,dt*3);
             rotor.Rotate(0,0,-spin*570*dt);
-            speed = Mathf.MoveTowards(speed,throttle*(drilling ? 5 : 9),dt*12);
-            Body.Rotate(0,turn*64*dt,0);
+            bool brake=keys.spaceKey.isPressed;
+            float target=brake ? 0 : throttle*(drilling ? 5 : 9);
+            float acceleration=brake ? 26 : speed*target<0 ? 17 : throttle==0 ? 10 : 8;
+            speed=Mathf.MoveTowards(speed,target,acceleration*dt);
+            steering=Mathf.MoveTowards(steering,turn,dt*5);
+            float yawRate=steering*(64-2.5f*Mathf.Abs(speed));
+            Body.Rotate(0,yawRate*dt,0);
             fall = drive.isGrounded ? -2 : Mathf.Max(-35,fall+Physics.gravity.y*dt);
             drive.Move((Body.forward*speed+Vector3.up*fall)*dt);
+            if (gear) gear.Step(drive.velocity,yawRate,dt);
             if (Body.position.y < -10 || Mathf.Abs(Body.position.x) > 560 || Mathf.Abs(Body.position.z) > 560)
                 Park(home,0);
             Seat();
@@ -170,7 +185,8 @@ namespace DestroyTheMountain.Player
             engine.pitch = .45f + spin*.42f + Mathf.Abs(speed)*.019f;
             engine.volume = .13f + spin*.24f;
             if (!engine.isPlaying && engine.clip) engine.Play();
-            if (drilling && spin >= .5f && Time.time >= nextCut) Cut();
+            if (industry) industry.Operate(drilling);
+            if ((!industry || industry.Mechanical) && drilling && spin >= .5f && Time.time >= nextCut) Cut();
             UpdateCab(throttle,turn,dt);
         }
 
@@ -199,7 +215,7 @@ namespace DestroyTheMountain.Player
                     || floor.normal.y < .7f) continue;
                 Vector3 feet = floor.point+Vector3.up*.08f;
                 if (Physics.CheckCapsule(feet+Vector3.up*.42f,feet+Vector3.up*1.38f,.41f)) continue;
-                transform.position = feet;
+                transform.SetPositionAndRotation(feet,Body.rotation);
                 view.transform.localPosition = eyes;
                 view.transform.localRotation = look;
                 engine.Stop();
