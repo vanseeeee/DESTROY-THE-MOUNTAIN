@@ -9,7 +9,7 @@ namespace DestroyTheMountain.Mountain
     internal sealed class IsoSurfaceBuilder
     {
         internal readonly OreCrystals Ore = new OreCrystals();
-        private const int N = Resolution;
+        private const int N = CellsPerChunkAxis;
         private const int Row = N + 2;
         private const int Slice = Row * Row;
         private readonly int[] samples = new int[Row * Slice];

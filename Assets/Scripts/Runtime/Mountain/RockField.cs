@@ -6,7 +6,7 @@ namespace DestroyTheMountain.Mountain
     // Untouched samples come from the height map. Only modified pages need 3D storage.
     internal sealed class RockField
     {
-        private const int N = Resolution;
+        private const int N = CellsPerChunkAxis;
         private const int Width = Across * N;
         private const int Depth = Layers * N;
         private readonly float[] heights;

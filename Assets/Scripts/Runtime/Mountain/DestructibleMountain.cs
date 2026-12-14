@@ -24,7 +24,7 @@ namespace DestroyTheMountain.Mountain
         public long LastAutoSale { get; private set; }
         public int LastYield(Mineral kind) => loot[(int)kind];
 
-        private const int N = Resolution;
+        private const int N = CellsPerChunkAxis;
         private static readonly Vector3 Origin = new Vector3(-HalfWidth, 0, -HalfWidth);
         private readonly Dictionary<Vector3Int, MeshFilter> chunks = new Dictionary<Vector3Int, MeshFilter>();
         private readonly Dictionary<Vector3Int, MeshFilter> ores = new Dictionary<Vector3Int, MeshFilter>();

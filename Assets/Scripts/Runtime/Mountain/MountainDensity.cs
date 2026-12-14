@@ -4,11 +4,11 @@ namespace DestroyTheMountain.Mountain
 {
     public static class MountainDensity
     {
-        public const int Resolution = 24;
+        public const int CellsPerChunkAxis = 24;
         public const float Spacing = 1.5f;
         public const int Across = 28;
         public const int Layers = 17;
-        public const float HalfWidth = Across * Resolution * Spacing * .5f;
+        public const float HalfWidth = Across * CellsPerChunkAxis * Spacing * .5f;
 
         // A broken ridgeline. Each segment has two altitudes and different slopes
         // on its two sides. Ridge coordinates are in metres, relative to the centre.

@@ -25,7 +25,7 @@ namespace DestroyTheMountain.Mountain
 
         internal bool Matches(int worldSeed)
         {
-            int side = Across * Resolution + 1;
+            int side = Across * CellsPerChunkAxis + 1;
             if (version != Version || seed != worldSeed || heights == null || heights.Length != side * side ||
                 total <= 0 || indices == null || surfaces == null || surfaces.Length == 0 ||
                 deposits == null || deposits.Length != indices.Length ||

@@ -172,3 +172,8 @@ The host should validate reach and tool cooldown, assign a sequence number and b
 - [x] Build only the saved prototype into a fresh timestamped folder. Reveal the executable only after a successful Unity build report and file check.
 - [x] Tested nine launcher branches with a temporary .NET harness and substituted editor APIs. Rechecked menu transitions, 16 literal resource paths and C# 9 syntax for 32 editor and 23 player files. The harness simulates builds.
 - [ ] Verify a clean ZIP import, URP setup, actual player compilation and launch in Unity 6000.6.0f1 with Windows support. No Unity Editor or Windows player was available in the cloud environment.
+
+## Unity 6000.6.7f1 Safe Mode fix
+
+- [x] Reproduced the reported CS0229 errors in IsoSurfaceBuilder, RockField and DestructibleMountain by adding a UnityEngine.Resolution stand-in to the temporary compile harness. Renamed the grid constant to CellsPerChunkAxis in all five affected files, including MountainBake. The grid remains 24 cells per axis. The same harness compiled and passed nine driving and mining checks after the change.
+- [ ] Confirm the next import in the Unity editor on Windows.
