@@ -177,3 +177,8 @@ The host should validate reach and tool cooldown, assign a sequence number and b
 
 - [x] Reproduced the reported CS0229 errors in IsoSurfaceBuilder, RockField and DestructibleMountain by adding a UnityEngine.Resolution stand-in to the temporary compile harness. Renamed the grid constant to CellsPerChunkAxis in all five affected files, including MountainBake. The grid remains 24 cells per axis. The same harness compiled and passed nine driving and mining checks after the change.
 - [ ] Confirm the next import in the Unity editor on Windows.
+
+## Unity 6.6 Input System compatibility
+
+- [x] Updated Input System from 1.17.0 to 1.20.2 for the four CS0619 errors in Unity 6000.6.0f1. Verified the official package checksum and inspected the Unity 6000.4+ branches in PlayerInputEditor, both search providers and InputActionImporter. They use GetEntityId and CreateAssetWithTextContent.
+- [ ] Confirm package resolution and compilation in Unity. Existing ZIP users need the updated Packages/manifest.json.
