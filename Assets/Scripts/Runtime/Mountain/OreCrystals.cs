@@ -44,11 +44,15 @@ namespace DestroyTheMountain.Mountain
             return result;
         }
 
+        internal void PrepareFacets()
+        {
+            foreach (var anchor in anchors.Values) Grow(anchor);
+        }
+
         public Mesh Finish(Mesh reuse)
         {
             if (anchors.Count == 0) return null;
-            foreach (var anchor in anchors.Values)
-                Grow(anchor);
+            if (vertices.Count == 0) PrepareFacets();
             var mesh = reuse ? reuse : new Mesh { name = "Ore facets" };
             mesh.Clear();
             if (vertices.Count > 65535) mesh.indexFormat = IndexFormat.UInt32;
@@ -77,8 +81,8 @@ namespace DestroyTheMountain.Mountain
             anchors[key] = new Outcrop { Point = point, Normal = normal, Sample = new Vector3Int(x,y,z), Kind = kind, Rank = rank };
         }
 
-        // Rendering and picking share the two rings and tip. The scratch buffers are
-        // reused on the main thread, including for previously baked chunks.
+        // Rendering and picking share the two rings and tip. Each builder owns
+        // its scratch buffers. Picking always uses the main-thread builder.
         private int Shape(Outcrop ore, ref uint state, out Vector3 tip)
         {
             var point = ore.Point;

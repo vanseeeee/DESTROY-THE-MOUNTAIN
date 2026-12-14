@@ -12,6 +12,22 @@ namespace DestroyTheMountain.Mountain
         private readonly float[] heights;
         internal float[] Heights => heights;
         private readonly sbyte[][] pages = new sbyte[Across * Layers * Across][];
+        // Heights never change. Share existing page storage with the single reader
+        // and detach only pages hit again before the reader finishes.
+        private RockField reader;
+
+        internal void SharePages(RockField snapshot)
+        {
+            System.Array.Copy(pages,snapshot.pages,pages.Length);
+            reader = snapshot;
+        }
+
+        internal void ReleasePages()
+        {
+            System.Array.Clear(reader.pages,0,pages.Length);
+            reader = null;
+        }
+
         public int InitialSamples { get; }
         public int RemovedSamples { get; private set; }
         public int AllocatedPages { get; private set; }
@@ -169,6 +185,8 @@ namespace DestroyTheMountain.Mountain
                 pages[index] = new sbyte[N*N*N];
                 AllocatedPages++;
             }
+            else if (reader != null && reader.pages[index] == pages[index])
+                pages[index] = (sbyte[])pages[index].Clone();
             pages[index][Slot(x,y,z)] = (sbyte)next;
             broken = current > 0 && next < 0;
             if (broken) RemovedSamples++;

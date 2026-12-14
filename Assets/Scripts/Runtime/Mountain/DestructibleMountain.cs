@@ -34,6 +34,11 @@ namespace DestroyTheMountain.Mountain
         private readonly bool[] marked = new bool[Across*Layers*Across];
         private readonly IsoSurfaceBuilder builder = new IsoSurfaceBuilder();
         private RockField field;
+        [SerializeField] private bool backgroundRebuilds = true;
+        private ChunkBatch batch;
+        private readonly HashSet<Vector3Int> deferred = new HashSet<Vector3Int>();
+        private int retries;
+        public bool RebuildPending => batch != null && batch.Running;
 
         internal int Seed => seed;
         internal event System.Action<DigCommand> Dug;
@@ -52,7 +57,11 @@ namespace DestroyTheMountain.Mountain
             RefreshNearbyChunks();
         }
 
-        private void Update() => RefreshNearbyChunks();
+        private void Update()
+        {
+            RefreshNearbyChunks();
+            if (batch != null && batch.Ready) PublishBatch(false);
+        }
 
         private void RefreshNearbyChunks()
         {
@@ -224,7 +233,16 @@ namespace DestroyTheMountain.Mountain
             if (countOnCommit) amount = removed;
             if (dirty.Count == 0) return StrikeResult.Miss;
             if (collect) LastAutoSale = Inventory.Deposit(loot,amount,Balance);
-            RebuildDirty();
+            // The journal and inventory commit immediately. Keep tiny hits responsive.
+            if (RebuildPending)
+            {
+                foreach (var index in dirty) deferred.Add(index);
+                ClearDirty();
+            }
+            else if (collect && backgroundRebuilds && local.Radius >= 8 && dirty.Count >= 2 &&
+                     dirty.Count <= ChunkBatch.Limit)
+                Schedule();
+            else RebuildDirty();
             Dug?.Invoke(local);
             return StrikeResult.Hit;
         }
@@ -240,14 +258,66 @@ namespace DestroyTheMountain.Mountain
 
         private static int ChunkId(int x,int y,int z) => (z*Layers+y)*Across+x;
 
+        private void ClearDirty()
+        {
+            foreach (var index in dirty) marked[ChunkId(index.x,index.y,index.z)]=false;
+            dirty.Clear();
+        }
+
         private void RebuildDirty()
         {
-            foreach (var index in dirty)
+            foreach (var index in dirty) Rebuild(index);
+            ClearDirty();
+        }
+
+        private void Schedule()
+        {
+            batch ??= new ChunkBatch(field,seed);
+            batch.Start(field,dirty);
+            ClearDirty();
+        }
+
+        // Explicit barrier for tests and callers that need an immediate physics query.
+        // Normal gameplay only publishes completed tasks from Update.
+        public void CompleteRebuilds()
+        {
+            if (RebuildPending) PublishBatch(true);
+        }
+
+        private void PublishBatch(bool flush)
+        {
+            try { batch.Join(field); }
+            catch (System.Exception error)
             {
-                marked[ChunkId(index.x,index.y,index.z)]=false;
-                Rebuild(index);
+                Debug.LogError($"Background terrain build failed. Using synchronous rebuilds. {error}");
+                backgroundRebuilds=false;
+                for (int i=0;i<batch.Count;i++) deferred.Add(batch.Index(i));
             }
-            dirty.Clear();
+
+            // If newer edits overlap, never upload obsolete geometry, even for one
+            // frame. Keep seam neighbours in the same commit as their replacements.
+            bool stale=false;
+            for (int i=0;i<batch.Count;i++)
+                if (deferred.Contains(batch.Index(i))) { stale=true; break; }
+            for (int i=0;i<batch.Count;i++)
+            {
+                if (stale) deferred.Add(batch.Index(i));
+                else Publish(batch.Index(i),batch.Prepared(i));
+            }
+            if (deferred.Count>0)
+            {
+                dirty.AddRange(deferred);
+                deferred.Clear();
+                // Bound latency when multiple tools continuously excavate the same wall.
+                if (!flush && backgroundRebuilds && retries<2 && dirty.Count>=2 && dirty.Count<=ChunkBatch.Limit)
+                {
+                    retries++;
+                    Schedule();
+                    return;
+                }
+                RebuildDirty();
+            }
+            retries=0;
         }
 
         private int Carve(DigCommand command, bool preview = false, bool countOnCommit = false)
@@ -296,11 +366,17 @@ namespace DestroyTheMountain.Mountain
 
         private void Rebuild(Vector3Int index)
         {
+            builder.Prepare(index,field,seed);
+            Publish(index,builder);
+        }
+
+        private void Publish(Vector3Int index, IsoSurfaceBuilder prepared)
+        {
             chunks.TryGetValue(index, out var filter);
             if (physics.TryGetValue(index, out var collider)) collider.sharedMesh = null;
             Mesh owned = runtimeMeshes.Contains(index) ? filter.sharedMesh : null;
-            var mesh = builder.Build(index, field, owned, seed);
-            UpdateOre(index, mesh, owned != null);
+            var mesh = prepared.Upload(owned);
+            UpdateOre(index, mesh, owned != null, prepared.Ore);
             if (!mesh)
             {
                 if (filter)
@@ -321,15 +397,15 @@ namespace DestroyTheMountain.Mountain
             }
         }
 
-        private void UpdateOre(Vector3Int index, Mesh rock, bool runtime)
+        private void UpdateOre(Vector3Int index, Mesh rock, bool runtime, OreCrystals crystals)
         {
             ores.TryGetValue(index, out var filter);
             // Rock and ore transition from shared assets to runtime meshes together.
             Mesh previous = runtime && filter ? filter.sharedMesh : null;
-            Mesh mesh = rock ? builder.Ore.Finish(previous) : null;
+            Mesh mesh = rock ? crystals.Finish(previous) : null;
             if (mesh)
             {
-                targets[index] = builder.Ore.Snapshot(previous ? targets[index] : null);
+                targets[index] = crystals.Snapshot(previous ? targets[index] : null);
                 if (!filter) AttachOre(index, mesh);
                 else filter.sharedMesh = mesh;
             }
@@ -370,6 +446,7 @@ namespace DestroyTheMountain.Mountain
 
         private void OnDestroy()
         {
+            batch?.Abandon();
             foreach (var index in runtimeMeshes)
             {
                 if (ores.TryGetValue(index, out var ore) && ore) Destroy(ore.sharedMesh);

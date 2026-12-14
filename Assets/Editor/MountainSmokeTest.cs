@@ -80,6 +80,65 @@ namespace DestroyTheMountain.Editor
             }
         }
 
+        [MenuItem("Tools/Destroy the Mountain/Test overlapping cuts (Play Mode)")]
+        public static void CheckOverlappingCuts()
+        {
+            if (!Application.isPlaying) throw new InvalidOperationException("Enter Play Mode first.");
+            var root = new GameObject("Temporary overlapping cut test");
+            root.transform.position = Vector3.right * 2200;
+            var mountain = CreateTestMountain(root);
+            mountain.StartCoroutine(VerifyOverlappingCuts(root,mountain));
+        }
+
+        private static System.Collections.IEnumerator VerifyOverlappingCuts(GameObject root,
+            DestructibleMountain mountain)
+        {
+            try
+            {
+                var probe = new GameObject("Observer").transform;
+                probe.SetParent(root.transform,false);
+                probe.localPosition = Vector3.up*72;
+                mountain.SetObserver(probe);
+                mountain.Generate();
+                UnlockTestPack(mountain,root);
+                int start = mountain.RemovedSamples;
+                var center = probe.position;
+                // Two operations before the next Update, across a three-axis chunk seam.
+                foreach (float z in new[] { 0f, 12f })
+                {
+                    if (mountain.Mine(new DigCommand(center+Vector3.forward*z,11,16)) !=
+                        DestructibleMountain.StrikeResult.Hit || !mountain.RebuildPending)
+                        throw new Exception("Expected a pending excavation batch.");
+                }
+                int committed = mountain.RemovedSamples;
+                if (committed<=start) throw new Exception("Missing immediate excavation credit.");
+                int frames=0;
+                while (mountain.RebuildPending && frames++<300) yield return null;
+                if (mountain.RebuildPending || mountain.RemovedSamples!=committed)
+                    throw new Exception("Batch stalled or modified excavation twice.");
+                Physics.SyncTransforms();
+                var ray = new Ray(center+new Vector3(.35f,.2f,0),Vector3.forward);
+                if (!Physics.Raycast(ray,out var hit,30) || hit.distance<19 ||
+                    hit.collider.GetComponentInParent<DestructibleMountain>()!=mountain)
+                    throw new Exception("Stale collider or missing tunnel wall after overlapping cuts.");
+                Debug.Log($"Overlapping cuts OK in {frames} frames, wall at {hit.distance:F2} m.");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(root);
+            }
+        }
+
+        private static void UnlockTestPack(DestructibleMountain mountain, GameObject root)
+        {
+            var rules = mountain.Balance;
+            rules.packCosts = new[] { 1, 1, 1 };
+            mountain.Mine(new DigCommand(root.transform.position + Vector3.up*108,3.2f,4));
+            mountain.Inventory.Sell(rules);
+            for (int i=0;i<MiningState.PackLimit;i++)
+                if (!mountain.Inventory.Buy(Upgrade.Pack,rules)) throw new Exception("Could not unlock auto-sale.");
+        }
+
         [MenuItem("Tools/Destroy the Mountain/Benchmark excavation (Play Mode)")]
         public static void BenchmarkExcavation()
         {
@@ -96,11 +155,7 @@ namespace DestroyTheMountain.Editor
                 // Fund auto-sale on the temporary inventory only.
                 var rules = mountain.Balance;
                 var bag = mountain.Inventory;
-                rules.packCosts = new[] { 1, 1, 1 };
-                mountain.Mine(new DigCommand(root.transform.position + Vector3.up*108,3.2f,4));
-                bag.Sell(rules);
-                for (int i=0;i<MiningState.PackLimit;i++)
-                    if (!bag.Buy(Upgrade.Pack,rules)) throw new Exception("Could not unlock auto-sale.");
+                UnlockTestPack(mountain,root);
                 var minerals = (Mineral[])Enum.GetValues(typeof(Mineral));
                 var timer = new System.Diagnostics.Stopwatch();
 
@@ -118,6 +173,8 @@ namespace DestroyTheMountain.Editor
                         timer.Start();
                         mountain.SetObserver(probe);
                         mountain.Mine(new DigCommand(probe.position,radius,strength));
+                        // Include worker time and mesh publication, even in a single-frame loop.
+                        mountain.CompleteRebuilds();
                         timer.Stop();
                         peak = Math.Max(peak,timer.ElapsedTicks-ticks);
                         int yieldCount = 0;
