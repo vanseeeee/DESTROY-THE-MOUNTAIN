@@ -46,7 +46,7 @@ namespace DestroyTheMountain.Editor
 
             var mountain = new GameObject("Destructible Mountain");
             var component = mountain.AddComponent<DestructibleMountain>();
-            mountain.AddComponent<MountainSave>();
+            var save=mountain.AddComponent<MountainSave>();
             var mountainMaterial = MakeMaterial("Strata", "Mountain/Strata", Color.white);
             var serialized = new SerializedObject(component);
             serialized.FindProperty("surfaceMaterial").objectReferenceValue = mountainMaterial;
@@ -78,6 +78,9 @@ namespace DestroyTheMountain.Editor
             pickaxe.FindProperty("progressSource").objectReferenceValue = component;
             pickaxe.ApplyModifiedPropertiesWithoutUndo();
             BuildRig(folder,player,component,camera);
+            var menu=new SerializedObject(player.AddComponent<TrailMenu>());
+            menu.FindProperty("save").objectReferenceValue=save;
+            menu.ApplyModifiedPropertiesWithoutUndo();
             component.SetObserver(player.transform);
             EditorUtility.SetDirty(component);
 

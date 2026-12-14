@@ -167,8 +167,9 @@ namespace DestroyTheMountain.Player
             float throttle = (keys.wKey.isPressed ? 1 : 0) - (keys.sKey.isPressed ? 1 : 0);
             float turn = (keys.dKey.isPressed ? 1 : 0) - (keys.aKey.isPressed ? 1 : 0);
             Vector2 delta = mouse?.delta.ReadValue() ?? Vector2.zero;
-            yaw = Mathf.Clamp(yaw + delta.x*.09f,-79,79);
-            pitch = Mathf.Clamp(pitch - delta.y*.09f,-24,36);
+            float sensitivity=motor.Sensitivity*.05f;
+            yaw = Mathf.Clamp(yaw + delta.x*sensitivity,-79,79);
+            pitch = Mathf.Clamp(pitch - delta.y*sensitivity,-24,36);
             if (industry) industry.Select(keys);
             bool drilling = mouse?.leftButton.isPressed == true;
             spin = Mathf.MoveTowards(spin,drilling ? 1 : 0,dt*3);

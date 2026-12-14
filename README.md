@@ -5,11 +5,17 @@ Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain g
 ## Bootstrap
 1. Open the clone with Unity 6000.6.0f1. Let Package Manager finish. Enable Input System Package (New) or Both in Player settings and restart if prompted.
 2. Select **Tools > Destroy the Mountain > Create Prototype Scene**. With no active pipeline, this creates a Universal Renderer, a URP asset and sets it as the project default. Existing URP settings stay in place. **Create a fresh scene if you lack the station or v4 terrain cache** to wire up the player, local saves and prepared terrain. The editor generates the valley, height map and base meshes in Assets/Scenes. This can take time and disk space. Reuse this scene on subsequent runs.
-3. Run **Tools > Destroy the Mountain > Test valley geometry** to check winding, triangles and the excavation footprint. Press Play in the new scene. F9 in the Game view requests a PNG in the project's Screenshots folder.
+3. Run **Tools > Destroy the Mountain > Test valley geometry** to check winding, triangles and the excavation footprint. Press Play in the new scene and select Играть or Продолжить (Enter) before running Play Mode tests. F9 in the Game view requests a PNG in the project's Screenshots folder.
 4. For a temporary mountain with no save slot, use **Tools > Destroy the Mountain > Test mining and trade (Play Mode)**. This checks repeated hits, capacity, sale, a pickaxe upgrade and a strike on an actual crystal facet.
 5. Optional in Play Mode: **Tools > Destroy the Mountain > Test tunnel (Play Mode)**. Check Console for initial collision, a clear path after excavation and elapsed time. This stress test builds a second mountain and runs 451 digs in one frame. Expect a pause.
 
-Controls include WASD move, mouse look, Shift sprint, Space jump, left mouse button dig, Escape unlock pointer, left click lock pointer again.
+Controls include WASD move, mouse look, Shift sprint, Space jump, left mouse button dig, Escape pause or resume. Escape closes an open inventory first.
+
+## Title screen and pause
+
+Regenerate once with **Tools > Destroy the Mountain > Create Prototype Scene** to wire the [title screen](docs/previews/README.md). Older scenes keep direct entry. The camera orbits the live terrain while the collision observer stays at spawn. A restored world shows Продолжить with the excavated percentage. Loading a backup displays a read-only warning. There is no destructive reset. Кооператив is a disabled development label.
+
+Press Esc on foot or while driving to pause. Настройки adjusts volume, mouse sensitivity on foot and in the cab, gameplay FOV and title camera motion. Готово or Esc returns to the previous menu and stores preferences locally. Enter resumes play. Выйти из игры stops Play Mode in the editor and quits the standalone player.
 
 ## Trailhead scenery
 
@@ -85,7 +91,7 @@ Run **Test crawler geometry** and **Test hand tools** from the project menu. In 
 
 ## Local excavation saves
 
-New prototype scenes restore the mountain automatically on Play. F5 saves excavation and trade changes together. Autosave runs every 60 seconds and when leaving Play Mode. The upper-right readout shows excavated volume and mountain completion. DTM4 adds the parked crawler position and heading. Players load on foot. DTM3 includes tool ownership and selection. DTM2 retains backpack, money and upgrades. DTM1 retains excavations with empty cargo. Both older formats keep all three tools unlocked and select the pickaxe. DTM1–3 saves start the crawler at the garage. Older builds cannot read DTM4. Player position and settings are not persisted.
+New prototype scenes restore the mountain automatically on Play. F5 saves excavation and trade changes together. Autosave runs every 60 seconds and when leaving Play Mode. The upper-right readout shows excavated volume and mountain completion. DTM4 adds the parked crawler position and heading. Players load on foot. DTM3 includes tool ownership and selection. DTM2 retains backpack, money and upgrades. DTM1 retains excavations with empty cargo. Both older formats keep all three tools unlocked and select the pickaxe. DTM1–3 saves start the crawler at the garage. Older builds cannot read DTM4. Player position is not persisted. Menu preferences are stored separately in PlayerPrefs.
 
 Each seed shares one slot across scenes in the same project. Files live under `Application.persistentDataPath` as `mountain-42.dtm` for the default seed. The previous revision is kept as `.dtm.bak`. If loading fails, saving is disabled for that session and the game attempts to open the backup. To recover, exit Play Mode, move the damaged file aside and copy the backup to the original name. For a fresh world move both files aside while stopped.
 

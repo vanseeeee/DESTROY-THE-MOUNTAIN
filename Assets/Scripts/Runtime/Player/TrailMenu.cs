@@ -1,0 +1,251 @@
+using DestroyTheMountain.Mountain;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace DestroyTheMountain.Player
+{
+    // Keep the observer at the trailhead while only the camera orbits the live save.
+    [DefaultExecutionOrder(-200)]
+    public sealed class TrailMenu : MonoBehaviour
+    {
+        [SerializeField] private MountainSave save;
+        private Camera view;
+        private MiningPanel panel;
+        private PrototypeFirstPersonController motor;
+        private Behaviour[] controls;
+        private bool[] restore;
+        private bool open, playing, settings, resume, orbit;
+        private float angle, volume, sensitivity, fov, oldScale;
+        private Vector3 eyes;
+        private Quaternion look;
+        private GUIStyle label, thumb;
+        private Texture2D shade;
+        private static readonly Color Ink = new Color(.038f,.103f,.116f);
+        private static readonly Color Mint = new Color(.49f,.95f,.77f);
+        private static readonly Color Gold = new Color(1,.76f,.26f);
+        private static readonly Color Soft = new Color(.78f,.87f,.88f);
+
+        private void Start()
+        {
+            view=GetComponentInChildren<Camera>();
+            motor=GetComponent<PrototypeFirstPersonController>();
+            panel=GetComponent<MiningPanel>();
+            controls=new Behaviour[] { motor, panel, GetComponent<PrototypePickaxe>(),
+                GetComponent<DrillCrawler>(), GetComponent<IndustrialTools>() };
+            restore=new bool[controls.Length];
+            eyes=view.transform.localPosition;
+            look=view.transform.localRotation;
+            volume=Mathf.Clamp01(PlayerPrefs.GetFloat("dtm.volume",AudioListener.volume));
+            sensitivity=Mathf.Clamp(PlayerPrefs.GetFloat("dtm.mouse",motor.Sensitivity),.5f,4);
+            fov=Mathf.Clamp(PlayerPrefs.GetFloat("dtm.fov",view.fieldOfView),55,95);
+            orbit=PlayerPrefs.GetInt("dtm.orbit",1)!=0;
+            Apply();
+            shade=new Texture2D(128,1,TextureFormat.RGBA32,false);
+            shade.wrapMode=TextureWrapMode.Clamp;
+            for (int i=0;i<128;i++)
+                shade.SetPixel(i,0,new Color(.016f,.055f,.078f,.94f*(1-Mathf.SmoothStep(0,1,i/127f))));
+            shade.Apply(false,true);
+            Show();
+            Panorama();
+        }
+
+        private void Show()
+        {
+            open=true;
+            save.MenuVisible=true;
+            for (int i=0;i<controls.Length;i++)
+            {
+                restore[i]=controls[i].enabled;
+                controls[i].enabled=false;
+            }
+            if (playing)
+            {
+                oldScale=Time.timeScale;
+                Time.timeScale=0;
+                AudioListener.pause=true;
+            }
+            Cursor.lockState=CursorLockMode.None;
+            Cursor.visible=true;
+        }
+
+        private void Apply()
+        {
+            AudioListener.volume=volume;
+            motor.Sensitivity=sensitivity;
+            if (playing) view.fieldOfView=fov;
+        }
+
+        private void Store()
+        {
+            PlayerPrefs.SetFloat("dtm.volume",volume);
+            PlayerPrefs.SetFloat("dtm.mouse",sensitivity);
+            PlayerPrefs.SetFloat("dtm.fov",fov);
+            PlayerPrefs.SetInt("dtm.orbit",orbit ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+
+        private void Play()
+        {
+            if (!playing)
+            {
+                view.transform.localPosition=eyes;
+                view.transform.localRotation=look;
+            }
+            else
+            {
+                Time.timeScale=oldScale;
+                AudioListener.pause=false;
+            }
+            open=resume=false;
+            playing=true;
+            save.MenuVisible=false;
+            Apply();
+            for (int i=0;i<controls.Length;i++) controls[i].enabled=restore[i];
+            Cursor.lockState=CursorLockMode.Locked;
+        }
+
+        private void Panorama()
+        {
+            // Offset the peak to leave the left third clear for the title.
+            float a=angle*Mathf.Deg2Rad;
+            var position=new Vector3(760*Mathf.Sin(a),210,-760*Mathf.Cos(a));
+            var right=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+            var focus=Vector3.up*262-right*(205*Mathf.Min(1,view.aspect/1.6f));
+            view.transform.SetPositionAndRotation(position,Quaternion.LookRotation(focus-position));
+            view.fieldOfView=47;
+        }
+
+        private void Update()
+        {
+            var keys=Keyboard.current;
+            bool escape=keys?.escapeKey.wasPressedThisFrame==true;
+            if (!open)
+            {
+                if (escape && !panel.BlocksInput) Show();
+                return;
+            }
+            // Let the menu consume the click or Escape before gameplay sees it.
+            if (resume)
+            {
+                if (!escape && Mouse.current?.leftButton.isPressed!=true) Play();
+                return;
+            }
+            if (escape && settings) Back();
+            else if (!settings && ((playing && escape) || keys?.enterKey.wasPressedThisFrame==true))
+                resume=true;
+            if (!playing && orbit)
+            {
+                angle=Mathf.Repeat(angle+Time.unscaledDeltaTime*1.35f,360);
+                Panorama();
+            }
+        }
+
+        private void Back()
+        {
+            Store();
+            settings=false;
+        }
+
+        private static void Box(Rect r,Color color,float radius=0) =>
+            GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,color,0,radius);
+
+        private void Text(Rect r,string value,int size,Color color,bool bold=false,TextAnchor align=TextAnchor.MiddleLeft)
+        {
+            label.fontSize=size;
+            label.fontStyle=bold ? FontStyle.Bold : FontStyle.Normal;
+            label.normal.textColor=color;
+            label.alignment=align;
+            GUI.Label(r,value,label);
+        }
+
+        private bool Button(float x,float y,string title,bool primary=false,string hint=null)
+        {
+            var rect=new Rect(x,y,356,57);
+            bool hover=rect.Contains(Event.current.mousePosition);
+            Box(rect,primary ? (hover ? Color.white : Mint) :
+                new Color(.08f,.16f,.19f,hover ? .98f : .85f),13);
+            Text(new Rect(x+22,y,240,57),title,20,primary ? Ink : Color.white,true);
+            if (hint!=null) Text(new Rect(x+225,y,110,57),hint,13,primary ? Ink : Soft,true,TextAnchor.MiddleRight);
+            return GUI.Button(rect,GUIContent.none,GUIStyle.none);
+        }
+
+        private float Slider(float x,float y,string title,float value,float min,float max,string display)
+        {
+            Text(new Rect(x,y,275,29),title,18,Color.white,true);
+            Text(new Rect(x+275,y,81,29),display,17,Mint,true,TextAnchor.MiddleRight);
+            var track=new Rect(x,y+33,356,26);
+            float next=GUI.HorizontalSlider(track,value,min,max,GUIStyle.none,thumb);
+            float width=(next-min)/(max-min)*340;
+            Box(new Rect(x+8,y+43,340,6),new Color(.25f,.36f,.38f),3);
+            Box(new Rect(x+8,y+43,width,6),Mint,3);
+            Box(new Rect(x+width,y+38,16,16),Color.white,8);
+            return next;
+        }
+
+        private void Options(float x,float y)
+        {
+            Text(new Rect(x,y,360,60),"Настройки",39,Color.white,true);
+            volume=Slider(x,y+89,"Громкость",volume,0,1,$"{volume*100:0}%");
+            sensitivity=Slider(x,y+163,"Чувствительность мыши",sensitivity,.5f,4,$"{sensitivity:0.00}");
+            fov=Slider(x,y+237,"Поле зрения",fov,55,95,$"{fov:0}°");
+            Apply();
+            if (Button(x,y+323,"Облёт горы",false,orbit ? "ВКЛ" : "ВЫКЛ")) orbit=!orbit;
+            if (Button(x,y+394,"Готово",true,"ESC")) Back();
+        }
+
+        private void OnGUI()
+        {
+            if (!open) return;
+            if (label==null)
+            {
+                label=new GUIStyle(GUI.skin.label) { padding=new RectOffset() };
+                thumb=new GUIStyle { fixedWidth=16, fixedHeight=26 };
+            }
+            float scale=Mathf.Min(Screen.width/640f,Screen.height/780f);
+            if (scale<=0) return;
+            var previous=GUI.matrix;
+            GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+            float w=Screen.width/scale,h=Screen.height/scale;
+            float x=Mathf.Min(w*.077f,120),y=(h-516)*.5f;
+            if (playing) Box(new Rect(0,0,w,h),new Color(0,.04f,.05f,.39f));
+            GUI.DrawTexture(new Rect(0,0,Mathf.Max(845,w*.66f),h),shade);
+            if (settings) Options(x,y+25);
+            else
+            {
+                Box(new Rect(x,y+10,32,4),Mint,2);
+                Text(new Rect(x+44,y,320,24),"DESTROY THE MOUNTAIN",15,Mint,true);
+                Text(new Rect(x-4,y+32,460,99),"СНЕСИ",84,Color.white,true);
+                Text(new Rect(x-4,y+113,460,99),"ГОРУ",84,Gold,true);
+                Text(new Rect(x,y+212,445,32),playing ? "Пауза" : save.MenuStatus,16,Color.white,true);
+                if (Button(x,y+265,playing || save.HasWorld ? "Продолжить" : "Играть",true,"ENTER")) resume=true;
+                var coop=new Rect(x,y+334,356,57);
+                Box(coop,new Color(.06f,.13f,.15f,.67f),13);
+                Text(new Rect(x+22,coop.y,148,57),"Кооператив",20,Soft,true);
+                Text(new Rect(x+172,coop.y,163,57),"В РАЗРАБОТКЕ",13,Gold,true,TextAnchor.MiddleRight);
+                if (Button(x,y+403,"Настройки")) settings=true;
+                if (Button(x,y+472,"Выйти из игры"))
+                {
+#if UNITY_EDITOR
+                    UnityEditor.EditorApplication.isPlaying=false;
+#else
+                    Application.Quit();
+#endif
+                }
+            }
+            if (save.ReadOnly) Text(new Rect(x,h-64,540,36),"Ошибка загрузки. Сохранение отключено.",17,Gold,true);
+            GUI.matrix=previous;
+        }
+
+        private void OnDisable()
+        {
+            if (settings) Store();
+            if (open && playing)
+            {
+                Time.timeScale=oldScale;
+                AudioListener.pause=false;
+            }
+        }
+
+        private void OnDestroy() { if (shade) Destroy(shade); }
+    }
+}

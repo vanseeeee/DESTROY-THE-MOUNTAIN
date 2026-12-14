@@ -15,6 +15,12 @@ namespace DestroyTheMountain.Mountain
         private int savedCount, savedRevision;
         private float nextSave, hideMessage;
         private bool writable;
+        internal bool MenuVisible { get; set; }
+        internal bool HasWorld { get; private set; }
+        internal bool ReadOnly => !writable;
+        internal string MenuStatus => HasWorld
+            ? $"{(writable ? "Одиночная игра" : "Резервная копия")}   /   {100d*mountain.RemovedSamples/Math.Max(1,mountain.InitialSamples):0.#####}% добыто"
+            : "Одиночная игра";
 
         private void Start()
         {
@@ -29,6 +35,7 @@ namespace DestroyTheMountain.Mountain
                 {
                     journal.AddRange(DigJournal.Read(path, mountain.Seed, out var inventory));
                     mountain.Restore(journal, inventory);
+                    HasWorld = true;
                     savedCount = journal.Count;
                     Notify($"Гора загружена · {savedCount} ударов");
                 }
@@ -52,6 +59,7 @@ namespace DestroyTheMountain.Mountain
             {
                 var backup = DigJournal.Read(path + ".bak", mountain.Seed, out var inventory);
                 mountain.Restore(backup, inventory);
+                HasWorld = true;
                 Notify("Загружена резервная копия. Сохранение отключено.", true);
             }
             catch (Exception error) when (IsFileError(error)) { Debug.LogError(error); }
@@ -62,7 +70,7 @@ namespace DestroyTheMountain.Mountain
 
         private void Update()
         {
-            if (!writable) return;
+            if (MenuVisible || !writable) return;
             bool manual = Keyboard.current?.f5Key.wasPressedThisFrame == true;
             if (!manual && Time.unscaledTime < nextSave) return;
             Save(manual);
@@ -99,7 +107,7 @@ namespace DestroyTheMountain.Mountain
 
         private void OnGUI()
         {
-            if (Time.unscaledTime < hideMessage)
+            if (!MenuVisible && Time.unscaledTime < hideMessage)
                 GUI.Box(new Rect((Screen.width - 420) * .5f, 20, 420, 32), message);
         }
 

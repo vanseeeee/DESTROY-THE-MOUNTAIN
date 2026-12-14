@@ -11,6 +11,7 @@ namespace DestroyTheMountain.Player
         [SerializeField] private float sprintSpeed = 8f;
         [SerializeField] private float mouseSensitivity = 1.8f;
         [SerializeField] private float jumpHeight = 1.2f;
+        internal float Sensitivity { get => mouseSensitivity; set => mouseSensitivity=value; }
         private CharacterController controller;
         private MiningPanel panel;
         [SerializeField] private float pitch = -24f;

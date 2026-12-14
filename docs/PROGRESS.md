@@ -158,3 +158,10 @@ The host should validate reach and tool cooldown, assign a sequence number and b
 - [x] Added cliff runoff and sediment bands, cooler meadow shadows, foothill haze and more snow coverage. Kept the mining field, collider positions and DTM4 save format.
 - [x] Temporary .NET harness with substitute APIs generated 232 vegetation batches and 660,180 triangles, up from 231 and 634,929. Checked winding on the ground, nonzero triangle area and clearance from the excavation. Compared all 320,000 ground triangles with the previous offline mesh and verified two unique triangles per cell. C# 9 syntax checked across 30 files. See [offline views](previews/README.md).
 - [ ] Regenerate in Unity, run Test valley geometry, inspect the Strata shader at different distances and profile wind animation and frame cost on Windows.
+
+## Trailhead menu and pause
+
+- [x] Added the opening camera orbit, solo entry, saved percentage, read-only warning, disabled co-op label and an exit action. The existing world loads once. Its player observer stays in place. No network service is connected.
+- [x] Esc pauses simulation and audio outside the inventory. Restore each controller's prior state on resume, including when driving. Store volume, shared mouse sensitivity, gameplay FOV and orbit preference in PlayerPrefs.
+- [x] Temporary .NET harness with substitute APIs tested first play, preferences, inventory Esc, pause in the cab, existing slot and read-only backup using simulated journal reads. Re-ran crawler and mining harness checks. Recorded layout for [offline previews](previews/README.md). Checked C# 9 syntax in 31 files.
+- [ ] Regenerate in Unity and check cursor capture, slider dragging, full orbit, play and quit, settings after restart and save replay in a Windows build.
