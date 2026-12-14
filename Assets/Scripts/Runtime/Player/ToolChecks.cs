@@ -25,7 +25,7 @@ namespace DestroyTheMountain.Player
             if (IndustrialTools.Available(99,100000)!=0 || IndustrialTools.Available(100,100000)!=1 ||
                 IndustrialTools.Available(999,100000)!=1 || IndustrialTools.Available(1000,100000)!=2)
                 throw new Exception("Unexpected crawler module unlock threshold.");
-            foreach (var name in new[] {"Swing", "Breaker", "Auger", "Clank", "Grind"})
+            foreach (var name in new[] {"Swing", "Breaker", "Auger", "Clank", "Grind", "Fracture"})
             {
                 var clip = Resources.Load<AudioClip>("Tools/" + name);
                 if (!clip || clip.samples <= 0) throw new Exception($"Missing sound {name}.");

@@ -16,14 +16,16 @@ Shader "Mountain/Rock Powder"
             {
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
-                half opacity : TEXCOORD1;
+                half4 tint : TEXCOORD1;
             };
             Varyings Vert(float3 position : POSITION, float2 uv : TEXCOORD0, half4 color : COLOR)
             {
                 Varyings o;
                 o.positionCS = TransformObjectToHClip(position);
                 o.uv = uv * 2 - 1;
-                o.opacity = color.a;
+                o.tint = color;
+                float distanceToEye = -TransformWorldToView(TransformObjectToWorld(position)).z;
+                o.tint.a *= smoothstep(.45,1.85,distanceToEye);
                 return o;
             }
             half4 Frag(Varyings i) : SV_Target
@@ -35,7 +37,7 @@ Shader "Mountain/Rock Powder"
                 float depth=sqrt(falloff);
                 half3 tint=lerp(half3(.24,.17,.145),half3(.91,.725,.46),
                     saturate(.34+.39*depth+.29*q.y+.13*curl.x));
-                return half4(tint,i.opacity * falloff * (.52+.48*depth));
+                return half4(tint*i.tint.rgb,i.tint.a * falloff * (.52+.48*depth));
             }
             ENDHLSL
         }

@@ -144,3 +144,10 @@ The host should validate reach and tool cooldown, assign a sequence number and b
 - [x] Rebuilt the baked chassis with rounded fenders, vents, a visor, mirrors, lamp housings and rear counterweight. Preserved the seat, track mounts, collider and drill travel. Mirrors and lens details are decorative.
 - [x] The offline harness produced 11,756 chassis triangles with finite data and no degenerate faces. A 9 by 7 sample of central viewing rays cleared the chassis alone. The attached cutter remains visible at the bottom of the window. Added three [offline previews](previews/README.md). C# syntax checked across 30 files.
 - [ ] Regenerate the scene in Unity, run Test crawler geometry and inspect shadows, slope clearance and frame cost in Play Mode.
+
+## Industrial rock fracture
+
+- [x] Added a rotating spray of shards and sparks followed by a world-space dust and gravel wake after 135 ms. The two powered modules use distinct tints and spread. Near-camera powder fades by view depth. The existing three 96-particle pools and two audio sources are reused.
+- [x] Added an original synthesized mono fracture layer and included it in Test hand tools. Recorded [offline previews](previews/README.md) with approximate physics, lighting and audio.
+- [x] Temporary .NET tests ran the emission and queue logic with substitute APIs across three tiers and four surface normals. Verified burst counts, delay, one-shot delivery, four pending wakes and expiry. Checked C# 9 syntax in 30 files.
+- [ ] In Unity run Test hand tools, then drill while driving and with both autonomous drills active. Check near-camera visibility, sound levels, particle saturation and frame cost. Particles use gravity and initial floor deflection without mesh collisions.

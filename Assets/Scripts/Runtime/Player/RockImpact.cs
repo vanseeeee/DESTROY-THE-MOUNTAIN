@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace DestroyTheMountain.Player
 {
-    // Three bounded emitters and two impact voices shared across all hand tools.
+    // Three bounded emitters and two impact voices shared across hand tools and machines.
     internal sealed class RockImpact
     {
         private readonly GameObject root;
@@ -146,14 +146,23 @@ namespace DestroyTheMountain.Player
             if (ring && mineral.HasValue && mineral != Mineral.Coal)
                 source.PlayOneShot(ring, mineral == Mineral.Iron ? .32f : .56f);
 
+            if (tier>0)
+            {
+                if (fracture) source.PlayOneShot(fracture,1.45f);
+                Erupt(point,normal,tier,false);
+                wakes[cursor]=new Wake { point=point,normal=normal,tier=tier,due=Time.time+.135f };
+                cursor=(cursor+1)%wakes.Length;
+                return;
+            }
+
             var tint = ShardColor(mineral);
-            int debris = tier>0 ? 30+6*tier : powered ? 16 : 27;
-            int hot = tier>0 ? 18+4*tier : tool == HandTool.Auger ? 11 : powered || mineral.HasValue ? 8 : 4;
+            int debris = powered ? 16 : 27;
+            int hot = tool == HandTool.Auger ? 11 : powered || mineral.HasValue ? 8 : 4;
             Vector3 tangent = Vector3.Cross(normal, Mathf.Abs(normal.y) > .9f ? Vector3.right : Vector3.up).normalized;
             Vector3 across = Vector3.Cross(normal,tangent);
             for (int i = 0; i < debris+hot; i++)
             {
-                bool powderPuff = i < (tier>0 ? 8+tier*2 : powered ? 4 : 7);
+                bool powderPuff = i < (powered ? 4 : 7);
                 bool spark = i >= debris;
                 float angle = Random.Range(0,2*Mathf.PI);
                 var radial = tangent*Mathf.Cos(angle) + across*Mathf.Sin(angle);
@@ -172,17 +181,75 @@ namespace DestroyTheMountain.Player
                     particle.startSize = Random.Range(.14f,.23f);
                     particle.velocity *= .68f;
                 }
-                if (tier>0)
-                {
-                    particle.position += radial*Random.Range(.2f,1f+tier*.65f);
-                    particle.velocity *= 1.55f+tier*.45f;
-                    particle.startSize = powderPuff ? Random.Range(1.3f,2.4f)*tier :
-                        spark ? Random.Range(.04f,.09f) : Random.Range(.15f,.46f);
-                    particle.startLifetime = powderPuff ? 1.12f : spark ? .35f : .76f;
-                    if (spark) particle.startColor = tier==3 ? new Color(.83f,.2f,1) :
-                        tier==2 ? new Color(.15f,.9f,1) : new Color(1,.53f,.12f);
-                }
                 (spark ? sparks : powderPuff ? dust : chips).Emit(particle, 1);
+            }
+        }
+
+        // Deferred dust and gravel stay at the cut even when the rig drives on.
+        // Overload drops only a pending cosmetic aftershock, never a mining command.
+        private struct Wake
+        {
+            public float due;
+            public Vector3 point, normal;
+            public int tier;
+        }
+        private readonly Wake[] wakes = new Wake[4];
+        private int cursor;
+        private readonly AudioClip fracture = Resources.Load<AudioClip>("Tools/Fracture");
+
+        public void Tick(float now)
+        {
+            for (int i=0;i<wakes.Length;i++)
+            {
+                var wake=wakes[i];
+                if (wake.tier==0 || now<wake.due) continue;
+                wakes[i]=default;
+                if (now-wake.due<.25f) Erupt(wake.point,wake.normal,wake.tier,true);
+            }
+        }
+
+        private void Erupt(Vector3 point,Vector3 normal,int tier,bool late)
+        {
+            float scale=tier==3 ? 2.15f : tier==2 ? 1.35f : 1;
+            var heat=tier==3 ? new Color(.83f,.2f,1) :
+                tier==2 ? new Color(.15f,.9f,1) : new Color(1,.52f,.10f);
+            var tangent=Vector3.Cross(normal,Mathf.Abs(normal.y)>.9f ? Vector3.right : Vector3.up).normalized;
+            var across=Vector3.Cross(normal,tangent);
+            float phase=Random.Range(0f,2*Mathf.PI);
+            int puffs=late ? 10 : 5;
+            int stones=late ? 8 : 18+2*tier;
+            int count=puffs+stones+(late ? 0 : 24+4*tier);
+            for (int i=0;i<count;i++)
+            {
+                // A golden angle distributes each group around the whole rim.
+                float angle=phase+i*2.399963f+Random.Range(-.15f,.15f);
+                Vector3 side=tangent*Mathf.Cos(angle)+across*Mathf.Sin(angle);
+                bool mist=i<puffs, hot=i>=puffs+stones;
+                bool slab=!mist && !hot && !late && (i-puffs)%4==0;
+                float radius=late ? Random.Range(.9f,1.65f) : Random.Range(.06f,.65f);
+                var position=point+normal*.15f+side*(radius*scale);
+                var direction=side;
+                if (tier==1) direction+=Vector3.Cross(normal,side)*.44f;
+                float speed=mist ? Random.Range(1.05f,2.1f) : hot ? Random.Range(6f,13f) :
+                    slab || late ? Random.Range(1.8f,3.8f) : Random.Range(3f,7f);
+                var velocity=direction*(speed*scale)+normal*Random.Range(.45f,hot ? 4 : 1.85f);
+                velocity+=Vector3.up*(mist ? .75f : late ? .65f : 2.1f);
+                // The valley has a solid floor at y=0. Redirect low jets along it.
+                if (position.y<.14f) position.y=.14f;
+                if (position.y<.9f && velocity.y<0) velocity.y*=-.42f;
+                float life=mist ? (late ? 1.24f : .65f) : hot ? Random.Range(.16f,.38f) :
+                    late ? .48f : Random.Range(.54f,.91f);
+                float size=mist ? (late ? 2.65f : 1.72f)*scale : hot ? Random.Range(.045f,.092f) :
+                    slab ? Random.Range(.44f,.67f) : Random.Range(.09f,.25f);
+                Color tint=mist ? Color.Lerp(Color.white,heat,.12f) : hot ? Color.Lerp(heat,Color.white,Random.Range(0,.35f)) :
+                    Color.Lerp(new Color(.16f,.12f,.10f),new Color(.65f,.49f,.31f),Random.Range(0f,1f));
+                var particle=new ParticleSystem.EmitParams
+                {
+                    position=position, velocity=velocity, startLifetime=life, startSize=size,
+                    startColor=tint, rotation=hot ? 0 : Random.Range(0f,360f),
+                    angularVelocity=hot ? 0 : Random.Range(-1f,1f)*(mist ? 65 : 540)
+                };
+                (hot ? sparks : mist ? dust : chips).Emit(particle,1);
             }
         }
 

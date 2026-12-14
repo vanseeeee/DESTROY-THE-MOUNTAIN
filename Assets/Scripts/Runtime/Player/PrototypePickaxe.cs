@@ -39,6 +39,7 @@ namespace DestroyTheMountain.Player
 
         private void LateUpdate()
         {
+            impact?.Tick(Time.time);
             if (panel) panel.AimedOre = null;
             if (!playerCamera || (panel && (panel.BlocksInput || panel.Driving)) || Cursor.lockState != CursorLockMode.Locked)
             {
