@@ -16,8 +16,8 @@ namespace DestroyTheMountain.Mountain
         private readonly HashSet<Vector3Int> runtimeMeshes = new HashSet<Vector3Int>();
         private readonly Dictionary<Vector3Int, MeshCollider> physics = new Dictionary<Vector3Int, MeshCollider>();
 
-        [SerializeField] private MiningBalance balance = new MiningBalance();
-        public MiningBalance Balance => balance;
+        [SerializeField] private MiningBalance campaignBalance = new MiningBalance();
+        public MiningBalance Balance => campaignBalance;
         public MiningState Inventory { get; private set; } = new MiningState();
         private readonly int[] loot = new int[MiningState.Kinds];
 
@@ -187,7 +187,7 @@ namespace DestroyTheMountain.Mountain
             {
                 System.Array.Clear(loot, 0, loot.Length);
                 amount = Carve(local, true);
-                if (!Inventory.CanCollect(amount,balance))
+                if (!Inventory.CanCollect(amount,Balance))
                 {
                     System.Array.Clear(loot, 0, loot.Length);
                     return StrikeResult.Full;
@@ -196,7 +196,7 @@ namespace DestroyTheMountain.Mountain
             dirty.Clear();
             Carve(local);
             if (dirty.Count == 0) return StrikeResult.Miss;
-            if (collect) LastAutoSale = Inventory.Deposit(loot,amount,balance);
+            if (collect) LastAutoSale = Inventory.Deposit(loot,amount,Balance);
             foreach (var index in dirty) Rebuild(index);
             Dug?.Invoke(local);
             return StrikeResult.Hit;

@@ -34,8 +34,9 @@ namespace DestroyTheMountain.Player
             CheckPurchases();
             CheckAutoSale();
             var geometry = new ToolGeometry();
-            for (int level=0;level<=3;level++) CheckMesh(geometry.Build(HandTool.Pick,false,level));
-            foreach (var id in new[] {HandTool.Breaker, HandTool.Auger})
+            CheckMesh(geometry.Skiff());
+            for (int level=0;level<=5;level++) CheckMesh(geometry.Build(HandTool.Pick,false,level));
+            foreach (var id in new[] {HandTool.Breaker, HandTool.Auger, HandTool.Corer, HandTool.Plasma, HandTool.Resonator})
             {
                 CheckMesh(geometry.Build(id));
                 CheckMesh(geometry.Build(id,true));
@@ -54,71 +55,97 @@ namespace DestroyTheMountain.Player
             Tick(1.1f);
             if (cycle.Selected!=HandTool.Auger || cycle.Advance<=0 || cycle.Radius<=1.16f)
                 throw new Exception("Auger selection failed.");
-            Tick(1.2f,false,-1);
+            Tick(1.2f,false,0,5);
             Tick(1.5f);
+            Tick(1.51f,false,-1);
+            Tick(1.8f);
             if (cycle.Selected!=HandTool.Pick) throw new Exception("Wheel wrap failed.");
-            Tick(1.6f,false,1);
-            Tick(1.9f);
-            if (cycle.Selected!=HandTool.Auger) throw new Exception("Reverse wheel failed.");
-            Tick(2,false,0,0);
-            Tick(2.3f,true);
+            Tick(1.81f,false,1);
+            Tick(2.1f);
+            if (cycle.Selected!=HandTool.Resonator) throw new Exception("Reverse wheel failed.");
+            Tick(2.2f,false,0,0);
+            Tick(2.5f,true);
             cycle.Cancel();
-            if (cycle.Selected!=HandTool.Pick || Tick(2.6f)) throw new Exception("Pending strike after cancel.");
+            if (cycle.Selected!=HandTool.Pick || Tick(2.8f)) throw new Exception("Pending strike after cancel.");
             Debug.Log("Hand tools OK. Meshes, materials, sounds, timing and selection checked.");
         }
 
         private static void CheckPurchases()
         {
-            var rules = new MiningBalance { breakerCost = 30, augerCost = 70 };
-            var bag = new MiningState();
-            bag.CycleTool(-1);
-            if (bag.SelectedSlot != 0 || bag.SelectTool(1) || bag.BuyTool(1,rules))
+            var rules=new MiningBalance();
+            var bag=new MiningState();
+            if (bag.Buy(Upgrade.Head,rules) || bag.SelectTool(1) || bag.BuyTool(1,rules))
                 throw new Exception("New inventory must start with the pick alone.");
-            bag.Collect(new[] {100,0,0,0,0,0,0});
+            bag.Collect(new[]{0,0,0,0,0,0,2000000});
             bag.Sell(rules);
-            if (bag.BuyTool(2,rules) || !bag.BuyTool(1,rules) || bag.BuyTool(1,rules) ||
-                bag.Coins != 70 || bag.SelectedSlot != 1)
-                throw new Exception("Incorrect tool order or duplicate debit.");
-            bag.CycleTool(-1);
-            if (bag.SelectedSlot != 0 || !bag.BuyTool(2,rules) || bag.Coins != 0)
-                throw new Exception("Locked slot or exact-price purchase failed.");
-
-            string path = Path.Combine(Application.temporaryCachePath,Guid.NewGuid()+".dtm");
+            for (int i=0;i<3;i++) bag.Buy(Upgrade.Pack,rules);
+            if (bag.BuyVehicle(0,rules) || bag.BuyVehicle(1,rules) || bag.BuyVehicle(2,rules))
+                throw new Exception("Premature vehicle purchase.");
+            string path=Path.Combine(Application.temporaryCachePath,Guid.NewGuid()+".dtm");
             try
             {
-                if (bag.CrawlerReady) throw new Exception("Crawler unlocked without automatic sales.");
-                bag.Collect(new[] {10000,0,0,0,0,0,0});
-                bag.Sell(rules);
-                for (int i=0;i<3;i++) bag.Buy(Upgrade.Pack,rules);
-                if (!bag.CrawlerReady) throw new Exception("Crawler stayed locked.");
-                bag.Park(new Vector3(-10,1,-412),83);
+                for (int i=0;i<MiningState.ToolCount;i++)
+                {
+                    if (bag.SelectedSlot!=i || bag.Rank(i)!=0) throw new Exception("Upgrades leaked to next tool.");
+                    for (int j=0;j<4;j++) bag.Buy(j%2==0 ? Upgrade.Head : Upgrade.Speed,rules);
+                    long before=bag.Coins;
+                    if (bag.BuyTool(i+1,rules) || bag.Coins!=before) throw new Exception("Level 4 bypass.");
+                    bag.Buy(Upgrade.Head,rules);
+                    if (i==2)
+                    {
+                        // At this point the prefix is also valid as an old max-pack save.
+                        bag.Park(new Vector3(-10,1,-412),83);
+                        CheckLegacy(path,bag);
+                    }
+                    if (i==3 && !bag.BuyVehicle(0,rules)) throw new Exception("Crawler stayed locked.");
+                    if (i==4 && !bag.BuyVehicle(1,rules)) throw new Exception("Skiff stayed locked.");
+                    if (i+1==MiningState.ToolCount) break;
+                    before=bag.Coins;
+                    if (!bag.BuyTool(i+1,rules) || bag.BuyTool(i+1,rules) || bag.Coins!=before-rules.ToolCost(i+1))
+                        throw new Exception("Tool unlock or duplicate debit.");
+                }
+                for(int i=0;i<3;i++) if (!bag.BuyVehicle(2,rules)) throw new Exception("Lift upgrade failed.");
+                if (bag.BuyVehicle(2,rules) || bag.BuyVehicle(0,rules) || bag.BuyVehicle(1,rules))
+                    throw new Exception("Repeated vehicle purchase.");
+                for(int i=0;i<2;i++) bag.Buy(Upgrade.Head,rules);
+                for(int i=0;i<3;i++) bag.Buy(Upgrade.Speed,rules);
+                if (bag.Rank(5)!=10 || bag.Buy(Upgrade.Head,rules) || bag.Buy(Upgrade.Speed,rules))
+                    throw new Exception("Tool level cap failed.");
                 DigJournal.Write(path,42,Array.Empty<DigCommand>(),bag);
                 DigJournal.Read(path,42,out var copy);
-                if (copy.SelectedSlot != 2 || copy.OwnedTools != 3 || copy.Coins != bag.Coins ||
-                    !copy.Parked || copy.ParkingYaw != 83 || copy.ParkingPoint != bag.ParkingPoint)
-                    throw new Exception("Tool inventory did not survive reload.");
-
-                // Strip the appended fields and recompute each earlier payload digest.
-                byte[] current = File.ReadAllBytes(path);
-                using var sha = System.Security.Cryptography.SHA256.Create();
-                for (int version = 3; version >= 1; version--)
-                {
-                    current[3] = (byte)('0'+version);
-                    int length = 12 + (version == 3 ? MiningState.ToolBytes : version == 2 ? MiningState.PreviousBytes : 0);
-                    using (var file = File.Create(path))
-                    {
-                        file.Write(current,0,length);
-                        file.Write(sha.ComputeHash(current,0,length),0,32);
-                    }
-                    DigJournal.Read(path,42,out var migrated);
-                    if (migrated.OwnedTools != 3 || migrated.SelectedSlot != (version == 3 ? 2 : 0) || migrated.Parked)
-                        throw new Exception($"DTM{version} migration removed tools.");
-                }
+                if (copy.SelectedSlot!=5 || copy.OwnedTools!=6 || copy.Rank(0)!=5 || copy.Rank(5)!=10 ||
+                    !copy.SkiffReady || copy.LiftLevel!=3 || !copy.CrawlerReady || copy.Coins!=bag.Coins ||
+                    !copy.Parked || copy.ParkingYaw!=83 || copy.ParkingPoint!=bag.ParkingPoint)
+                    throw new Exception("Equipment did not survive reload.");
             }
             finally
             {
                 File.Delete(path);
                 File.Delete(path+".tmp");
+                File.Delete(path+".bak");
+            }
+        }
+
+        private static void CheckLegacy(string path,MiningState bag)
+        {
+            DigJournal.Write(path,42,Array.Empty<DigCommand>(),bag);
+            byte[] current=File.ReadAllBytes(path);
+            using var sha=System.Security.Cryptography.SHA256.Create();
+            int[] sizes={0,0,MiningState.PreviousBytes,MiningState.ToolBytes,MiningState.ParkingBytes};
+            for (int version=4;version>=1;version--)
+            {
+                current[3]=(byte)('0'+version);
+                int length=12+sizes[version];
+                using (var file=File.Create(path))
+                {
+                    file.Write(current,0,length);
+                    file.Write(sha.ComputeHash(current,0,length),0,32);
+                }
+                DigJournal.Read(path,42,out var migrated);
+                if (migrated.OwnedTools!=3 || migrated.SelectedSlot!=(version>=3 ? 2 : 0) ||
+                    migrated.Parked!=(version==4) || migrated.CrawlerReady!=(version>=2) ||
+                    migrated.Rank(2)!=(version>=2 ? 5 : 0) || migrated.SkiffReady)
+                    throw new Exception($"DTM{version} migration removed equipment.");
             }
         }
 

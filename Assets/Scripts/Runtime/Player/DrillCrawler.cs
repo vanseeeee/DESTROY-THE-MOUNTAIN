@@ -84,11 +84,12 @@ namespace DestroyTheMountain.Player
                 return;
             }
 
+            if (panel.Flying) { panel.VehiclePrompt=null; return; }
             float distance = Vector3.Distance(transform.position,Body.position);
             bool near = distance < 4.8f;
             bool recall = distance > 6 && Vector3.Distance(transform.position,home) < 6;
             panel.VehiclePrompt = near ? Bag.CrawlerReady ? "[ F ]   Сесть в буровую" :
-                "Для буровой нужны ручной бур и рюкзак III" :
+                "Купи буровую на станции · Техника" :
                 recall ? "[ G ]   Вернуть буровую в гараж" : null;
             if (Cursor.lockState != CursorLockMode.Locked) return;
             if (recall && keys.gKey.wasPressedThisFrame)

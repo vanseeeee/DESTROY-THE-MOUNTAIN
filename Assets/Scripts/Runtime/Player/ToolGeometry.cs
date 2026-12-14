@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace DestroyTheMountain.Player
 {
-    internal enum HandTool { Pick, Breaker, Auger }
+    internal enum HandTool { Pick, Breaker, Auger, Corer, Plasma, Resonator }
 
     // All profiles are in millimetres. Each moving assembly is a single mesh.
     internal sealed class ToolGeometry
@@ -21,7 +21,7 @@ namespace DestroyTheMountain.Player
             vertices.Add(a*.001f);
             vertices.Add(b*.001f);
             vertices.Add(c*.001f);
-            byte finish = color == Mint ? (byte)255 : color == Iron || color == Edge || color == Brass ? (byte)155 : (byte)22;
+            byte finish = color == Mint || color == 0xff9dff ? (byte)255 : color == Iron || color == Edge || color == Brass ? (byte)155 : (byte)22;
             var tint = new Color32((byte)(color>>16),(byte)(color>>8),(byte)color,finish);
             for (int i=0;i<3;i++)
             {
@@ -136,7 +136,7 @@ namespace DestroyTheMountain.Player
             Housing(Y*307,79,85,72,13,Ink);
             Housing(Y*307,60,91,78,10,level>=2 ? Teal : Copper);
             Tube(Y*307-Z*39,Y*307-Z*47,22,20,Brass,8);
-            Tube(Y*307-Z*47,Y*307-Z*50,13,11,level==3 ? Mint : Iron,6);
+            Tube(Y*307-Z*47,Y*307-Z*50,13,11,level>=3 ? Mint : Iron,6);
             Tube(Y*350,Y*362,26,21,Brass);
             // Forged grip collar, inset brass pins and two contrasting binding bands.
             for(int s=-1;s<=1;s+=2)
@@ -247,13 +247,117 @@ namespace DestroyTheMountain.Player
             }
         }
 
+        private void Advanced(HandTool tool,bool bit)
+        {
+            bool corer=tool==HandTool.Corer, plasma=tool==HandTool.Plasma;
+            int shell=corer ? 0xf2bd35 : plasma ? 0x3278dd : 0x8e51d9;
+            int light=corer ? Brass : plasma ? Mint : 0xff9dff;
+            if (bit)
+            {
+                Tube(-Z*32,Z*90,42,76,Ink);
+                if (corer)
+                {
+                    Tube(Z*76,Z*174,92,98,Iron,24);
+                    Tube(Z*146,Z*168,101,101,shell,24);
+                    for(int i=0;i<12;i++)
+                    {
+                        float a=i*Mathf.PI/6;
+                        var pos=(X*Mathf.Cos(a)+Y*Mathf.Sin(a))*85;
+                        Tube(pos+Z*159,pos+Z*224,19,10,Edge,6);
+                    }
+                }
+                else
+                {
+                    Tube(Z*80,Z*134,57,38,light,16);
+                    int count=plasma ? 3 : 6;
+                    for(int i=0;i<count;i++)
+                    {
+                        float a=i*2*Mathf.PI/count;
+                        var ray=X*Mathf.Cos(a)+Y*Mathf.Sin(a);
+                        var end=ray*(plasma ? 56 : 116)+Z*(plasma ? 235 : 148);
+                        Tube(ray*54+Z*31,end,26,19,shell);
+                        Tube(end-Z*22,end+Z*6,22,18,light);
+                    }
+                }
+                return;
+            }
+            var p=Y*65;
+            Housing(p+Z*78,190,154,216,36,Ink);
+            Housing(p+Z*75,204,163,145,38,shell);
+            for(int i=0;i<3;i++)
+                Housing(p+Z*(15+i*29),212,173,10,39,Iron);
+            Tube(p+Z*150,p+Z*335,86,59,Iron,16);
+            for(int i=0;i<4;i++)
+            {
+                float z=184+i*37;
+                Tube(p+Z*z,p+Z*(z+18),92-i*4,89-i*4,light,16);
+            }
+            Tube(p+Z*325,p+Z*368,78,66,shell,16);
+            Housing(p-Z*34,134,91,21,17,Edge);
+            Housing(p-Z*47,122,81,12,12,Ink);
+            for(int i=-3;i<=3;i++)
+                Housing(p-Z*55+X*(14*i),8,42-7*Mathf.Abs(i),5,2,light);
+            if (!corer)
+            {
+                int count=plasma ? 1 : 2;
+                for(int i=0;i<count;i++)
+                {
+                    var q=p+Y*105+X*(plasma ? 0 : i*102-51);
+                    Tube(q,q+Z*185,40,36,shell);
+                    Tube(q-Z*12,q+Z*7,33,40,Edge);
+                    Tube(q-Z*15,q-Z*12,23,23,light);
+                }
+            }
+            var rear=new Vector3(52,-38,-15);
+            var front=new Vector3(-188,5,156);
+            Tube(rear-Y*68,rear+Y*91,21,22,Rubber);
+            Tube(front-Y*70,front+Y*73,21,22,Rubber);
+            Tube(front+Y*70,p+Z*183,23,25,Iron);
+            Grip(rear,1);
+            Grip(front,-1);
+        }
+
+        public Mesh Skiff()
+        {
+            vertices.Clear(); colors.Clear(); indices.Clear();
+            Housing(Y*28,1160,145,1280,56,Ink);
+            Housing(Y*93,1110,55,1230,22,Teal);
+            for(int s=-1;s<=1;s+=2)
+            {
+                var column=X*(s*535);
+                Housing(column+Y*205,218,360,1440,58,Brass);
+                Tube(column+Y*250-Z*420,column+Y*904+Z*424,34,33,Iron);
+                Tube(column+Y*885+Z*406,column+Y*885+Z*826,30,30,Rubber);
+                Housing(column+Y*876+Z*726,210,165,460,44,Teal);
+                Housing(column+Y*887+Z*488,168,113,35,24,Ink);
+                for(int i=-2;i<=2;i++)
+                    Housing(column+Y*888+Z*465+X*(i*24),13,62,15,4,Mint);
+                for(int j=-1;j<=1;j+=2)
+                {
+                    var q=X*(s*785)+Z*(j*443);
+                    Tube(q-Y*140,q+Y*242,191,249,Iron,20);
+                    Tube(q+Y*178,q+Y*222,252,252,Brass,20);
+                    Tube(q+Y*242,q+Y*249,202,202,Ink,20);
+                    Tube(q+Y*250,q+Y*260,135,130,Mint,20);
+                    Tube(q-Y*172,q-Y*119,151,192,Mint,20);
+                }
+            }
+            return Finish("Sky lift");
+        }
+
         public Mesh Build(HandTool tool, bool bit=false, int level=0)
         {
             vertices.Clear(); colors.Clear(); indices.Clear();
-            if (bit) Bit(tool==HandTool.Auger);
+            if ((int)tool>=3) Advanced(tool,bit);
+            else if (bit) Bit(tool==HandTool.Auger);
             else if (tool==HandTool.Pick) Pick(level);
             else Machine(tool==HandTool.Auger);
-            var mesh=new Mesh {name=tool+(bit ? " bit" : " grip")};
+            return Finish(tool+(bit ? " bit" : " grip"));
+        }
+
+        private Mesh Finish(string name)
+        {
+            var mesh=new Mesh {name=name};
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
             mesh.SetTriangles(indices,0);

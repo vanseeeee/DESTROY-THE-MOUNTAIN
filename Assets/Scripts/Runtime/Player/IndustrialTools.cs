@@ -83,14 +83,19 @@ namespace DestroyTheMountain.Player
             period=heavy ? 1.65f : .32f;
             nextPulse=Time.time+period;
             panel.Charge=0;
+            Trace(head.position+head.forward*1.76f,hit.point,heavy);
+            Impact(hit.point,hit.normal,heavy ? 3 : 2);
+        }
+
+        internal void Trace(Vector3 start,Vector3 end,bool heavy)
+        {
             beam.startColor=beam.endColor=heavy ? new Color(.83f,.22f,1) : new Color(.09f,.95f,1);
             beam.startWidth=heavy ? .65f : .18f;
             beam.endWidth=heavy ? 2.8f : .54f;
-            beam.SetPosition(0,head.position+head.forward*1.76f);
-            beam.SetPosition(1,hit.point);
+            beam.SetPosition(0,start);
+            beam.SetPosition(1,end);
             beamEnd=Time.time+(heavy ? .26f : .15f);
             beam.enabled=true;
-            Impact(hit.point,hit.normal,heavy ? 3 : 2);
         }
 
         private void Impact(Vector3 point,Vector3 normal,int tier)
@@ -102,9 +107,9 @@ namespace DestroyTheMountain.Player
 
         private void Update()
         {
-            if (beam.enabled && (!panel.Driving || Time.time>=beamEnd)) beam.enabled=false;
+            if (beam.enabled && (Time.time>=beamEnd || panel.BlocksInput)) beam.enabled=false;
             if (panel.BlocksInput || Cursor.lockState!=CursorLockMode.Locked || !mountain.Inventory.CrawlerReady) return;
-            if (!panel.Driving && Keyboard.current?.qKey.wasPressedThisFrame==true) Launch();
+            if (!panel.Driving && !panel.Flying && Keyboard.current?.qKey.wasPressedThisFrame==true) Launch();
             int active=0;
             for (int i=0;i<jobs.Length;i++)
             {

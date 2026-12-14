@@ -6,8 +6,8 @@ namespace DestroyTheMountain.Player
     internal sealed class ToolRig
     {
         private readonly ToolGeometry geometry = new ToolGeometry();
-        private readonly Transform[] bodies = new Transform[3];
-        private readonly Transform[] bits = new Transform[3];
+        private readonly Transform[] bodies = new Transform[Mountain.MiningState.ToolCount];
+        private readonly Transform[] bits = new Transform[Mountain.MiningState.ToolCount];
         private readonly Material material;
         private readonly Transform root;
         private readonly AudioSource motor, swing;
@@ -22,7 +22,7 @@ namespace DestroyTheMountain.Player
             root.SetParent(camera,false);
             material = new Material(Resources.Load<Shader>("HandTools"));
             custom = prefab != null;
-            for (int i=0;i<3;i++)
+            for (int i=0;i<bodies.Length;i++)
             {
                 var body = new GameObject(((HandTool)i).ToString()).transform;
                 body.SetParent(root,false);
@@ -110,9 +110,9 @@ namespace DestroyTheMountain.Player
             body.localPosition=new Vector3(.348f,-.216f+shake*.002f,.535f+drive*.023f-kick*.032f);
             body.localRotation=Quaternion.Euler(-7+shake*.32f-3*kick,-27,-6+shake*.44f);
             bits[id].localPosition=new Vector3(0,.065f,.355f+kick*.069f);
-            if(id==2)
+            if(id>=2)
             {
-                spin=(spin+Time.deltaTime*970*drive*speed)%360;
+                spin=(spin+Time.deltaTime*(id==2 ? 970 : id==3 ? 680 : 250)*drive*speed)%360;
                 bits[id].localRotation=Quaternion.Euler(0,0,spin);
             }
         }

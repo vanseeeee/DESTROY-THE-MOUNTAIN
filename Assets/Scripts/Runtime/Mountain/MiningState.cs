@@ -11,18 +11,20 @@ namespace DestroyTheMountain.Mountain
     [Serializable]
     public sealed class MiningBalance
     {
-        public int soil = 1, stone = 3, coal = 7, iron = 14, gold = 45, diamond = 120, crystal = 260;
-        public int breakerCost = 950, augerCost = 4800;
-        public int ToolCost(int slot) => slot switch
-        {
-            0 => 0, 1 => Math.Max(1,breakerCost), 2 => Math.Max(1,augerCost),
-            _ => throw new ArgumentOutOfRangeException(nameof(slot))
-        };
+        public int soil = 1, stone = 2, coal = 5, iron = 9, gold = 22, diamond = 55, crystal = 110;
+        public int[] toolPrices = { 0, 11500, 54000, 240000, 1100000, 4700000 };
+        public int[] upgradeScale = { 1, 5, 23, 100, 440, 900 };
+        public int initialCapacity = 320;
+        public int[] headCosts = { 320, 920, 1800, 3600, 6900 };
+        public int[] speedCosts = { 260, 730, 1550, 3100, 5900 };
+        public int[] packCosts = { 420, 2300, 14800 };
+        public int crawlerCost = 1800000;
+        public int skiffCost = 4200000;
+        public int[] liftCosts = { 6000000, 12000000, 19000000 };
 
-        public int initialCapacity = 180;
-        public int[] headCosts = { 240, 4600, 32000 };
-        public int[] speedCosts = { 180, 3200, 24000 };
-        public int[] packCosts = { 160, 1250, 5400 };
+        public int ToolCost(int slot) => slot==0 ? 0 : Math.Max(1,toolPrices[slot]);
+        public int VehicleCost(int id,int level) => Math.Max(1,id==0 ? crawlerCost :
+            id==1 ? skiffCost : liftCosts[level]);
 
         public int Price(Mineral mineral)
         {
@@ -47,17 +49,47 @@ namespace DestroyTheMountain.Mountain
         internal const int Kinds = 7;
         internal const int PreviousBytes = sizeof(long) + (Kinds + 3) * sizeof(int);
         internal const int ToolBytes = PreviousBytes + 2;
-        internal const int SaveBytes = ToolBytes + 1 + 4*sizeof(float);
-        public const int ToolCount = 3;
-        private const int MaxLevel = 3;
+        internal const int ParkingBytes = ToolBytes + 1 + 4*sizeof(float);
+        internal const int SaveBytes = ParkingBytes + (ToolCount-1)*2 + 3;
+        public const int ToolCount = 6;
+        public const int Gate = 5;
+        public const int AxisLimit = 5;
+        public const int PackLimit = 3;
+        public const int LiftLimit = 3;
         private readonly int[] cargo = new int[Kinds];
-        private readonly int[] levels = new int[3];
+        private readonly int[] heads = new int[ToolCount], rates = new int[ToolCount];
+        private int pack;
 
         // Slots unlock in order. Only the unlocked prefix is valid for selection.
         public int OwnedTools { get; private set; } = 1;
         public int SelectedSlot { get; private set; }
 
-        public bool CrawlerReady => OwnedTools == ToolCount && AutoSell;
+        public bool CrawlerReady { get; private set; }
+        public bool SkiffReady { get; private set; }
+        public int LiftLevel { get; private set; }
+        public int Rank(int slot) => heads[slot]+rates[slot];
+        public bool CanUnlock(int slot) => slot>0 && slot<ToolCount && slot==OwnedTools && Rank(slot-1)>=Gate;
+        public bool CanBuyVehicle(int id) => id switch
+        {
+            0 => !CrawlerReady && AutoSell && Rank(3)>=Gate,
+            1 => !SkiffReady && AutoSell && Rank(4)>=Gate,
+            2 => SkiffReady && LiftLevel<LiftLimit,
+            _ => false
+        };
+
+        public bool BuyVehicle(int id,MiningBalance rules)
+        {
+            if (!CanBuyVehicle(id)) return false;
+            int price=rules.VehicleCost(id,LiftLevel);
+            if (Coins<price) return false;
+            Coins-=price;
+            if (id==0) CrawlerReady=true;
+            else if (id==1) SkiffReady=true;
+            else LiftLevel++;
+            Revision++;
+            return true;
+        }
+
         internal bool Parked { get; private set; }
         internal Vector3 ParkingPoint { get; private set; }
         internal float ParkingYaw { get; private set; }
@@ -90,7 +122,7 @@ namespace DestroyTheMountain.Mountain
 
         public bool BuyTool(int slot, MiningBalance rules)
         {
-            if (slot != OwnedTools || slot >= ToolCount) return false;
+            if (!CanUnlock(slot)) return false;
             int price = rules.ToolCost(slot);
             if (Coins < price) return false;
             Coins -= price;
@@ -98,18 +130,19 @@ namespace DestroyTheMountain.Mountain
             return SelectTool(slot);
         }
 
-        internal static MiningState LegacyInventory() => new MiningState { OwnedTools = ToolCount };
+        internal static MiningState LegacyInventory() => new MiningState { OwnedTools = 3 };
 
         public long Coins { get; private set; }
         public int Load { get; private set; }
         public int Revision { get; private set; }
         public int Amount(Mineral kind) => cargo[(int)kind];
-        public int Level(Upgrade item) => levels[(int)item];
-        public bool AutoSell => Level(Upgrade.Pack) == MaxLevel;
+        public int Level(Upgrade item) => item==Upgrade.Pack ? pack :
+            item==Upgrade.Head ? heads[SelectedSlot] : rates[SelectedSlot];
+        public bool AutoSell => pack == PackLimit;
         public int Capacity(MiningBalance rules) => Mathf.Clamp(rules.initialCapacity, 100, 1000000) << Level(Upgrade.Pack);
-        public float RadiusFactor => 1f + .22f * Level(Upgrade.Head);
-        public float StrengthFactor => 1f + .25f * Level(Upgrade.Head);
-        public float SpeedFactor => 1f + .4f * Level(Upgrade.Speed);
+        public float RadiusFactor => 1f + .076f * Level(Upgrade.Head);
+        public float StrengthFactor => 1f + .11f * Level(Upgrade.Head);
+        public float SpeedFactor => 1f + .12f * Level(Upgrade.Speed);
 
         internal void Collect(int[] loot)
         {
@@ -170,8 +203,9 @@ namespace DestroyTheMountain.Mountain
         {
             int level = Level(item);
             int[] costs = rules.Costs(item);
-            if (level >= MaxLevel || costs == null || level >= costs.Length) return 0;
-            return Math.Max(1, costs[level]);
+            if (level >= (item==Upgrade.Pack ? PackLimit : AxisLimit) || costs == null || level >= costs.Length) return 0;
+            int scale=item==Upgrade.Pack ? 1 : Math.Max(1,rules.upgradeScale[SelectedSlot]);
+            return (int)Math.Min(int.MaxValue,(long)Math.Max(1,costs[level])*scale);
         }
 
         public bool Buy(Upgrade item, MiningBalance rules)
@@ -179,7 +213,9 @@ namespace DestroyTheMountain.Mountain
             int cost = NextCost(item, rules);
             if (cost == 0 || Coins < cost) return false;
             Coins -= cost;
-            levels[(int)item]++;
+            if (item==Upgrade.Pack) pack++;
+            else if (item==Upgrade.Head) heads[SelectedSlot]++;
+            else rates[SelectedSlot]++;
             Revision++;
             return true;
         }
@@ -188,7 +224,9 @@ namespace DestroyTheMountain.Mountain
         {
             writer.Write(Coins);
             foreach (int value in cargo) writer.Write(value);
-            foreach (int level in levels) writer.Write(level);
+            writer.Write(heads[0]);
+            writer.Write(rates[0]);
+            writer.Write(pack);
             writer.Write((byte)OwnedTools);
             writer.Write((byte)SelectedSlot);
             writer.Write(Parked);
@@ -196,6 +234,14 @@ namespace DestroyTheMountain.Mountain
             writer.Write(ParkingPoint.y);
             writer.Write(ParkingPoint.z);
             writer.Write(ParkingYaw);
+            for (int i=1;i<ToolCount;i++)
+            {
+                writer.Write((byte)heads[i]);
+                writer.Write((byte)rates[i]);
+            }
+            writer.Write(CrawlerReady);
+            writer.Write(SkiffReady);
+            writer.Write((byte)LiftLevel);
         }
 
         internal static MiningState Read(BinaryReader reader, int bytes)
@@ -209,18 +255,19 @@ namespace DestroyTheMountain.Mountain
                 state.cargo[i] = value;
                 state.Load += value;
             }
-            for (int i = 0; i < state.levels.Length; i++)
-            {
-                int level = reader.ReadInt32();
-                if ((uint)level > MaxLevel) throw new InvalidDataException("Invalid equipment level.");
-                state.levels[i] = level;
-            }
+            bool current=bytes==SaveBytes;
+            state.heads[0]=reader.ReadInt32();
+            state.rates[0]=reader.ReadInt32();
+            state.pack=reader.ReadInt32();
+            int limit=current ? AxisLimit : 3;
+            if ((uint)state.heads[0]>limit || (uint)state.rates[0]>limit || (uint)state.pack>PackLimit)
+                throw new InvalidDataException("Invalid equipment level.");
             bool hasTools = bytes >= ToolBytes;
-            state.OwnedTools = hasTools ? reader.ReadByte() : ToolCount;
+            state.OwnedTools = hasTools ? reader.ReadByte() : 3;
             state.SelectedSlot = hasTools ? reader.ReadByte() : 0;
-            if (state.OwnedTools < 1 || state.OwnedTools > ToolCount || state.SelectedSlot >= state.OwnedTools)
+            if (state.OwnedTools < 1 || state.OwnedTools > (current ? ToolCount : 3) || state.SelectedSlot >= state.OwnedTools)
                 throw new InvalidDataException("Invalid tool inventory.");
-            if (bytes == SaveBytes)
+            if (bytes >= ParkingBytes)
             {
                 int parked = reader.ReadByte();
                 var point = new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
@@ -231,6 +278,33 @@ namespace DestroyTheMountain.Mountain
                 state.Parked = parked == 1;
                 state.ParkingPoint = point;
                 state.ParkingYaw = yaw;
+            }
+            if (current)
+            {
+                for (int i=1;i<ToolCount;i++)
+                {
+                    state.heads[i]=reader.ReadByte();
+                    state.rates[i]=reader.ReadByte();
+                    if (state.heads[i]>AxisLimit || state.rates[i]>AxisLimit || (i>=state.OwnedTools && state.Rank(i)!=0))
+                        throw new InvalidDataException("Invalid individual tool rank.");
+                }
+                int crawler=reader.ReadByte(), skiff=reader.ReadByte();
+                state.LiftLevel=reader.ReadByte();
+                if (crawler>1 || skiff>1 || state.LiftLevel>LiftLimit || (skiff==0 && state.LiftLevel!=0) ||
+                    ((crawler!=0 || skiff!=0) && !state.AutoSell))
+                    throw new InvalidDataException("Invalid vehicle inventory.");
+                state.CrawlerReady=crawler!=0;
+                state.SkiffReady=skiff!=0;
+            }
+            else
+            {
+                // In DTM2–4 the two performance upgrades applied to every owned tool.
+                for (int i=1;i<state.OwnedTools;i++)
+                {
+                    state.heads[i]=state.heads[0];
+                    state.rates[i]=state.rates[0];
+                }
+                state.CrawlerReady=state.OwnedTools==3 && state.AutoSell;
             }
             return state;
         }

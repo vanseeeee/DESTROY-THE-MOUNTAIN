@@ -108,6 +108,9 @@ namespace DestroyTheMountain.Editor
             var icons = Resources.Load<Texture2D>("Station/HandTools");
             if (!icons || Mathf.Abs(icons.width - 3 * icons.height) > 2)
                 throw new Exception("Expected three square hand tool icons in a row.");
+            var advanced = Resources.Load<Texture2D>("Station/Advanced");
+            if (!advanced || Mathf.Abs(advanced.width - 5 * advanced.height) > 4)
+                throw new Exception("Expected three advanced tools and two vehicle icons.");
             var root = new GameObject("Temporary mining test");
             root.transform.position = Vector3.right * 2200;
             try

@@ -33,15 +33,16 @@ Regenerate the prototype scene once to bake the layered trees, wind-driven lupin
 
 ## Hand tools
 
-New worlds start with the pickaxe. At the station press E and click **Инструменты**. Buy the jackhammer for 950 coins, then the auger for 4,800. Both prices are editable on Destructible Mountain → Balance. Purchases equip immediately. The wheel skips locked tools. Existing station scenes work without regeneration. Hold the left mouse button to work. Scroll in either direction or use the number keys outside the inventory. Opening the panel cancels the pending strike and stops motor audio.
+на станции нажми **E**. во вкладке инструментов выбери купленную модель и перейди в «Улучшения». мощность и скорость дают по пять уровней каждой модели. покупка следующей открывается с суммарного уровня 5, например 3 мощности и 2 скорости. рюкзак общий и в этот счёт не входит. вне магазина переключайся клавишами 1–6 или колёсиком.
 
-| Slot | Tool | Base behavior |
-| --- | --- | --- |
-| 1 | Pickaxe | Contact at 55% of the 0.27 s swing |
-| 2 | Jackhammer | 0.16 s period, 16% wider radius and 20% higher strength |
-| 3 | Hand auger | 0.115 s period, 28% wider radius, 40% higher strength and 0.72 m forward offset |
-
-The existing radius, strength and speed upgrades apply to all three. The bottom-center toolbar shows the three tools above their number keys. The raised mint slot marks the active tool. **Tools > Destroy the Mountain > Test hand tools** checks generated geometry, resources, timing and selection. In Play Mode, try switching mid-swing, approaching a wall, releasing the mouse and opening the station while a motor is running.
+| клавиша | инструмент | цена | особенность |
+| --- | --- | ---: | --- |
+| 1 | кирка | 0 | удар после замаха |
+| 2 | отбойник | 11 500 | частые удары |
+| 3 | ручной бур | 54 000 | проходка на 7 м |
+| 4 | коронка | 240 000 | углубляет срез на 2,8 м |
+| 5 | плазморез | 1 100 000 | луч до 24 м |
+| 6 | резонатор | 4 700 000 | импульс до 31 м |
 
 ## Mining and trade
 
@@ -52,7 +53,7 @@ Create a fresh prototype scene for the station, new HUD and inventory. Older sce
 | Tab | Inspect the backpack anywhere |
 | E | Open or close trade within 5.5 m of the counter |
 | R | Sell the entire pack in the station panel |
-| 1 / 2 / 3 | Buy an upgrade on Улучшения, or buy/equip a tool on Инструменты |
+| 1–3 or 4–6 | Activate the numbered station card |
 | Esc | Close the panel |
 | F5 | Save terrain, money, cargo, upgrades and tools |
 
@@ -62,19 +63,17 @@ Look for single glowing crystals on the slopes and freshly dug walls. Aim at any
 
 MountainBake v4 caches terrain, surface outcrops and their targeting data. A scene with an older cache builds both at runtime until you use **Tools > Destroy the Mountain > Create Prototype Scene** to prepare a new scene. This can slow down startup in older scenes. Excavation saves and the existing inventory remain compatible. Newly exposed ore is reconstructed from the edited field and seed.
 
-One newly emptied solid sample grants one inventory unit. At pack levels 0–2, a swing that would exceed capacity is rejected before changing the terrain. At level 3, a strike filling or exceeding capacity automatically sells the entire load including that strike at full station prices. Partial loads can still be sold at the counter. This works in existing saves without a format change. Higher overburden unlocks richer ore. Inspect **Destructible Mountain → Balance** to adjust the seven sale prices, initial pack size and three price lists. Default pack capacity is 180. Each upgrade track has three levels. A head level adds 22% of base radius and 25% of base strength, a speed level adds 40% of base swing frequency, and a pack level doubles capacity.
+One newly emptied solid sample grants one inventory unit. At pack levels 0–2, a swing that would exceed capacity is rejected before changing the terrain. At level 3, a strike filling or exceeding capacity automatically sells the entire load including that strike at full station prices. Partial loads can still be sold at the counter. Higher overburden unlocks richer ore.
 
-| Upgrade | Level 1 | Level 2 | Level 3 |
-| --- | ---: | ---: | ---: |
-| Head | 240 | 4,600 | 32,000 |
-| Speed | 180 | 3,200 | 24,000 |
-| Pack | 160 | 1,250 | 5,400 |
+**Destructible Mountain → Campaign Balance** задаёт цены и множители по порядку слотов. старые настройки Balance заменяются новыми значениями. каждый уровень мощности прибавляет 7,6% базового радиуса и 11% силы, скорость добавляет 12% базовой частоты. начальный рюкзак на 320 единиц удваивается за 420, 2 300 и 14 800 монет. третий уровень включает автопродажу.
 
-These are defaults for newly generated scenes. Existing scenes retain serialized prices. To adopt these prices, update the three cost arrays under Balance or generate a new prototype scene. Save files track levels independently of prices.
+## скайлифт
+
+в разделе «Техника» купи скайлифт за 4 200 000 после прокачки плазмореза до уровня 5 и рюкзака до III. буровая для этого не нужна. **V** пешком вызывает платформу. **WASD** перемещает её горизонтально, **Space / левый Ctrl** меняют высоту, **левый Shift** ускоряет. отпусти управление для зависания. потолок 655 м. подлети к породе на расстояние до 32 м, наведи прицел и зажми **ЛКМ**. три усиления за 6, 12 и 19 млн увеличивают радиус с 14 до 29 м, ускоряют движение и сокращают задержку между импульсами. **V** у земли завершает полёт. удерживай **G** две секунды для возврата к старту.
 
 ## Drill crawler
 
-Generate a new scene once with **Tools > Destroy the Mountain > Create Prototype Scene**. The drive-through garage is to the left of the shop at (-10, 0, -440). Owning the hand auger and the level 3 backpack unlocks the crawler. There is no separate fee. See [garage, cutter and cabin previews](docs/previews/README.md).
+Generate a new scene once with **Tools > Destroy the Mountain > Create Prototype Scene**. The drive-through garage is to the left of the shop at (-10, 0, -440). Buy the crawler for 1,800,000 on the vehicle tab after reaching corer rank 5 and backpack III. See [garage, cutter and cabin previews](docs/previews/README.md).
 
 | Input | Action |
 | --- | --- |
@@ -101,7 +100,7 @@ Run **Test crawler geometry** and **Test hand tools** from the project menu. In 
 
 ## Local excavation saves
 
-New prototype scenes restore the mountain automatically on Play. F5 saves excavation and trade changes together. Autosave runs every 60 seconds and when leaving Play Mode. The upper-right readout shows excavated volume and mountain completion. DTM4 adds the parked crawler position and heading. Players load on foot. DTM3 includes tool ownership and selection. DTM2 retains backpack, money and upgrades. DTM1 retains excavations with empty cargo. Both older formats keep all three tools unlocked and select the pickaxe. DTM1–3 saves start the crawler at the garage. Older builds cannot read DTM4. Player position is not persisted. Menu preferences are stored separately in PlayerPrefs.
+New prototype scenes restore the mountain automatically on Play. F5 saves excavation and trade changes together. Autosave runs every 60 seconds and when leaving Play Mode. The upper-right readout shows excavated volume and mountain completion. DTM5 stores individual ranks, vehicle purchases and lift upgrades. Loading DTM1–4 preserves previous purchases, applies former shared levels to owned tools and keeps previously unlocked crawlers. Back up saves before upgrading. Older builds cannot read DTM5. DTM4 adds the parked crawler position and heading. Players load on foot. DTM3 includes tool ownership and selection. DTM2 retains backpack, money and upgrades. DTM1 retains excavations with empty cargo. Both older formats keep all three tools unlocked and select the pickaxe. DTM1–3 saves start the crawler at the garage. Older builds cannot read DTM4. Player position is not persisted. Menu preferences are stored separately in PlayerPrefs.
 
 Each seed shares one slot across scenes in the same project. Files live under `Application.persistentDataPath` as `mountain-42.dtm` for the default seed. The previous revision is kept as `.dtm.bak`. If loading fails, saving is disabled for that session and the game attempts to open the backup. To recover, exit Play Mode, move the damaged file aside and copy the backup to the original name. For a fresh world move both files aside while stopped.
 
@@ -111,7 +110,7 @@ To check the round trip, dig a tunnel, note the volume, press F5, then stop and 
 - Density-field terrain is split into chunks; each dig changes local samples and regenerates nearby surface meshes and mesh colliders.
 - Surface nets extract shared vertices from a 1008 × 612 × 1008 m field. The initial height map is sampled at 1.5 m intervals. Signed 24³ pages store local changes, including caves and overhangs.
 - Dig commands use world-space center and radius, enabling later authoritative host replay. Local implementation only; **networking is not included**.
-- Three handheld tools and a piloted crawler use the same local mining and save path. Two automatic drills can also mine locally. Completion time is not balanced. The initial surface is baked when the editor creates the scene. Chunk object creation, save replay, dig updates and collider cooking still run on the main thread.
+- Six handheld tools, a sky lift and a piloted crawler use the same local mining and save path. Two automatic drills can also mine locally. Completion time is not balanced. The initial surface is baked when the editor creates the scene. Chunk object creation, save replay, dig updates and collider cooking still run on the main thread.
 
 ## Status
 See `docs/PROGRESS.md` for implementation state and known limitations.
