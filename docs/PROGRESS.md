@@ -138,3 +138,9 @@ The host should validate reach and tool cooldown, assign a sequence number and b
 - [x] Added the rotating spindle, extension gauge and automatic return on release, successful exit and garage reset. Three contact sweeps follow the tilted frame. Work lights now follow the same axis.
 - [x] Extended the editor geometry check to compare the tip and stroke against mesh bounds. Generated two offline views. Checked C# syntax across 30 files. A temporary .NET harness with simulated contacts found no hit at 6.10 m and registered hits at 6.04 m with correct payouts and retraction on exit.
 - [ ] Verify in Unity with Test crawler geometry and Play Mode. Check oblique cliffs, the floor on steep descents and transitions between powered modules. The sweeps approximate the spinning profile. They do not prevent visual clipping when driving into rock.
+
+## Crawler bodywork
+
+- [x] Rebuilt the baked chassis with rounded fenders, vents, a visor, mirrors, lamp housings and rear counterweight. Preserved the seat, track mounts, collider and drill travel. Mirrors and lens details are decorative.
+- [x] The offline harness produced 11,756 chassis triangles with finite data and no degenerate faces. A 9 by 7 sample of central viewing rays cleared the chassis alone. The attached cutter remains visible at the bottom of the window. Added three [offline previews](previews/README.md). C# syntax checked across 30 files.
+- [ ] Regenerate the scene in Unity, run Test crawler geometry and inspect shadows, slope clearance and frame cost in Play Mode.

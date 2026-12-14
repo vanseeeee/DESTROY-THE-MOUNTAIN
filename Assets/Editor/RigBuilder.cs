@@ -274,13 +274,119 @@ namespace DestroyTheMountain.Editor
             return mesh.Finish("Tunnel mole");
         }
 
+        // Rounded sheet metal panels. Share normals around the corners, split
+        // them at the shoulder so the bevel catches a separate highlight.
+        private void Shell(float x,float y,float z,float width,float height,float length,
+            float radius,float bevel,Color color)
+        {
+            const int arc=5, count=4*arc;
+            Vector3 Point(int i,float inset,float level)
+            {
+                int corner=i/arc;
+                float angle=(corner+(i%arc)/(float)(arc-1))*Mathf.PI*.5f;
+                float cx=(corner==0 || corner==3 ? 1 : -1)*(width*.5f-radius);
+                float cz=(corner<2 ? 1 : -1)*(length*.5f-radius);
+                return new Vector3(x+cx+(radius-inset)*Mathf.Cos(angle),y+level,
+                    z+cz+(radius-inset)*Mathf.Sin(angle));
+            }
+            float half=height*.5f;
+            void Band(float low,float high,float bottom,float top,Color tint)
+            {
+                int start=mesh.Points.Count;
+                for(int i=0;i<count;i++)
+                {
+                    int k=mesh.Vertex(Point(i,bottom,low),tint);
+                    mesh.Vertex(Point(i,top,high),tint);
+                    int n=start+2*((i+1)%count);
+                    mesh.Triangle(k,k+1,n);
+                    mesh.Triangle(n,k+1,n+1);
+                }
+            }
+            Band(-half,-half+bevel,bevel,0,color*.72f);
+            Band(-half+bevel,half-bevel,0,0,color);
+            Band(half-bevel,half,0,bevel,color*1.14f);
+            for(int s=-1;s<=1;s+=2)
+            {
+                int center=mesh.Vertex(new Vector3(x,y+s*half,z),color);
+                for(int i=0;i<count;i++) mesh.Vertex(Point(i,bevel,s*half),color);
+                for(int i=0;i<count;i++)
+                {
+                    int a=center+1+i,b=center+1+(i+1)%count;
+                    mesh.Triangle(center,s>0 ? b : a,s>0 ? a : b);
+                }
+            }
+        }
+
+        private void Bodywork()
+        {
+            var ivory=new Color(.97f,.81f,.5f);
+            var teal=new Color(.018f,.105f,.125f);
+            Shell(0,1.35f,0,3.32f,.22f,4.24f,.32f,.045f,Paint);
+            Shell(0,1.79f,-1.47f,3.12f,.76f,1.36f,.31f,.09f,teal);
+            Shell(0,2.18f,-1.49f,3.04f,.16f,1.29f,.30f,.045f,Paint);
+            Shell(0,2.63f,-1,2.07f,1.09f,.32f,.13f,.04f,Iron);
+            Beam(0,2.64f,-1.17f,1.72f,.66f,.045f,Spruce);
+            for(int j=-2;j<=2;j++) Beam(0,2.64f+j*.124f,-1.204f,1.65f,.052f,.05f,Steel);
+
+            // Louvered access cover between the two exhaust stacks.
+            Shell(0,2.273f,-1.675f,1.56f,.071f,.59f,.112f,.023f,Rubber);
+            for(int j=-5;j<=5;j++) Beam(j*.126f,2.319f,-1.675f,.062f,.044f,.44f,Steel);
+
+            // Recessed radiator and a low striped counterweight.
+            Beam(0,1.8f,-2.16f,1.65f,.49f,.062f,Rubber);
+            for(int i=-3;i<=3;i++) Beam(0,1.8f+i*.061f,-2.21f,1.54f,.024f,.05f,Steel);
+            Shell(0,1.23f,-2.03f,2.42f,.34f,.52f,.18f,.06f,Iron);
+            for(int s=-1;s<=1;s+=2)
+            {
+                for(int i=0;i<5;i++) Beam(s*(.16f+i*.19f),1.23f,-2.30f,.09f,.255f,.027f,Brass,s*.61f);
+                float x=s*1.30f;
+                // Split fenders with service hatches and intake slots.
+                Shell(x,1.69f,.59f,.83f,.55f,2.89f,.218f,.081f,Paint);
+                Shell(x,1.51f,.59f,.85f,.112f,2.91f,.225f,.022f,teal);
+                Shell(x,1.60f,.59f,.841f,.056f,2.905f,.22f,.012f,ivory);
+                Beam(s*1.721f,1.765f,-.21f,.028f,.232f,.82f,Iron);
+                for(int j=-3;j<=3;j++) Beam(s*1.744f,1.765f,-.21f+j*.104f,.044f,.19f,.044f,Steel);
+                for(int j=-1;j<=1;j++) Beam(s*1.722f,1.76f,1.34f+j*.137f,.028f,.194f,.065f,ivory);
+                Shell(x,1.982f,1.36f,.56f,.063f,.72f,.11f,.018f,Iron);
+                for(int j=-2;j<=2;j++) Beam(x,2.02f,1.36f+j*.115f,.45f,.027f,.049f,Steel);
+                // Paired lamps, bezels and marker lenses.
+                var lamp=new Vector3(x,1.72f,0);
+                Drum(lamp,1.98f,2.075f,.223f,.215f,Rubber);
+                Drum(lamp,2.075f,2.11f,.20f,.172f,ivory);
+                Drum(lamp,2.11f,2.13f,.147f,.135f,Light);
+                Beam(s*1.05f,1.8f,-2.16f,.31f,.22f,.08f,Iron);
+                Beam(s*1.05f,1.8f,-2.21f,.24f,.125f,.05f,new Color(2,.043f,.017f));
+
+                Beam(s*1.564f,1.82f,-1.47f,.036f,.38f,.58f,Rubber);
+                for(int j=-2;j<=2;j++) Beam(s*1.59f,1.82f+j*.067f,-1.47f,.04f,.031f,.51f,Steel);
+                Beam(s*1.58f,2.085f,-1.47f,.05f,.046f,.61f,Brass);
+
+                // Stacked exhaust shields and upturned dark outlets.
+                Shell(x,2.64f,-1.56f,.36f,.85f,.36f,.175f,.037f,Steel);
+                for(int j=-1;j<=1;j++) Shell(x,2.67f+j*.25f,-1.56f,.38f,.085f,.38f,.185f,.015f,Iron);
+                Shell(x,3.13f,-1.56f,.235f,.25f,.235f,.115f,.024f,Iron);
+                Shell(x,3.245f,-1.56f,.27f,.071f,.27f,.13f,.017f,Rubber);
+                Beam(s,2.4f,-.95f,.16f,1.62f,.16f,Iron);
+                Beam(s,2.43f,.84f,.13f,1.53f,.13f,Brass);
+                Beam(s,2.03f,-.07f,.08f,.075f,1.85f,Steel);
+                Beam(s,2.94f,.84f,.153f,.24f,.16f,Iron);
+                Beam(s*1.06f,2.7f,.77f,.39f,.045f,.055f,Iron);
+                Shell(s*1.244f,2.63f,.78f,.15f,.314f,.116f,.05f,.018f,Iron);
+                Beam(s*1.244f,2.63f,.716f,.12f,.25f,.016f,Steel);
+            }
+            Shell(0,3.159f,0,2.48f,.132f,2.39f,.30f,.038f,Iron);
+            Shell(0,3.294f,-.015f,2.63f,.197f,2.60f,.355f,.064f,Paint);
+            Shell(0,3.41f,-.12f,1.79f,.104f,1.46f,.28f,.039f,teal);
+            Beam(0,3.274f,1.295f,1.61f,.155f,.11f,Iron);
+            for(int j=-4;j<=4;j++) Beam(j*.166f,3.274f,1.36f,.136f,.085f,.032f,Light);
+        }
+
         public Mesh Chassis()
         {
             Beam(0,.92f,0,2.58f,.78f,3.95f,Iron);
-            Beam(0,1.31f,-.2f,2.98f,.39f,3.94f,Paint);
-            Beam(0,1.68f,-1.37f,2.52f,.66f,1.26f,Spruce);
-            Beam(0,1.66f,-2.035f,1.6f,.54f,.12f,Iron);
-            for(int i=-5;i<=5;i++) Beam(i*.132f,1.66f,-2.11f,.058f,.41f,.08f,Steel);
+            Bodywork();
+            Shell(0,1.807f,1.355f,1.81f,.464f,.68f,.18f,.08f,Spruce);
+            for(int i=-4;i<=4;i++) Beam(i*.154f,1.88f,1.705f,.079f,.181f,.043f,Steel);
             for (int s=-1;s<=1;s+=2)
             {
                 float x=s*1.26f;
@@ -293,19 +399,7 @@ namespace DestroyTheMountain.Editor
                     Drum(center,-.415f,.415f,.21f,.21f,Brass,true);
                     Drum(center,-.43f,.43f,.09f,.09f,Iron,true);
                 }
-                Beam(x,1.24f,0,.91f,.17f,4.23f,Brass);
-                Beam(x,1.5f,.65f,.55f,.4f,2.56f,Paint);
-                Beam(x,1.52f,1.97f,.46f,.27f,.1f,Iron);
-                Beam(x,1.52f,2.04f,.33f,.17f,.06f,Light);
-                Beam(s,2.3f,-.95f,.16f,1.86f,.16f,Iron);
-                Beam(s,2.35f,.84f,.13f,1.84f,.13f,Brass);
-                Beam(s,2.03f,-.07f,.08f,.075f,1.85f,Steel);
-                Beam(s,1.72f,-2.04f,.32f,.16f,.12f,Roof*2);
-                Beam(s*1.21f,2.36f,-1.58f,.18f,1.1f,.18f,Steel);
-                Beam(s*1.21f,2.94f,-1.58f,.25f,.14f,.25f,Iron);
             }
-            Beam(0,3.26f,0,2.49f,.18f,2.42f,Paint);
-            Beam(0,3.16f,0,2.34f,.09f,2.37f,Iron);
             Cabin();
             Drum(new Vector3(0,1.25f,0),1.45f,2.33f,.61f,.56f,Steel);
             return mesh.Finish("Boreal crawler");
