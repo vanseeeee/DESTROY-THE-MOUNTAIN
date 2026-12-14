@@ -2,9 +2,19 @@
 
 Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain game.
 
-## Bootstrap
+## как запустить
+
+1. скачай [zip ветки prototype/ridgeline](https://github.com/vanseeeee/DESTROY-THE-MOUNTAIN/archive/refs/heads/prototype/ridgeline.zip) и распакуй. в Unity Hub добавь папку с Assets, Packages и ProjectSettings. открой в Unity 6000.6.0f1.
+2. дождись импорта. если редактор предложит включить новый ввод, согласись и перезапусти его. вручную это **Edit → Project Settings → Player → Other Settings → Active Input Handling → Both**.
+3. нажми **Tools → Destroy the Mountain → Play Prototype**. при первом запуске редактор создаст сцену и подготовит гору. это может занять время. в главном меню нажми Enter.
+4. для отдельной игры выйди из Play Mode и нажми **Tools → Destroy the Mountain → Build Windows x64**. нужен модуль сборки под Windows. при успехе откроется папка с файлом `Builds/Windows-<дата-время>/DestroyTheMountain.exe`. для переноса на другой компьютер копируй всю папку сборки.
+
+в архиве с исходниками готового exe нет. если команды не появились после импорта, открой **Window → General → Console** и проверь первую красную ошибку.
+
+## Bootstrap and checks
+
 1. Open the clone with Unity 6000.6.0f1. Let Package Manager finish. Enable Input System Package (New) or Both in Player settings and restart if prompted.
-2. Select **Tools > Destroy the Mountain > Create Prototype Scene**. With no active pipeline, this creates a Universal Renderer, a URP asset and sets it as the project default. Existing URP settings stay in place. **Create a fresh scene if you lack the station or v4 terrain cache** to wire up the player, local saves and prepared terrain. The editor generates the valley, height map and base meshes in Assets/Scenes. This can take time and disk space. Reuse this scene on subsequent runs.
+2. **Play Prototype** and **Build Windows x64** use the open prototype or reopen the last generated scene by GUID. With neither available they create one. **Create Prototype Scene** explicitly regenerates the scene and baked assets under Assets/Scenes with unique paths. With no active pipeline the generator creates and selects a URP asset. Windows builds include only the selected prototype and leave the build profile scene list unchanged.
 3. Run **Tools > Destroy the Mountain > Test valley geometry** to check winding, triangles and the excavation footprint. Press Play in the new scene and select Играть or Продолжить (Enter) before running Play Mode tests. F9 in the Game view requests a PNG in the project's Screenshots folder.
 4. For a temporary mountain with no save slot, use **Tools > Destroy the Mountain > Test mining and trade (Play Mode)**. This checks repeated hits, capacity, sale, a pickaxe upgrade and a strike on an actual crystal facet.
 5. Optional in Play Mode: **Tools > Destroy the Mountain > Test tunnel (Play Mode)**. Check Console for initial collision, a clear path after excavation and elapsed time. This stress test builds a second mountain and runs 451 digs in one frame. Expect a pause.

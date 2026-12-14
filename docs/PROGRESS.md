@@ -165,3 +165,10 @@ The host should validate reach and tool cooldown, assign a sequence number and b
 - [x] Esc pauses simulation and audio outside the inventory. Restore each controller's prior state on resume, including when driving. Store volume, shared mouse sensitivity, gameplay FOV and orbit preference in PlayerPrefs.
 - [x] Temporary .NET harness with substitute APIs tested first play, preferences, inventory Esc, pause in the cab, existing slot and read-only backup using simulated journal reads. Re-ran crawler and mining harness checks. Recorded layout for [offline previews](previews/README.md). Checked C# 9 syntax in 31 files.
 - [ ] Regenerate in Unity and check cursor capture, slider dragging, full orbit, play and quit, settings after restart and save replay in a Windows build.
+
+## First launch and Windows build commands
+
+- [x] Added Play Prototype and Build Windows x64 under Tools → Destroy the Mountain. Reuse the open scene, reopen the last generated scene by GUID or generate it on first use. Check input backend, scene wiring and URP. Save the cutter material explicitly. Stop if scene creation or saving fails.
+- [x] Build only the saved prototype into a fresh timestamped folder. Reveal the executable only after a successful Unity build report and file check.
+- [x] Tested nine launcher branches with a temporary .NET harness and substituted editor APIs. Rechecked menu transitions, 16 literal resource paths and C# 9 syntax for 32 editor and 23 player files. The harness simulates builds.
+- [ ] Verify a clean ZIP import, URP setup, actual player compilation and launch in Unity 6000.6.0f1 with Windows support. No Unity Editor or Windows player was available in the cloud environment.

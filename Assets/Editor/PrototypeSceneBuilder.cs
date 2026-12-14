@@ -12,14 +12,16 @@ namespace DestroyTheMountain.Editor
     public static class PrototypeSceneBuilder
     {
         [MenuItem("Tools/Destroy the Mountain/Create Prototype Scene")]
-        public static void Create()
+        public static void Create() => TryCreate();
+
+        internal static bool TryCreate()
         {
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
             if (!GraphicsSettings.currentRenderPipeline) CreatePipeline();
             else if (!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset))
             {
                 Debug.LogError("The active pipeline is incompatible. Select URP in Graphics and Quality settings.");
-                return;
+                return false;
             }
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var lightObject = new GameObject("Sun");
@@ -84,9 +86,15 @@ namespace DestroyTheMountain.Editor
             component.SetObserver(player.transform);
             EditorUtility.SetDirty(component);
 
-            EditorSceneManager.SaveScene(scene, AssetDatabase.GenerateUniqueAssetPath(folder + "/Prototype.unity"));
+            if (!EditorSceneManager.SaveScene(scene, AssetDatabase.GenerateUniqueAssetPath(folder + "/Prototype.unity")))
+            {
+                Debug.LogError("Не удалось сохранить сцену прототипа.");
+                return false;
+            }
+            PrototypeLauncher.Remember(scene.path);
             Selection.activeObject = player;
             Debug.Log("Prototype scene created. Press Play to test terrain digging.");
+            return true;
         }
 
         private static void BuildRig(string folder, GameObject player, DestructibleMountain mountain, Camera camera)
@@ -118,6 +126,7 @@ namespace DestroyTheMountain.Editor
             var cutter=MakeMaterial("Cutter","Mountain/Valley",Color.white);
             cutter.SetFloat("_Metal",1);
             EditorUtility.SetDirty(cutter);
+            AssetDatabase.SaveAssetIfDirty(cutter);
             rotor.GetComponent<MeshRenderer>().sharedMaterial=cutter;
             var dash = Part(new RigBuilder().Console(),frame.transform,new Vector3(0,2.14f,.84f));
             dash.transform.localRotation = Quaternion.Euler(24,0,0);
