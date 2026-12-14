@@ -75,6 +75,8 @@ Generate a new scene once with **Tools > Destroy the Mountain > Create Prototype
 
 Regenerate an older crawler scene once to install the new cockpit. The center display reads horizontal speed in km/h. The left needle tracks cutter spin and the right needle tracks backpack fill. The track levers show driver input. Holding G shows the return countdown above the windshield.
 
+Regenerate the scene to fit the telescoping spindle. Hold left mouse in slot 1 to extend the cutter from 4.64 to 6.05 m ahead of the chassis center. The module bar shows extension. The head retracts after contact and advances again while held. Older scenes keep a fixed head until regenerated. Test crawler geometry checks tip reach and rod overlap.
+
 The cutter feeds 11 m radius operations through the same inventory, automatic sale and excavation journal as hand tools. The capsule controller approximates the chassis. The visual nose can overlap rock. Both tracks animate in one mesh. Four ground probes tilt the visual frame. Multiplayer vehicle control is pending.
 
 Regenerate once to install the spiral cutter, moving belts, interchangeable modules and automatic drills. The laser makes 13 m cuts every 0.32 s and the annihilator makes 26 m cuts every 1.65 s. Automatic drills run up to 16 cuts along the launch direction and stop after three consecutive misses. DTM4 retains the resulting cuts and earnings. The selected module and jobs in flight reset on load.

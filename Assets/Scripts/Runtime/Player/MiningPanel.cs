@@ -44,6 +44,7 @@ namespace DestroyTheMountain.Player
         internal bool HasGarage { get; set; }
         internal float HelpUntil { get; set; }
         internal float RecallFraction { get; set; }
+        internal float Stroke { get; set; }
         internal bool Industry { get; set; }
         internal int Module { get; set; }
         internal int ActiveBores { get; set; }
@@ -354,7 +355,7 @@ namespace DestroyTheMountain.Player
                 {
                     Fill(new Rect(w-270,111,248,39),Ink,12);
                     Text(new Rect(w-256,113,220,25),Modules[Module],Module==2 ? Gold : Jade,15,TextAnchor.MiddleCenter,true);
-                    Fill(new Rect(w-254,139,216*Charge,4),Module==2 ? Gold : Jade,2);
+                    Fill(new Rect(w-254,139,216*(Module==0 ? Stroke : Charge),4),Module==2 ? Gold : Jade,2);
                     if (Module!=0)
                     {
                         Fill(new Rect(w/2-5,h/2-5,10,10),Ink,5);

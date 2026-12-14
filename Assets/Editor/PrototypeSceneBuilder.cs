@@ -111,7 +111,7 @@ namespace DestroyTheMountain.Editor
             gear.FindProperty("carriage").objectReferenceValue=frame.transform;
             gear.FindProperty("belts").objectReferenceValue=belts.GetComponent<MeshFilter>();
             gear.ApplyModifiedPropertiesWithoutUndo();
-            var rotor = Part(new RigBuilder().Rotor(),frame.transform,new Vector3(0,1.25f,2.25f));
+            var rotor = Part(new RigBuilder().Rotor(),frame.transform,DrillCrawler.Mount);
             var cutter=MakeMaterial("Cutter","Mountain/Valley",Color.white);
             cutter.SetFloat("_Metal",1);
             EditorUtility.SetDirty(cutter);
@@ -161,6 +161,9 @@ namespace DestroyTheMountain.Editor
                 pod.SetActive(false);
                 pods.GetArrayElementAtIndex(i).objectReferenceValue=pod.transform;
             }
+            // Install after copying the short bits for the autonomous drills.
+            var spindle=Part(new RigBuilder().Spindle(),rotor.transform,Vector3.zero);
+            spindle.GetComponent<MeshRenderer>().sharedMaterial=cutter;
             industry.FindProperty("mountain").objectReferenceValue=mountain;
             industry.FindProperty("view").objectReferenceValue=camera;
             industry.FindProperty("rotor").objectReferenceValue=rotor.transform;
@@ -172,6 +175,7 @@ namespace DestroyTheMountain.Editor
             drive.slopeLimit = 32;
             drive.stepOffset = .34f;
             var rig = new SerializedObject(player.AddComponent<DrillCrawler>());
+            rig.FindProperty("hasSpindle").boolValue=true;
             rig.FindProperty("drive").objectReferenceValue = drive;
             rig.FindProperty("rotor").objectReferenceValue = rotor.transform;
             rig.FindProperty("mountain").objectReferenceValue = mountain;

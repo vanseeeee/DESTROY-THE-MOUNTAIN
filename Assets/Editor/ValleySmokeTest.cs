@@ -1,4 +1,5 @@
 using System;
+using DestroyTheMountain.Player;
 using UnityEditor;
 using UnityEngine;
 
@@ -32,19 +33,26 @@ namespace DestroyTheMountain.Editor
         [MenuItem("Tools/Destroy the Mountain/Test crawler geometry")]
         private static void CheckCrawler()
         {
-            void CheckPart(Mesh part)
+            Bounds CheckPart(Mesh part)
             {
                 try
                 {
                     int triangles = Validate(part,false,false);
                     Debug.Log($"{part.name} OK. {triangles} triangles.");
+                    return part.bounds;
                 }
                 finally { UnityEngine.Object.DestroyImmediate(part); }
             }
 
             CheckPart(new RigBuilder().Garage());
             CheckPart(new RigBuilder().Chassis());
-            CheckPart(new RigBuilder().Rotor());
+            Bounds bit=CheckPart(new RigBuilder().Rotor());
+            Bounds rod=CheckPart(new RigBuilder().Spindle());
+            float reach=DrillCrawler.Mount.z+bit.max.z;
+            if (Mathf.Abs(reach-DrillCrawler.TipReach)>.001f)
+                throw new Exception("Cutter tip and contact sweep differ by more than 1 mm.");
+            if (rod.min.z+DrillCrawler.Stroke>=0 || rod.max.z<bit.min.z)
+                throw new Exception("Spindle detaches at full extension.");
             CheckPart(new RigBuilder().Belts());
             CheckPart(new RigBuilder().Drone());
             CheckPart(new RigBuilder().Emitter(false));

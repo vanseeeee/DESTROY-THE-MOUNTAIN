@@ -21,7 +21,11 @@ namespace DestroyTheMountain.Player
         private CrawlerCab cab;
         private CrawlerRunningGear gear;
         private IndustrialTools industry;
-        private float steering;
+        private float steering, extension;
+        public const float Stroke=1.41f;
+        public const float TipReach=4.64f;
+        public static readonly Vector3 Mount=new Vector3(0,1.25f,2.25f);
+        [SerializeField] private bool hasSpindle;
         private bool lamps = true;
         private static readonly int Beam = Shader.PropertyToID("_DtmCrawlerForward");
 
@@ -43,7 +47,7 @@ namespace DestroyTheMountain.Player
                 float fill = (float)Bag.Load/Bag.Capacity(mountain.Balance);
                 cab.Refresh(metresPerSecond,spin,fill,throttle,turn,dt > 0 ? dt : 1);
             }
-            Vector3 axis = Body.forward;
+            Vector3 axis = gear ? gear.Frame.forward : Body.forward;
             Shader.SetGlobalVector(Beam,new Vector4(axis.x,axis.y,axis.z,panel.Driving && lamps ? 1 : 0));
         }
 
@@ -116,6 +120,7 @@ namespace DestroyTheMountain.Player
         private void Park(Vector3 point, float angle)
         {
             if (gear) gear.ResetPose();
+            Retract();
             steering=0;
             drive.enabled = false;
             Body.SetPositionAndRotation(point,Quaternion.Euler(0,angle,0));
@@ -186,18 +191,43 @@ namespace DestroyTheMountain.Player
             engine.volume = .13f + spin*.24f;
             if (!engine.isPlaying && engine.clip) engine.Play();
             if (industry) industry.Operate(drilling);
-            if ((!industry || industry.Mechanical) && drilling && spin >= .5f && Time.time >= nextCut) Cut();
+            bool cutting=drilling && (!industry || industry.Mechanical);
+            if (hasSpindle)
+            {
+                float targetStroke=cutting && Time.time>=nextCut ? Stroke : 0;
+                extension=Mathf.MoveTowards(extension,targetStroke,dt*(targetStroke>0 ? 3.8f : 7));
+                PositionHead();
+            }
+            if (cutting && spin >= .5f && Time.time >= nextCut) Cut();
             UpdateCab(throttle,turn,dt);
+        }
+
+        private void PositionHead()
+        {
+            rotor.localPosition=Mount+new Vector3(0,0,extension);
+            panel.Stroke=extension/Stroke;
+        }
+
+        private void Retract()
+        {
+            extension=0;
+            if (hasSpindle) PositionHead();
         }
 
         private void Cut()
         {
+            Transform frame=gear ? gear.Frame : Body;
+            Vector3 axis=frame.forward;
+            Vector3 origin=frame.TransformPoint(new Vector3(0,1.25f,0));
+            // Approximate the taper with three sweeps. Stop each sphere's
+            // leading surface at the corresponding station on the actual bit.
+            bool Contact(float reach,float radius,out RaycastHit contact) =>
+                Physics.SphereCast(origin,radius,axis,out contact,reach+extension-radius) &&
+                contact.collider.GetComponentInParent<DestructibleMountain>()==mountain;
+            if (!Contact(TipReach,.08f,out var hit) && !Contact(3.55f,.5f,out hit) &&
+                !Contact(2.85f,.92f,out hit)) return;
             nextCut = Time.time + .22f;
-            // Cast from inside the controller so a wall close to the nose is still found.
-            var origin = Body.position + Vector3.up*1.35f;
-            if (!Physics.SphereCast(origin,.85f,Body.forward,out var hit,5.2f) ||
-                hit.collider.GetComponentInParent<DestructibleMountain>() != mountain) return;
-            var center = hit.point + Body.forward*1.5f;
+            var center = hit.point + axis*1.5f;
             if (mountain.Mine(new DigCommand(center,11,16)) != DestructibleMountain.StrikeResult.Hit) return;
             pick.CrawlerImpact(hit.point,hit.normal);
             if (mountain.LastAutoSale > 0) panel.ShowAutoSale(mountain.LastAutoSale);
@@ -219,6 +249,7 @@ namespace DestroyTheMountain.Player
                 view.transform.localPosition = eyes;
                 view.transform.localRotation = look;
                 engine.Stop();
+                Retract();
                 panel.Driving = false;
                 spin = panel.RecallFraction = 0;
                 UpdateCab();

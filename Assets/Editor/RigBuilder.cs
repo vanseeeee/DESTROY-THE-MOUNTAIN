@@ -311,6 +311,24 @@ namespace DestroyTheMountain.Editor
             return mesh.Finish("Boreal crawler");
         }
 
+        // Local origin is the back of the rotating head. The chromed rod
+        // remains inside the fixed bearing even at full extension.
+        public Mesh Spindle()
+        {
+            var axis=new Vector3(0,0,0);
+            Drum(axis,-1.49f,-.21f,.31f,.31f,new Color(.53f,.68f,.78f));
+            Drum(axis,-.24f,-.18f,.39f,.39f,Iron);
+            Drum(axis,-.18f,-.11f,.39f,.46f,Brass);
+            Drum(axis,-.11f,.02f,.46f,.65f,Steel);
+            for (int i=0;i<5;i++)
+            {
+                float z=-.43f-i*.18f;
+                Drum(axis,z,z+.034f,.322f,.322f,Iron);
+                Drum(axis,z+.034f,z+.049f,.322f,.322f,Brass);
+            }
+            return mesh.Finish("Hydraulic spindle");
+        }
+
         public Mesh Rotor()
         {
             var origin=new Vector3(0,0,0);
