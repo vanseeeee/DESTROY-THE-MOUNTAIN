@@ -30,7 +30,8 @@ namespace DestroyTheMountain.Mountain
         private readonly Dictionary<Vector3Int, MeshFilter> ores = new Dictionary<Vector3Int, MeshFilter>();
         private readonly Dictionary<Vector3Int, OreCrystals.Outcrop[]> targets =
             new Dictionary<Vector3Int, OreCrystals.Outcrop[]>();
-        private readonly HashSet<Vector3Int> dirty = new HashSet<Vector3Int>();
+        private readonly List<Vector3Int> dirty = new List<Vector3Int>(32);
+        private readonly bool[] marked = new bool[Across*Layers*Across];
         private readonly IsoSurfaceBuilder builder = new IsoSurfaceBuilder();
         private RockField field;
 
@@ -60,25 +61,49 @@ namespace DestroyTheMountain.Mountain
             Vector3Int center = tracking ? Vector3Int.FloorToInt(
                 (transform.InverseTransformPoint(observer.position) - Origin) / (N * Spacing)) : Vector3Int.zero;
             if (trackObserver == tracking && center == observerChunk) return;
+            var previous = observerChunk;
+            bool moving = tracking && trackObserver;
             observerChunk = center;
             trackObserver = tracking;
+            if (moving)
+            {
+                // All entries outside both windows were and remain inactive.
+                SyncWindow(previous,center);
+                SyncWindow(center,previous);
+                return;
+            }
             foreach (var entry in chunks) SyncCollider(entry.Key, entry.Value);
             foreach (var entry in ores) SyncOreVisibility(entry.Key, entry.Value);
         }
 
+        private void SyncWindow(Vector3Int center, Vector3Int other)
+        {
+            for (int z=-2; z<=2; z++)
+            for (int y=-2; y<=2; y++)
+            for (int x=-2; x<=2; x++)
+            {
+                var index=new Vector3Int(center.x+x,center.y+y,center.z+z);
+                if (Near(index,center,1) && !Near(index,other,1) && chunks.TryGetValue(index,out var rock))
+                    SyncCollider(index,rock);
+                if (!Near(index,other,2) && ores.TryGetValue(index,out var ore))
+                    SyncOreVisibility(index,ore);
+            }
+        }
+
+        private static bool Near(Vector3Int a, Vector3Int b, int radius) =>
+            Mathf.Abs(a.x-b.x)<=radius && Mathf.Abs(a.y-b.y)<=radius && Mathf.Abs(a.z-b.z)<=radius;
+
         private void SyncOreVisibility(Vector3Int index, MeshFilter filter)
         {
             // Keep at least 72 m of lead and avoid submitting distant outcrop batches.
-            bool visible = !trackObserver || (Mathf.Abs(index.x-observerChunk.x) <= 2 &&
-                Mathf.Abs(index.y-observerChunk.y) <= 2 && Mathf.Abs(index.z-observerChunk.z) <= 2);
+            bool visible = !trackObserver || Near(index,observerChunk,2);
             if (filter.gameObject.activeSelf != visible) filter.gameObject.SetActive(visible);
         }
 
         private void SyncCollider(Vector3Int index, MeshFilter filter)
         {
             // Keep a full chunk of lead (36 m) for walking, falling and the 5 m tool.
-            bool nearby = !trackObserver || (Mathf.Abs(index.x-observerChunk.x) <= 1 &&
-                Mathf.Abs(index.y-observerChunk.y) <= 1 && Mathf.Abs(index.z-observerChunk.z) <= 1);
+            bool nearby = !trackObserver || Near(index,observerChunk,1);
             if (!nearby)
             {
                 if (physics.TryGetValue(index, out var old))
@@ -186,18 +211,20 @@ namespace DestroyTheMountain.Mountain
             if (collect)
             {
                 System.Array.Clear(loot, 0, loot.Length);
-                amount = Carve(local, true);
+                // Auto-sale accepts any yield. Only limited packs need a dry run.
+                if (!Inventory.AutoSell) amount = Carve(local, preview:true);
                 if (!Inventory.CanCollect(amount,Balance))
                 {
                     System.Array.Clear(loot, 0, loot.Length);
                     return StrikeResult.Full;
                 }
             }
-            dirty.Clear();
-            Carve(local);
+            bool countOnCommit = collect && Inventory.AutoSell;
+            int removed = Carve(local, countOnCommit:countOnCommit);
+            if (countOnCommit) amount = removed;
             if (dirty.Count == 0) return StrikeResult.Miss;
             if (collect) LastAutoSale = Inventory.Deposit(loot,amount,Balance);
-            foreach (var index in dirty) Rebuild(index);
+            RebuildDirty();
             Dug?.Invoke(local);
             return StrikeResult.Hit;
         }
@@ -206,13 +233,24 @@ namespace DestroyTheMountain.Mountain
         {
             if (field == null || ModifiedPages != 0)
                 throw new System.InvalidOperationException("Restore needs a fresh mountain.");
-            dirty.Clear();
             Inventory = inventory;
             foreach (var command in journal) Carve(command);
-            foreach (var index in dirty) Rebuild(index);
+            RebuildDirty();
         }
 
-        private int Carve(DigCommand command, bool preview = false)
+        private static int ChunkId(int x,int y,int z) => (z*Layers+y)*Across+x;
+
+        private void RebuildDirty()
+        {
+            foreach (var index in dirty)
+            {
+                marked[ChunkId(index.x,index.y,index.z)]=false;
+                Rebuild(index);
+            }
+            dirty.Clear();
+        }
+
+        private int Carve(DigCommand command, bool preview = false, bool countOnCommit = false)
         {
             int count = 0;
             Vector3 center = (command.Center - Origin) / Spacing;
@@ -236,12 +274,22 @@ namespace DestroyTheMountain.Mountain
                     }
                     continue;
                 }
-                if (!field.Remove(x,y,z,amount)) continue;
+                if (!field.Remove(x,y,z,amount,out bool broken)) continue;
+                if (countOnCommit && broken)
+                {
+                    loot[(int)field.MaterialAt(x,y,z,seed)]++;
+                    count++;
+                }
                 // Each sample contributes to the cells on either side of each axis.
                 for (int cz = (z-1)/N; cz <= Mathf.Min(Across-1, (z+1)/N); cz++)
                 for (int cy = (y-1)/N; cy <= Mathf.Min(Layers-1, (y+1)/N); cy++)
                 for (int cx = (x-1)/N; cx <= Mathf.Min(Across-1, (x+1)/N); cx++)
+                {
+                    int id=ChunkId(cx,cy,cz);
+                    if (marked[id]) continue;
+                    marked[id]=true;
                     dirty.Add(new Vector3Int(cx,cy,cz));
+                }
             }
             return count;
         }

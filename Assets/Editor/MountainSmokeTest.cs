@@ -80,6 +80,76 @@ namespace DestroyTheMountain.Editor
             }
         }
 
+        [MenuItem("Tools/Destroy the Mountain/Benchmark excavation (Play Mode)")]
+        public static void BenchmarkExcavation()
+        {
+            if (!Application.isPlaying) throw new InvalidOperationException("Enter Play Mode first.");
+            var root = new GameObject("Temporary excavation benchmark");
+            root.transform.position = Vector3.right * 2200;
+            try
+            {
+                var mountain = CreateTestMountain(root);
+                var probe = new GameObject("Benchmark observer").transform;
+                probe.SetParent(root.transform,false);
+                mountain.SetObserver(probe);
+                mountain.Generate();
+                // Fund auto-sale on the temporary inventory only.
+                var rules = mountain.Balance;
+                var bag = mountain.Inventory;
+                rules.packCosts = new[] { 1, 1, 1 };
+                mountain.Mine(new DigCommand(root.transform.position + Vector3.up*108,3.2f,4));
+                bag.Sell(rules);
+                for (int i=0;i<MiningState.PackLimit;i++)
+                    if (!bag.Buy(Upgrade.Pack,rules)) throw new Exception("Could not unlock auto-sale.");
+                var minerals = (Mineral[])Enum.GetValues(typeof(Mineral));
+                var timer = new System.Diagnostics.Stopwatch();
+
+                void Measure(float radius,float strength,int count,float step,float x,float y)
+                {
+                    long peak = 0;
+                    timer.Reset();
+                    int start = mountain.RemovedSamples;
+                    for (int i=0;i<count;i++)
+                    {
+                        probe.localPosition = new Vector3(x,y,(i-count/2)*step);
+                        int before = mountain.RemovedSamples;
+                        long assets = bag.Coins + bag.Value(rules);
+                        long ticks = timer.ElapsedTicks;
+                        timer.Start();
+                        mountain.SetObserver(probe);
+                        mountain.Mine(new DigCommand(probe.position,radius,strength));
+                        timer.Stop();
+                        peak = Math.Max(peak,timer.ElapsedTicks-ticks);
+                        int yieldCount = 0;
+                        long value = 0;
+                        foreach (var mineral in minerals)
+                        {
+                            int amount = mountain.LastYield(mineral);
+                            yieldCount += amount;
+                            value += (long)amount*rules.Price(mineral);
+                        }
+                        if (mountain.RemovedSamples-before != yieldCount ||
+                            bag.Coins + bag.Value(rules) != assets + value || mountain.ActiveColliders > 27)
+                            throw new Exception($"Excavation mismatch at radius {radius}, strike {i}.");
+                    }
+                    int removed = mountain.RemovedSamples-start;
+                    if (removed==0) throw new Exception("Benchmark missed the mountain.");
+                    double worst = 1000.0*peak/System.Diagnostics.Stopwatch.Frequency;
+                    Debug.Log($"Radius {radius} m, {count} operations, {removed} removed, " +
+                        $"mean {timer.Elapsed.TotalMilliseconds/count:F3} ms, peak {worst:F3} ms.");
+                }
+
+                Measure(3.2f,4,270,2,0,1.5f);
+                Measure(11,19,90,6,-36,36);
+                Measure(29,49.3f,36,13,72,72);
+            }
+            finally
+            {
+                root.SetActive(false);
+                UnityEngine.Object.Destroy(root);
+            }
+        }
+
         private static DestructibleMountain CreateTestMountain(GameObject root)
         {
             var source = UnityEngine.Object.FindFirstObjectByType<DestructibleMountain>();

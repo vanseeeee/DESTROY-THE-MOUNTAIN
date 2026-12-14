@@ -12,6 +12,7 @@ namespace DestroyTheMountain.Mountain
         private const int N = CellsPerChunkAxis;
         private const int Row = N + 2;
         private const int Slice = Row * Row;
+        private readonly int[] signs = new int[Slice];
         private readonly int[] samples = new int[Row * Slice];
         private readonly bool[] cuts = new bool[Row * Slice];
         private readonly List<Color32> colors = new List<Color32>();
@@ -22,22 +23,49 @@ namespace DestroyTheMountain.Mountain
 
         public Mesh Build(Vector3Int chunk, RockField field, Mesh reuse, int seed)
         {
+            Prepare(chunk,field,seed);
+            return Upload(reuse);
+        }
+
+        // CPU buffers belong to this builder. Keep the field stable while preparing
+        // a chunk, and upload it on the Unity thread before reusing the buffers.
+        internal void Prepare(Vector3Int chunk, RockField field, int seed)
+        {
             Ore.Clear();
             vertices.Clear();
             indices.Clear();
             normals.Clear();
             colors.Clear();
-            int k = 0;
-            for (int z = -1; z <= N; z++)
-            for (int y = -1; y <= N; y++)
-            for (int x = -1; x <= N; x++)
+            for (int z=0;z<Row;z++)
+            for (int y=0;y<Row;y++)
             {
-                cuts[k] = field.IsCut(chunk.x*N+x, chunk.y*N+y, chunk.z*N+z);
-                samples[k++] = field.Read(chunk.x*N+x, chunk.y*N+y, chunk.z*N+z);
+                int row=z*Row+y;
+                signs[row]=field.CopyRow(chunk.x*N,chunk.y*N+y-1,chunk.z*N+z-1,samples,cuts,row*Row);
             }
 
             for (int z = 0; z <= N; z++)
             for (int y = 0; y <= N; y++)
+            {
+                int row=z*Row+y;
+                if ((signs[row]|signs[row+1]|signs[row+Row]|signs[row+Row+1])!=3) continue;
+                BuildStrip(chunk,field,seed,y,z);
+            }
+        }
+
+        internal Mesh Upload(Mesh reuse)
+        {
+            if (indices.Count == 0) return null;
+            var mesh = reuse != null ? reuse : new Mesh();
+            mesh.Clear();
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(indices, 0);
+            mesh.SetNormals(normals);
+            mesh.SetColors(colors);
+            return mesh;
+        }
+
+        private void BuildStrip(Vector3Int chunk, RockField field, int seed, int y, int z)
+        {
             for (int x = 0; x <= N; x++)
             {
                 int i = z * Slice + y * Row + x;
@@ -88,14 +116,6 @@ namespace DestroyTheMountain.Mountain
                 if ((a^c) < 0) Face(i, Slice, 1, a > 0);
                 if ((a^e) < 0) Face(i, 1, Row, a > 0);
             }
-            if (indices.Count == 0) return null;
-            var mesh = reuse != null ? reuse : new Mesh();
-            mesh.Clear();
-            mesh.SetVertices(vertices);
-            mesh.SetTriangles(indices, 0);
-            mesh.SetNormals(normals);
-            mesh.SetColors(colors);
-            return mesh;
         }
 
         private static void Cross(ref Vector3 sum, ref int count, int a, int b, int x, int y, int z, int axis)

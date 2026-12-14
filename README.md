@@ -11,6 +11,10 @@ Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain g
 
 в архиве с исходниками готового exe нет. если команды не появились после импорта, открой **Window → General → Console** и проверь первую красную ошибку.
 
+## замер разрушения
+
+в Play Mode выбери **Tools → Destroy the Mountain → Benchmark excavation (Play Mode)**. тест создаёт отдельную временную гору и выполняет 396 операций с радиусами 3,2, 11 и 29 м. для каждой группы Console покажет среднее и пиковое время, включая перенос области коллизий. проверяется количество добычи и её стоимость с автопродажей. тест выполняется синхронно и может на несколько секунд задержать редактор. для проверки физики отдельно запусти **Test tunnel (Play Mode)**.
+
 ## Bootstrap and checks
 
 1. Open the clone with Unity 6000.6.0f1. Let Package Manager finish. Enable Input System Package (New) or Both in Player settings and restart if prompted.

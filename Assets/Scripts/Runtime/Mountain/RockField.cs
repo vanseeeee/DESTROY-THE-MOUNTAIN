@@ -64,31 +64,56 @@ namespace DestroyTheMountain.Mountain
         private static int Slot(int x, int y, int z) => (z%N * N + y%N) * N + x%N;
 
         // Zero in a page means untouched. A narrow signed band smooths steep faces.
-        private int Original(int x, int y, int z)
+        private int Original(int x, int y, int z) => Density(heights[z * (Width + 1) + x],y);
+
+        private static int Density(float height, int y)
         {
-            float d = (heights[z * (Width + 1) + x] - y) * 54;
+            float d = (height - y) * 54;
             return d > 0 ? Mathf.Clamp((int)d, 1, 127) : Mathf.Clamp((int)d, -127, -1);
         }
 
-        public int Read(int x, int y, int z)
+        public int Read(int x, int y, int z) => Read(x,y,z,out _);
+
+        private int Read(int x, int y, int z, out bool cut)
         {
+            cut = false;
             if ((uint)x >= Width || (uint)z >= Width || y >= Depth) return -127;
             if (y < 0) y = 0;
             var page = pages[Page(x,y,z)];
-            if (page != null)
-            {
-                int value = page[Slot(x,y,z)];
-                if (value != 0) return value;
-            }
-            return Original(x,y,z);
+            int value = page == null ? 0 : page[Slot(x,y,z)];
+            if (value == 0) return Original(x,y,z);
+            cut = value < 0 && heights[z * (Width + 1) + x] > y;
+            return value;
         }
 
-        public bool IsCut(int x, int y, int z)
+        // Copy a contiguous page row and its two neighbour samples. Bit 0 marks
+        // air, bit 1 rock. Four uniform rows can skip a whole strip of cells.
+        internal int CopyRow(int x, int y, int z, int[] samples, bool[] cuts, int start)
         {
-            if (AllocatedPages == 0 || (uint)x >= Width || (uint)z >= Width || y >= Depth) return false;
-            if (y < 0) y = 0;
-            var page = pages[Page(x,y,z)];
-            return page != null && page[Slot(x,y,z)] < 0 && heights[z * (Width + 1) + x] > y;
+            if ((uint)z >= Width || y >= Depth)
+            {
+                System.Array.Clear(cuts,start,N+2);
+                for (int i=0;i<N+2;i++) samples[start+i]=-127;
+                return 1;
+            }
+            if (y < 0) y=0;
+            int end=start+N+1;
+            int left=samples[start]=Read(x-1,y,z,out cuts[start]);
+            int right=samples[end]=Read(x+N,y,z,out cuts[end]);
+            int signs=(left<0 ? 1 : 2) | (right<0 ? 1 : 2);
+            var page=pages[Page(x,y,z)];
+            int offset=Slot(x,y,z);
+            int column=z*(Width+1)+x;
+            for (int i=0;i<N;i++)
+            {
+                int value=page==null ? 0 : page[offset+i];
+                float height=heights[column+i];
+                cuts[start+1+i]=value<0 && height>y;
+                if (value==0) value=Density(height,y);
+                samples[start+1+i]=value;
+                signs |= value<0 ? 1 : 2;
+            }
+            return signs;
         }
 
         // Tilt the ore bands so nearby samples form continuous pockets.
@@ -130,8 +155,9 @@ namespace DestroyTheMountain.Mountain
             return current > 0 && current <= Mathf.RoundToInt(127 * amount / Spacing);
         }
 
-        public bool Remove(int x, int y, int z, float amount)
+        public bool Remove(int x, int y, int z, float amount, out bool broken)
         {
+            broken = false;
             if ((uint)x >= Width || (uint)y >= Depth || (uint)z >= Width) return false;
             int current = Read(x,y,z);
             int next = Mathf.Max(-127, current - Mathf.RoundToInt(127 * amount / Spacing));
@@ -144,7 +170,8 @@ namespace DestroyTheMountain.Mountain
                 AllocatedPages++;
             }
             pages[index][Slot(x,y,z)] = (sbyte)next;
-            if (current > 0 && next < 0) RemovedSamples++;
+            broken = current > 0 && next < 0;
+            if (broken) RemovedSamples++;
             return true;
         }
     }
