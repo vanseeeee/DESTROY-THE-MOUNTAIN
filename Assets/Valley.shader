@@ -40,7 +40,9 @@ Shader "Mountain/Valley"
                 if (_Wind > 0)
                 {
                     float gust = .74 + .36*sin(dot(o.world.xz,float2(.21,-.13)) - _Time.y*1.17);
+                    gust += .19*sin(dot(o.world.xz,float2(.46,.29)) - _Time.y*2.33);
                     float bend = _Wind * color.a * color.a * gust;
+                    o.world.y -= bend*bend*1.6;
                     o.world.xz += bend * float2(.42+sin(phase), .3*sin(phase*1.7));
                 }
                 o.positionCS = TransformWorldToHClip(o.world);
@@ -71,6 +73,7 @@ Shader "Mountain/Valley"
                 half leaf=saturate((i.tint.g-i.tint.r)*6);
                 indirect+=leaf*grazing*half3(.16,.18,.08);
                 if (_Wind>0) indirect+=half3(.42,.29,.12)*pow(saturate(dot(-eye,sun.direction)),4);
+                indirect=ValleyAmbient(indirect);
                 half3 albedo = i.tint * lerp(half3(1,1,1),half3(1.09,1.14,1.04),leaf);
                 half3 lit=albedo * (indirect + direct + CrawlerLight(i.world,n) + Headlamp(i.world,n));
                 if (_Metal>0)

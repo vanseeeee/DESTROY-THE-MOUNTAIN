@@ -12,6 +12,7 @@ Shader "Mountain/Rock Powder"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "../ValleySun.hlsl"
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
@@ -37,7 +38,9 @@ Shader "Mountain/Rock Powder"
                 float depth=sqrt(falloff);
                 half3 tint=lerp(half3(.24,.17,.145),half3(.91,.725,.46),
                     saturate(.34+.39*depth+.29*q.y+.13*curl.x));
-                return half4(tint*i.tint.rgb,i.tint.a * falloff * (.52+.48*depth));
+                float grain=sin(q.x*19+curl.x)*sin(q.y*13+curl.y);
+                half3 dust=lerp(ValleyAmbient(tint),tint,.21);
+                return half4(dust*i.tint.rgb,i.tint.a*falloff*(.52+.48*depth+.085*grain));
             }
             ENDHLSL
         }

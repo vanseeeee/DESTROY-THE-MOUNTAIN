@@ -2,6 +2,8 @@
 
 Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain game.
 
+[озеро, водопад и смена освещения](docs/previews/README.md#озеро-и-водопад) — превью вне Unity. если сцена была создана до обновления, сохрани свои изменения и один раз выбери **Tools → Destroy the Mountain → Create Prototype Scene**, затем **Play Prototype**. от старта иди вправо и немного назад к берегу.
+
 ## сборка Windows без открытия редактора вручную
 
 1. распакуй проект. на компьютере для сборки нужна активированная Unity 6000.6.x с поддержкой Windows x64. закрой этот проект в редакторе.

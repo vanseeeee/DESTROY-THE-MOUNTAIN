@@ -156,6 +156,9 @@ namespace DestroyTheMountain.Player
             }
 
             var tint = ShardColor(mineral);
+            bool gem=mineral==Mineral.Crystal || mineral==Mineral.Diamond;
+            var sparkTint=gem ? Color.Lerp(tint,Color.white,.25f) : new Color(1,.475f,.112f);
+            var powderTint=gem ? Color.Lerp(Color.white,tint,.58f) : Color.white;
             int debris = powered ? 16 : 27;
             int hot = tool == HandTool.Auger ? 11 : powered || mineral.HasValue ? 8 : 4;
             Vector3 tangent = Vector3.Cross(normal, Mathf.Abs(normal.y) > .9f ? Vector3.right : Vector3.up).normalized;
@@ -170,7 +173,7 @@ namespace DestroyTheMountain.Player
                 if (tool == HandTool.Auger) spray += Vector3.Cross(normal,radial)*1.6f;
                 var particle = new ParticleSystem.EmitParams
                 {
-                    startColor = spark ? new Color(1,.475f,.112f) : powderPuff ? Color.white : Color.Lerp(tint, Color.white, Random.Range(0f,.13f)),
+                    startColor = spark ? sparkTint : powderPuff ? powderTint : Color.Lerp(tint, Color.white, Random.Range(0f,.13f)),
                     position = point + normal * .09f + radial * Random.Range(0,.14f),
                     velocity = (spray + Vector3.up*.92f) * (spark ? 1.55f : powderPuff ? .32f : 1),
                     rotation = spark ? 0 : Random.Range(0f, 360f),

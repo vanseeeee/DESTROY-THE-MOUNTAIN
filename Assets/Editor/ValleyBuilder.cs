@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 namespace DestroyTheMountain.Editor
 {
     // Baked by the scene tool. Keep all roots beyond the editable field's footprint.
-    internal static class ValleyBuilder
+    internal static partial class ValleyBuilder
     {
         private const int Edge = 200;
         private const int Step = 3;
@@ -84,6 +84,7 @@ namespace DestroyTheMountain.Editor
                 float edge = Mathf.SmoothStep(0, 1, (radius + 2 * patch - 429) / 17);
                 color = Color.Lerp(gravel, color, edge);
                 color = Color.Lerp(color, new Color(.09f, .18f, .17f), rim);
+                if (x>12 && x<100 && z> -525 && z< -450) ShapeLake(x,z,patch,ref y,ref color);
                 int i = land.Vertex(new Vector3(x, y, z), color);
                 if (x == -Edge*Step || z == -Edge*Step) continue;
                 land.Triangle(i - Width - 1, i - 1, i - Width);
@@ -162,6 +163,8 @@ namespace DestroyTheMountain.Editor
             }
             yield return verge.Finish("Grass_lupines",true);
             yield return entrance.Finish("Firs_trail");
+            foreach (var mesh in LakeBanks(grid)) yield return mesh;
+            yield return Skyline();
             for (int z = -Edge*Step; z < Edge*Step; z += Tile)
             for (int x = -Edge*Step; x < Edge*Step; x += Tile)
             {
@@ -179,6 +182,7 @@ namespace DestroyTheMountain.Editor
                     if (r < 448 || r > 535 || PathDistance(u, v) < 1.3f) continue;
                     float patch = Patch(u, v);
                     var p = new Vector3(u, Height(grid, u, v), v);
+                    if (u>16 && u<90 && v> -516 && v< -453 && (p.y<.28f || LakeDistance(u,v)<1.17f || (u>54 && u<72 && Mathf.Abs(v+480)<12))) continue;
                     if (r > 458 && PathDistance(u, v) > 8 && rng.NextDouble() < (trail ? .006 : .35) * patch * patch * 4)
                     {
                         bool crowded = false;
@@ -459,6 +463,34 @@ namespace DestroyTheMountain.Editor
                 for (int j = 0; j < Sides; j++)
                     batch.Triangle(peak - Sides + j, peak, peak - Sides + (j + 1) % Sides);
             }
+        }
+
+        // A distant belt beyond the playable rim. No colliders or mining samples.
+        private static Mesh Skyline()
+        {
+            const int segments=448;
+            var ridge=new Batch();
+            for (int ring=0;ring<=12;ring++)
+            for (int i=0;i<segments;i++)
+            {
+                float a=i*2*Mathf.PI/segments;
+                float x=Mathf.Cos(a),z=Mathf.Sin(a);
+                float shoulder=Mathf.PerlinNoise(27+x*7,16+z*7);
+                float peak=1-Mathf.Abs(Mathf.PerlinNoise(14+x*16,9+z*16)*2-1);
+                float t=ring/12f;
+                float radius=723+312*t+44*shoulder;
+                float rock=Mathf.PerlinNoise(30+x*44+3*t,22+z*44+4*t);
+                float height=-26+t*(78+154*shoulder+72*peak+56*rock);
+                var tint=Color.Lerp(new Color(.07f,.145f,.17f),new Color(.257f,.28f,.38f),t);
+                float snow=Mathf.SmoothStep(0,1,(height-171+33*(rock-.5f))/28);
+                tint=Color.Lerp(tint,new Color(.74f,.79f,.89f),snow);
+                int k=ridge.Vertex(new Vector3(x*radius,height,z*radius),tint);
+                if (ring==0) continue;
+                int next=i==segments-1 ? k-i : k+1;
+                ridge.Triangle(k-segments,next-segments,k);
+                ridge.Triangle(k,next-segments,next);
+            }
+            return ridge.Finish("Distant ridges");
         }
 
         private const int Sides = 10;

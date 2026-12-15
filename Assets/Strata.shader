@@ -125,6 +125,13 @@ Shader "Mountain/Strata"
                 float vein = 1-smoothstep(.02,.075 + fwidth(band),band);
                 half3 slate = lerp(half3(.09,.092,.115),half3(.295,.236,.195),flecks) * (.74+.46*fine);
                 slate = lerp(slate,half3(.54,.42,.29),vein*.71);
+                // Folded mineral beds continue through fresh cuts and across chunk seams.
+                float fold=level*.48+flecks*2.7+seams*6.2;
+                float striation=abs(sin(fold));
+                float lineMask=(1-smoothstep(.03,.11+fwidth(fold),striation))
+                    *(1-smoothstep(.12,.72,fwidth(fold)));
+                slate=lerp(slate,half3(.41,.334,.231),lineMask*.45);
+                color*=1+.09*lineMask*(1-snow);
                 float2 chipUV = (p.xy+p.z*float2(.37,.71))*float2(5,8);
                 if (range < 18)
                 {
@@ -146,12 +153,13 @@ Shader "Mountain/Strata"
                 n=normalize(n-gradient*min(1.0,.48/max(.001,length(gradient))));
                 Light sun = GetMainLight(TransformWorldToShadowCoord(p));
                 half3 ambient = lerp(half3(.24,.22,.28),half3(.54,.63,.79),n.y*.5+.5);
+                ambient=ValleyAmbient(ambient);
                 half3 daylight = ambient + sun.color * saturate(dot(n,sun.direction)) * sun.shadowAttenuation*SunBreaks(p);
                 // Fresh cuts receive less skylight, especially under overhangs.
                 half cavity = smoothstep(.08,.95,i.rock.a) * (1-smoothstep(.18,.88,n.y));
                 half3 lit = color * (lerp(daylight,ambient*.58,cavity) + CrawlerLight(p,n) + beam);
                 float haze = smoothstep(85,410,range)*(1-smoothstep(42,255,p.y));
-                lit = lerp(lit,half3(.42,.56,.73),haze*.16*(1-saturate(i.rock.a)));
+                lit = lerp(lit,ValleyAmbient(half3(.42,.56,.73)),haze*.16*(1-saturate(i.rock.a)));
                 return half4(MixFog(lit,i.fog),1);
             }
             ENDHLSL

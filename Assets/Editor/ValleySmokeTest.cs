@@ -14,6 +14,14 @@ namespace DestroyTheMountain.Editor
             try
             {
                 Validate(ground, true);
+                var cascade = ValleyBuilder.Cascade(ground);
+                try
+                {
+                    Validate(cascade,false);
+                    if (cascade.bounds.size.y < 12 || cascade.bounds.size.x < 40)
+                        throw new Exception("Missing lake or waterfall.");
+                }
+                finally { UnityEngine.Object.DestroyImmediate(cascade); }
                 int batches = 0, triangles = 0;
                 foreach (var mesh in ValleyBuilder.Vegetation(ground))
                 {

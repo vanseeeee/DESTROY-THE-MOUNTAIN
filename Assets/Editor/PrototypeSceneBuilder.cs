@@ -38,6 +38,7 @@ namespace DestroyTheMountain.Editor
             sun.color = new Color(1f, .925f, .804f);
             lightObject.transform.rotation = Quaternion.Euler(42f, -35f, 0f);
             RenderSettings.sun = sun;
+            lightObject.AddComponent<ValleyClock>();
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(.48f, .64f, .74f);
 
@@ -239,6 +240,14 @@ namespace DestroyTheMountain.Editor
             valley.AddComponent<MeshFilter>().sharedMesh = ground;
             valley.AddComponent<MeshRenderer>().sharedMaterial = land;
             valley.AddComponent<MeshCollider>().sharedMesh = ground;
+            var cascade = ValleyBuilder.Cascade(ground);
+            AssetDatabase.AddObjectToAsset(cascade, ground);
+            var lake = new GameObject(cascade.name);
+            lake.transform.SetParent(valley.transform,false);
+            lake.AddComponent<MeshFilter>().sharedMesh = cascade;
+            var surface = lake.AddComponent<MeshRenderer>();
+            surface.sharedMaterial = MakeMaterial("Cascade", "Mountain/Cascade", Color.white);
+            surface.shadowCastingMode = ShadowCastingMode.Off;
             foreach (var mesh in ValleyBuilder.Vegetation(ground))
             {
                 AssetDatabase.AddObjectToAsset(mesh, ground);
@@ -248,7 +257,7 @@ namespace DestroyTheMountain.Editor
                 var renderer = tile.AddComponent<MeshRenderer>();
                 bool isGrass = mesh.name.StartsWith("Grass_");
                 renderer.sharedMaterial = isGrass ? grass : land;
-                if (isGrass) renderer.shadowCastingMode = ShadowCastingMode.Off;
+                if (isGrass || mesh.name=="Distant ridges") renderer.shadowCastingMode = ShadowCastingMode.Off;
             }
             EditorUtility.SetDirty(ground);
             AssetDatabase.SaveAssetIfDirty(ground);
