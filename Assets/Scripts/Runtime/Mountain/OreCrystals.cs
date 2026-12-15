@@ -99,6 +99,11 @@ namespace DestroyTheMountain.Mountain
             Vector3 v = Vector3.Cross(normal,u);
             float radius = scale * (diamond ? .46f : quartz ? .33f : .39f);
             float height = scale * (quartz ? 1.18f : diamond ? .81f : .92f);
+            if (quartz && RockField.IsGeode(ore.Sample.x,ore.Sample.y,ore.Sample.z))
+            {
+                radius *= 2.25f;
+                height *= 3.4f;
+            }
             Vector3 rise = (normal + u*(Next(ref state)*.32f-.16f)) * height;
             tip = point + rise;
             float bevel = diamond ? .39f : .65f;
@@ -136,13 +141,15 @@ namespace DestroyTheMountain.Mountain
             }
         }
 
+        internal const float MaxExtent = 5f;
+
         public bool Intersect(Outcrop ore, Vector3 origin, Vector3 direction, ref float nearest, out Vector3 normal)
         {
             normal = Vector3.zero;
-            // All vertices are within 1.5 m of their anchor, including the longest quartz tip.
+            // Include the longest geode spires in the broad phase.
             var offset = ore.Point - origin;
             float along = Mathf.Clamp(Vector3.Dot(offset,direction),0,nearest);
-            if ((offset-direction*along).sqrMagnitude > 2.25f) return false;
+            if ((offset-direction*along).sqrMagnitude > MaxExtent*MaxExtent) return false;
 
             uint state = ore.Rank;
             int sides = Shape(ore, ref state, out var tip);

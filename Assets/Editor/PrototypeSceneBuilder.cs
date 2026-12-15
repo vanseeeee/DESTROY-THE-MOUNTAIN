@@ -248,6 +248,23 @@ namespace DestroyTheMountain.Editor
             var surface = lake.AddComponent<MeshRenderer>();
             surface.sharedMaterial = MakeMaterial("Cascade", "Mountain/Cascade", Color.white);
             surface.shadowCastingMode = ShadowCastingMode.Off;
+            void Site(Mesh part,float x,float z,bool water=false)
+            {
+                AssetDatabase.AddObjectToAsset(part,ground);
+                var site=new GameObject(part.name);
+                site.transform.SetParent(valley.transform,false);
+                site.transform.localPosition=new Vector3(x,0,z);
+                site.AddComponent<MeshFilter>().sharedMesh=part;
+                var renderer=site.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial=water ? surface.sharedMaterial : land;
+                if (water) renderer.shadowCastingMode=ShadowCastingMode.Off;
+                else site.AddComponent<MeshCollider>().sharedMesh=part;
+            }
+            Site(new CaveSites().Pool(17,14),54,-326,true);
+            Site(new CaveSites().Pool(12,10),-179,126,true);
+            Site(new CaveSites().Fossil(),-78,-241);
+            Site(new CaveSites().Bunker(),178,-110);
+            Site(new CaveSites().Saucer(),-153,100);
             foreach (var mesh in ValleyBuilder.Vegetation(ground))
             {
                 AssetDatabase.AddObjectToAsset(mesh, ground);

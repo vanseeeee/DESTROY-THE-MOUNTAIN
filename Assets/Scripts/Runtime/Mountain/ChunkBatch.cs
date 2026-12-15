@@ -21,7 +21,7 @@ namespace DestroyTheMountain.Mountain
 
         internal ChunkBatch(RockField source, int worldSeed)
         {
-            snapshot = new RockField(source.Heights, source.InitialSamples);
+            snapshot = new RockField(source.Heights, source.InitialSamples, snapshot:true);
             seed = worldSeed;
         }
 

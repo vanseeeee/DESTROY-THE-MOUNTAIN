@@ -22,6 +22,17 @@ namespace DestroyTheMountain.Editor
                 generation.Stop();
                 if (mountain.ModifiedPages != 0 || mountain.InitialSamples <= 0)
                     throw new Exception("Invalid initial field.");
+                if (mountain.RemovedSamples != 0) throw new Exception("Caves counted as mined rock.");
+                Physics.SyncTransforms();
+                foreach (var chamber in new[] { new Vector3(54,2,-326),new Vector3(-78,2,-241),
+                    new Vector3(178,2,-110),new Vector3(-153,2,100),new Vector3(83,10,-212),
+                    new Vector3(-139,48,-90),new Vector3(138,109,42),new Vector3(-41,244,64) })
+                {
+                    var origin=root.transform.position+chamber;
+                    if (!Physics.Raycast(origin,Vector3.up,out var ceiling,32) ||
+                        ceiling.distance<6 || !ceiling.collider.transform.IsChildOf(root.transform))
+                        throw new Exception($"Missing cave ceiling at {chamber}.");
+                }
                 int chunks = mountain.ActiveChunks;
                 if (!Array.Exists(root.GetComponentsInChildren<MeshFilter>(),
                     filter => filter.name.StartsWith("Ore_", StringComparison.Ordinal)))

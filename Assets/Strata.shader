@@ -124,6 +124,11 @@ Shader "Mountain/Strata"
                 float band = abs(sin(1.45*p.y + .32*p.x - .43*p.z + 1.7*flecks + .24*fine));
                 float vein = 1-smoothstep(.02,.075 + fwidth(band),band);
                 half3 slate = lerp(half3(.09,.092,.115),half3(.295,.236,.195),flecks) * (.74+.46*fine);
+                // Ochre sandstone, blue shale, then amethyst-bearing basement.
+                float bedHeight = p.y + 6*seams + 3*flecks;
+                half3 layer = lerp(half3(.81,.72,1.22), half3(.66,.98,1.23), smoothstep(31,35,bedHeight));
+                layer = lerp(layer, half3(1.35,1.04,.71), smoothstep(106,111,bedHeight));
+                slate *= layer;
                 slate = lerp(slate,half3(.54,.42,.29),vein*.71);
                 // Folded mineral beds continue through fresh cuts and across chunk seams.
                 float fold=level*.48+flecks*2.7+seams*6.2;

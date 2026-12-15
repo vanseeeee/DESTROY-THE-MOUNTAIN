@@ -177,6 +177,30 @@ namespace DestroyTheMountain.Mountain
             public Vector3 Point, Normal, DigCenter;
         }
 
+        // The guest can reach a long tip while the base is beyond normal reach.
+        // Match the exact dig centre even when the host is too far to render this ore.
+        internal bool IsGeodeTarget(Vector3 worldCenter)
+        {
+            Vector3 local=transform.InverseTransformPoint(worldCenter)-Origin;
+            const float size=N*Spacing;
+            var cell=Vector3Int.FloorToInt(local/size);
+            for (int z=cell.z-1;z<=cell.z+1;z++)
+            for (int y=cell.y-1;y<=cell.y+1;y++)
+            for (int x=cell.x-1;x<=cell.x+1;x++)
+            {
+                if (!targets.TryGetValue(new Vector3Int(x,y,z),out var entries)) continue;
+                foreach (var ore in entries)
+                {
+                    var s=ore.Sample;
+                    if (ore.Kind!=Mineral.Crystal || !RockField.IsGeode(s.x,s.y,s.z)) continue;
+                    var point=new Vector3(x,y,z)*size+ore.Point;
+                    var anchor=Vector3.MoveTowards(new Vector3(s.x,s.y,s.z)*Spacing,point,Spacing);
+                    if (Vector3.Distance(anchor,local)<.05f) return true;
+                }
+            }
+            return false;
+        }
+
         // The caller shortens the ray at the nearest physical hit. This keeps crystal
         // picking independent from movement colliders and avoids mining through walls.
         public bool TryCrystal(Ray ray, float limit, out CrystalHit hit)
@@ -186,7 +210,7 @@ namespace DestroyTheMountain.Mountain
             Vector3 origin = transform.InverseTransformPoint(ray.origin) - Origin;
             Vector3 direction = transform.InverseTransformDirection(ray.direction);
             const float size = N * Spacing;
-            var padding = Vector3.one * 1.5f;
+            var padding = Vector3.one * OreCrystals.MaxExtent;
             Vector3 end = origin + direction*limit;
             var min = Vector3Int.Max(Vector3Int.zero, Vector3Int.FloorToInt((Vector3.Min(origin,end)-padding)/size));
             var max = Vector3Int.Min(new Vector3Int(Across-1, Layers-1, Across-1),

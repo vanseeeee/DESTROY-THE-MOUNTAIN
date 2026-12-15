@@ -2,6 +2,14 @@
 
 Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain game.
 
+## пещеры
+
+от старта пройди примерно 54 м вправо вдоль подножия, затем поверни к горе. извилистый проход ведёт к первому подземному озеру. дальше придётся пробить каменную перемычку. [превью со спойлерами](docs/previews/README.md#внутри-горы)
+
+для старого проекта **один раз создай новую сцену** через **Tools → Destroy the Mountain → Create Prototype Scene**, затем запусти **Play Prototype**. старая сцена пересчитает породу, но в ней не будет воды и находок. для кооператива всем нужна одинаковая новая сборка.
+
+перед запуском сохрани копию `mountain-42.dtm` и `.bak` из Application.persistentDataPath. старые удары применяются к новой горе, поэтому процент добычи может измениться. инвентарь и деньги загружаются из журнала. после автосохранения формат DTM8 не откроется в прежних версиях.
+
 [озеро, водопад и смена освещения](docs/previews/README.md#озеро-и-водопад) — превью вне Unity. если сцена была создана до обновления, сохрани свои изменения и один раз выбери **Tools → Destroy the Mountain → Create Prototype Scene**, затем **Play Prototype**. от старта иди вправо и немного назад к берегу.
 
 ## сборка Windows без открытия редактора вручную
@@ -22,7 +30,7 @@ Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain g
 
 ## кооператив на 2–4 игроков
 
-установите одинаковую новую сборку. сетевой протокол v4 несовместим с предыдущими версиями. мир и прогресс сохраняются у хоста. каждый гость возвращается в собственный мир при выходе. пока доступны ручные инструменты, перед открытием мира выйди из техники и дождись завершения работы автобуров.
+установите одинаковую новую сборку. сетевой протокол v5 несовместим с предыдущими версиями. мир и прогресс сохраняются у хоста. каждый гость возвращается в собственный мир при выходе. пока доступны ручные инструменты, перед открытием мира выйди из техники и дождись завершения работы автобуров.
 
 ### проверка на двух ноутбуках
 
@@ -134,7 +142,7 @@ Click an illustrated card at the station or use its number key. The card briefly
 
 Look for single glowing crystals on the slopes and freshly dug walls. Aim at any visible facet within 5 m. The green reticle shows the mineral and its sale price per unit. A strike applies the normal mining operation at the base and emits fragments at the contact point. The notification lists the amount of the targeted mineral and the total yield for this strike. Each pocket can display one marker per mineral per chunk. Only the terrain has collision. Rare shallow samples now yield iron or gold. Diamond and purple crystal still require depth.
 
-MountainBake v4 caches terrain, surface outcrops and their targeting data. A scene with an older cache builds both at runtime until you use **Tools > Destroy the Mountain > Create Prototype Scene** to prepare a new scene. This can slow down startup in older scenes. Excavation saves and the existing inventory remain compatible. Newly exposed ore is reconstructed from the edited field and seed.
+MountainBake v5 caches terrain, surface outcrops and their targeting data. A scene with an older cache builds both at runtime until you use **Tools > Destroy the Mountain > Create Prototype Scene** to prepare a new scene. This can slow down startup in older scenes. Excavation saves and the existing inventory remain compatible. Newly exposed ore is reconstructed from the edited field and seed.
 
 One newly emptied solid sample grants one inventory unit. At pack levels 0–2, a swing that would exceed capacity is rejected before changing the terrain. At level 3, a strike filling or exceeding capacity automatically sells the entire load including that strike at full station prices. Partial loads can still be sold at the counter. Higher overburden unlocks richer ore.
 
@@ -173,7 +181,7 @@ Run **Test crawler geometry** and **Test hand tools** from the project menu. In 
 
 ## Local excavation saves
 
-New prototype scenes restore the mountain automatically on Play. F5 saves excavation and trade changes together. Autosave runs every 60 seconds and when leaving Play Mode. The upper-right readout shows excavated volume and mountain completion. DTM7 adds shared crystal pricing. DTM1–6 load with the base price. Older builds cannot load DTM7. DTM6 adds shared boots. Saves from DTM1–5 start with level zero boots. Older builds cannot load DTM6. DTM5 stores individual ranks, vehicle purchases and lift upgrades. Loading DTM1–4 preserves previous purchases, applies former shared levels to owned tools and keeps previously unlocked crawlers. Back up saves before upgrading. Older builds cannot read DTM5. DTM4 adds the parked crawler position and heading. Players load on foot. DTM3 includes tool ownership and selection. DTM2 retains backpack, money and upgrades. DTM1 retains excavations with empty cargo. Both older formats keep all three tools unlocked and select the pickaxe. DTM1–3 saves start the crawler at the garage. Older builds cannot read DTM4. Player position is not persisted. Menu preferences are stored separately in PlayerPrefs.
+New prototype scenes restore the mountain automatically on Play. F5 saves excavation and trade changes together. Autosave runs every 60 seconds and when leaving Play Mode. The upper-right readout shows excavated volume and mountain completion. DTM8 replays older strikes on the cave field. DTM7 adds shared crystal pricing. DTM1–6 load with the base price. Older builds cannot load DTM7. DTM6 adds shared boots. Saves from DTM1–5 start with level zero boots. Older builds cannot load DTM6. DTM5 stores individual ranks, vehicle purchases and lift upgrades. Loading DTM1–4 preserves previous purchases, applies former shared levels to owned tools and keeps previously unlocked crawlers. Back up saves before upgrading. Older builds cannot read DTM5. DTM4 adds the parked crawler position and heading. Players load on foot. DTM3 includes tool ownership and selection. DTM2 retains backpack, money and upgrades. DTM1 retains excavations with empty cargo. Both older formats keep all three tools unlocked and select the pickaxe. DTM1–3 saves start the crawler at the garage. Older builds cannot read DTM4. Player position is not persisted. Menu preferences are stored separately in PlayerPrefs.
 
 Each seed shares one slot across scenes in the same project. Files live under `Application.persistentDataPath` as `mountain-42.dtm` for the default seed. The previous revision is kept as `.dtm.bak`. If loading fails, saving is disabled for that session and the game attempts to open the backup. To recover, exit Play Mode, move the damaged file aside and copy the backup to the original name. For a fresh world move both files aside while stopped.
 

@@ -14,6 +14,12 @@ namespace DestroyTheMountain.Editor
             try
             {
                 Validate(ground, true);
+                foreach (var site in new[] { new CaveSites().Pool(17,14), new CaveSites().Pool(12,10),
+                    new CaveSites().Fossil(),new CaveSites().Bunker(),new CaveSites().Saucer() })
+                {
+                    try { Validate(site,false,false); }
+                    finally { UnityEngine.Object.DestroyImmediate(site); }
+                }
                 var cascade = ValleyBuilder.Cascade(ground);
                 try
                 {

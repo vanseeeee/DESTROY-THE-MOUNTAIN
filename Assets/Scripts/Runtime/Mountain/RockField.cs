@@ -3,8 +3,8 @@ using static DestroyTheMountain.Mountain.MountainDensity;
 
 namespace DestroyTheMountain.Mountain
 {
-    // Untouched samples come from the height map. Only modified pages need 3D storage.
-    internal sealed class RockField
+    // Untouched samples come from the height map. Only caves and edits need 3D storage.
+    internal sealed partial class RockField
     {
         private const int N = CellsPerChunkAxis;
         private const int Width = Across * N;
@@ -43,13 +43,14 @@ namespace DestroyTheMountain.Mountain
                 heights[z * (Width + 1) + x] = height;
                 total += Mathf.Max(0, Mathf.CeilToInt(height));
             }
-            InitialSamples = total;
+            InitialSamples = total - FormCaves();
         }
 
-        internal RockField(float[] baseHeights, int initialSamples)
+        internal RockField(float[] baseHeights, int initialSamples, bool snapshot = false)
         {
             heights = baseHeights;
             InitialSamples = initialSamples;
+            if (!snapshot) FormCaves();
         }
 
         internal System.Collections.Generic.IEnumerable<Vector3Int> SurfaceChunks()
@@ -58,7 +59,9 @@ namespace DestroyTheMountain.Mountain
             for (int x = 0; x < Across; x++)
             {
                 SurfaceRange(x, z, out int bottom, out int top);
-                for (int y = bottom; y <= top; y++) yield return new Vector3Int(x,y,z);
+                for (int y = 0; y < Layers; y++)
+                    if ((y >= bottom && y <= top) || caveChunks[(z*Layers+y)*Across+x])
+                        yield return new Vector3Int(x,y,z);
             }
         }
 
@@ -158,6 +161,11 @@ namespace DestroyTheMountain.Mountain
             h = unchecked((h ^ (h >> 16)) * 0x7feb352du);
             h = unchecked((h ^ (h >> 15)) * 0x846ca68bu);
             uint roll = (h ^ (h >> 16)) % 1000;
+            if (depth > 20 && IsGeode(x,y,z))
+            {
+                if (roll < 190) return Mineral.Crystal;
+                if (roll < 300) return Mineral.Diamond;
+            }
             if (depth >= 110 && roll < 9) return Mineral.Crystal;
             if (depth >= 65 && roll < 26) return Mineral.Diamond;
             if (depth >= 32 && roll < 65) return Mineral.Gold;
@@ -180,7 +188,12 @@ namespace DestroyTheMountain.Mountain
             if (next >= current) return false;
             if (next == 0) next = -1;
             int index = Page(x,y,z);
-            if (pages[index] == null)
+            if (natural[index] != null && pages[index] == natural[index])
+            {
+                pages[index] = (sbyte[])natural[index].Clone();
+                AllocatedPages++;
+            }
+            else if (pages[index] == null)
             {
                 pages[index] = new sbyte[N*N*N];
                 AllocatedPages++;
