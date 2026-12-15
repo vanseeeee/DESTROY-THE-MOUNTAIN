@@ -25,6 +25,25 @@ namespace DestroyTheMountain.Editor
             if (Prepare(false)) EditorApplication.isPlaying = true;
         }
 
+        // Entry point for BuildWindows.cmd. A fresh checkout can start with the
+        // legacy input backend. Change it once and let the script restart Unity.
+        public static void BuildBatch()
+        {
+            if (!Application.isBatchMode) throw new System.InvalidOperationException("Batch mode required.");
+#if !ENABLE_INPUT_SYSTEM
+            var player = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
+            var input = player.FindProperty("activeInputHandler");
+            if (input == null || input.intValue != 0)
+                throw new System.InvalidOperationException("Enable Input System in Player Settings, then restart Unity.");
+            input.intValue = 2;
+            player.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
+            EditorApplication.Exit(42);
+#else
+            BuildWindows();
+#endif
+        }
+
         [MenuItem(Menu + "Build Windows x64", false, 2)]
         private static void BuildWindows()
         {
@@ -34,7 +53,11 @@ namespace DestroyTheMountain.Editor
                 Error("В Unity Hub установи модуль Windows Build Support для текущей версии Unity.");
                 return;
             }
-            if (!Prepare(true)) return;
+            if (!Prepare(true))
+            {
+                if (Application.isBatchMode) throw new System.InvalidOperationException("Scene preparation failed.");
+                return;
+            }
 
             // Build only the validated scene, without modifying the user's build profile.
             var folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Builds",
@@ -55,7 +78,14 @@ namespace DestroyTheMountain.Editor
                 return;
             }
             Debug.Log("Готова сборка Windows x64 — " + exe);
-            EditorUtility.RevealInFinder(exe);
+            if (Application.isBatchMode)
+            {
+                if (!File.Exists(Path.Combine(folder,"UnityPlayer.dll")) ||
+                    !Directory.Exists(Path.Combine(folder,"DestroyTheMountain_Data")))
+                    throw new IOException("Incomplete Windows player.");
+                File.WriteAllText(Path.Combine(folder,"BUILD_OK.txt"),"Windows x64");
+            }
+            else EditorUtility.RevealInFinder(exe);
         }
 
         [MenuItem(Menu + "Play Prototype", true)]
@@ -66,7 +96,7 @@ namespace DestroyTheMountain.Editor
         private static bool Prepare(bool building)
         {
 #if !ENABLE_INPUT_SYSTEM
-            SettingsService.OpenProjectSettings("Project/Player");
+            if (!Application.isBatchMode) SettingsService.OpenProjectSettings("Project/Player");
             return Error("В Player → Other Settings выбери Active Input Handling → Both или Input System Package (New). Перезапусти редактор.");
 #else
             if (!CanLaunch()) return false;
@@ -100,7 +130,7 @@ namespace DestroyTheMountain.Editor
                 return Error("Выбери URP в Graphics и Quality.");
             if (building && (scene.isDirty || string.IsNullOrEmpty(scene.path)))
             {
-                if (!EditorUtility.DisplayDialog("Destroy the Mountain", "Сохранить текущую сцену перед сборкой?", "Сохранить", "Отмена")
+                if ((!Application.isBatchMode && !EditorUtility.DisplayDialog("Destroy the Mountain", "Сохранить текущую сцену перед сборкой?", "Сохранить", "Отмена"))
                     || !EditorSceneManager.SaveScene(scene)) return false;
             }
             return true;
@@ -119,6 +149,7 @@ namespace DestroyTheMountain.Editor
 
         private static bool Error(string message)
         {
+            if (Application.isBatchMode) throw new System.InvalidOperationException(message);
             Debug.LogError(message);
             EditorUtility.DisplayDialog("Destroy the Mountain", message, "OK");
             return false;
