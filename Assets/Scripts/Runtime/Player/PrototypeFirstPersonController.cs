@@ -35,6 +35,13 @@ namespace DestroyTheMountain.Player
             Cursor.lockState = CursorLockMode.Locked;
         }
 
+        internal void FaceMountain()
+        {
+            transform.rotation=Quaternion.identity;
+            pitch=-24f;
+            if (playerCamera) playerCamera.transform.localRotation=Quaternion.Euler(pitch,0,0);
+        }
+
         public void Kick() => impactAt = Time.time;
 
         private void LateUpdate()
@@ -60,7 +67,7 @@ namespace DestroyTheMountain.Player
                 transform.position=home;
                 controller.enabled=true;
                 Land();
-                pitch=0;
+                FaceMountain();
                 panel.Notify("Возвращение на станцию");
                 return;
             }
@@ -124,7 +131,7 @@ namespace DestroyTheMountain.Player
             if (panel) speed *= panel.MovementFactor;
             if (controller.isGrounded && verticalSpeed < 0f) verticalSpeed = -2f;
             if (controller.isGrounded && Keyboard.current?.spaceKey.wasPressedThisFrame == true)
-                verticalSpeed = Mathf.Sqrt(jumpHeight * -2f * Physics.gravity.y);
+                verticalSpeed = Mathf.Sqrt(jumpHeight * (panel ? panel.JumpFactor : 1f) * -2f * Physics.gravity.y);
             verticalSpeed += Physics.gravity.y * Time.deltaTime;
             controller.Move((horizontal * speed + Vector3.up * verticalSpeed) * Time.deltaTime);
         }

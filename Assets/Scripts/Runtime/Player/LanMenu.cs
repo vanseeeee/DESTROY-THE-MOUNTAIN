@@ -102,6 +102,7 @@ namespace DestroyTheMountain.Player
                 var walker=GetComponent<CharacterController>();
                 walker.enabled=false;
                 transform.position=spawn;
+                motor.FaceMountain();
                 walker.enabled=true;
             }
             status=reason;
@@ -143,6 +144,7 @@ namespace DestroyTheMountain.Player
                     var walker=GetComponent<CharacterController>();
                     walker.enabled=false;
                     transform.position=spawn+Vector3.right*(link.LocalId==2 ? -1.6f : link.LocalId==3 ? 3.2f : 1.6f);
+                    motor.FaceMountain();
                     walker.enabled=true;
                 }
                 if (!playing || (!link.Hosting && lobby))

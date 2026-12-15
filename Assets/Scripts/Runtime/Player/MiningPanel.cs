@@ -11,7 +11,7 @@ namespace DestroyTheMountain.Player
         [SerializeField] private Transform counter;
         [SerializeField] private Camera view;
         private static readonly string[] Names = { "Земля", "Камень", "Уголь", "Железо", "Золото", "Алмазы", "Кристаллы" };
-        private static readonly string[] Upgrades = { "Мощность", "Темп ударов", "Рюкзак", "Ботинки", "Скупка кристаллов" };
+        private static readonly string[] Upgrades = { "Мощность", "Темп ударов", "Рюкзак", "Ботинки", "Скупка кристаллов", "Дальность", "Высота прыжка" };
         private static readonly Color Ink = new Color(.087f,.105f,.205f,.96f);
         private static readonly Color Ice = new Color(.55f,.81f,1);
         private static readonly Color Gold = new Color(1,.76f,.36f);
@@ -96,6 +96,11 @@ namespace DestroyTheMountain.Player
         private static readonly string[] VehicleDetails = { "Бур и 2 автобура", "Воздушный карьер", "+5 м к радиусу" };
         private static readonly string[] Pages = { "Улучшения", "Ручные 1–3", "Ручные 4–6", "Техника", "Модули" };
         private int page;
+        private const int Report=5;
+        private long previousBonus=-1, prize;
+        private float prizeUntil;
+        private bool wasGuest;
+        internal float JumpFactor => Bag.JumpFactor;
         internal bool Flying { get; set; }
         internal bool CanFly => Session==null && Industry && Bag.SkiffReady;
         internal int LiftLevel => Bag.LiftLevel;
@@ -140,7 +145,15 @@ namespace DestroyTheMountain.Player
         private void Update()
         {
             var keys = Keyboard.current;
-            if (Driving || !mountain || !counter || keys == null) return;
+            if (!mountain || !counter || keys == null) return;
+            if (wasGuest!=Guest) { previousBonus=-1; prizeUntil=0; wasGuest=Guest; }
+            if (previousBonus>=0 && Bag.Bonuses>previousBonus)
+            {
+                prize=Bag.Bonuses-previousBonus;
+                prizeUntil=Time.unscaledTime+5;
+            }
+            previousBonus=Bag.Bonuses;
+            if (Driving) return;
             if (!BlocksInput && Cursor.lockState==CursorLockMode.Locked && keys.lKey.wasPressedThisFrame)
             {
                 lampOn = !lampOn;
@@ -310,6 +323,14 @@ namespace DestroyTheMountain.Player
             float w = Screen.width / scale, h = Screen.height / scale;
             if (open) DrawPack(w,h);
             else DrawHud(w,h,scale);
+            if (!open && Time.unscaledTime<prizeUntil)
+            {
+                int stage=MiningState.Stage(mountain.RemovedSamples,mountain.InitialSamples);
+                var award=new Rect(w/2-234,h-215,468,40);
+                Plate(award,ribbon);
+                if (stage==10) Text(award,"Поздравляем. Теперь у вас ровный участок",Gold,17,TextAnchor.MiddleCenter,true);
+                else Money(award,$"Добыто {stage*10}%   ·   премия +{prize:N0}",Gold,17);
+            }
             if (Time.unscaledTime < expires)
             {
                 var bar = new Rect(w/2-206,Driving ? 192 : h-(open ? 48 : 169),412,36);
@@ -353,6 +374,11 @@ namespace DestroyTheMountain.Player
 
         private void Choose(int slot)
         {
+            if (page==Report)
+            {
+                if (slot<2) Buy(slot==0 ? Upgrade.Reach : Upgrade.Jump);
+                return;
+            }
             if (page==0) { Buy((Upgrade)slot); return; }
             if (page>=3)
             {
@@ -656,6 +682,7 @@ namespace DestroyTheMountain.Player
                 stationInfo+=Bag.CanUnlock(Bag.OwnedTools) ? "   ·   следующий доступен" : "   ·   следующий с 5 ур.";
             Text(new Rect(x+106,y+49,510,25),InReach ? stationInfo :
                 $"До станции {Distance:F0} м  ·  подойди, чтобы торговать",Muted,15);
+            if (Action(new Rect(x+574,y+22,116,46),"Сводка",page==Report,Ice)) page=page==Report ? 0 : Report;
             Fill(new Rect(x+701,y+22,185,46),Card,23);
             Money(new Rect(x+711,y+22,165,46),$"{Bag.Coins:N0}",Gold,21);
             if (Action(new Rect(x+906,y+22,81,46),"ESC   ×",false,Ice)) Close();
@@ -668,11 +695,45 @@ namespace DestroyTheMountain.Player
             }
             for (int i=0;i<Pages.Length;i++)
                 if (Action(new Rect(x+386+i*122,y+105,117,39),Pages[i],page==i,Ice)) page=i;
+            if (page==Report) { DrawReport(x+386,y+158); return; }
             for (int i = 0; i < 3; i++)
             {
                 if (page!=0) DrawMachine(i,x+386+i*204,y+158);
                 else DrawUpgrade((Upgrade)i,x+386+i*204,y+158);
             }
+        }
+
+        private void DrawReport(float x,float y)
+        {
+            int removed=mountain.RemovedSamples, total=Mathf.Max(1,mountain.InitialSamples);
+            int stage=MiningState.Stage(removed,total);
+            Fill(new Rect(x,y,600,117),Card,15);
+            string title=stage==10 ? "Поздравляем. Теперь у вас ровный участок" :
+                $"Добыто {100d*removed/total:F2}%    ·    цель {(stage+1)*10}%";
+            Text(new Rect(x+18,y+9,560,31),title,Color.white,19,TextAnchor.MiddleLeft,true);
+            for (int i=0;i<10;i++)
+                Meter(x+19+i*57,y+53,50,(10f*removed/total)-i,i<stage ? Gold : Ice);
+            Text(new Rect(x+18,y+71,275,31),$"{removed:N0} ед. добыто",Muted,15);
+            if (stage<10) Money(new Rect(x+290,y+71,286,31),$"Премия +{Rules.Reward(stage+1):N0}",Gold,16,TextAnchor.MiddleRight);
+            else Text(new Rect(x+290,y+71,286,31),"Все 10 этапов пройдены",Gold,15,TextAnchor.MiddleRight);
+            void Stat(int col,int row,string caption,string value,Color tint,bool cash=false)
+            {
+                float left=x+col*306, top=y+128+row*62;
+                Fill(new Rect(left,top,294,55),Card,10);
+                Text(new Rect(left+13,top+3,268,22),caption,Muted,13);
+                var line=new Rect(left+13,top+22,268,30);
+                if (cash) Money(line,value,tint,17,TextAnchor.MiddleLeft);
+                else Text(line,value,tint,17,TextAnchor.MiddleLeft,true);
+            }
+            int seconds=Bag.PlayedSeconds;
+            Stat(0,0,"Время в мире",$"{seconds/3600:D2}:{seconds/60%60:D2}:{seconds%60:D2}",Ice);
+            Stat(0,1,"Удары с добычей",$"{Bag.ProductiveHits:N0}",Violet);
+            Stat(0,2,"Продажи",$"{Bag.Shipments:N0}",Ice);
+            Stat(1,0,"Выручка от продаж",$"{Bag.Sales:N0}",Gold,true);
+            Stat(1,1,"Получено премий",$"{Bag.Bonuses:N0}",Gold,true);
+            Stat(1,2,"Всего заработано",$"{Bag.Sales+Bag.Bonuses:N0}",Gold,true);
+            DrawSharedUpgrade(Upgrade.Reach,x,y+332);
+            DrawSharedUpgrade(Upgrade.Jump,x+306,y+332);
         }
 
         private void DrawCargo(float x, float y)
@@ -713,17 +774,20 @@ namespace DestroyTheMountain.Player
             var area=new Rect(x,y,294,70);
             Fill(area,area.Contains(Event.current.mousePosition) ? accent : Rule,15);
             Fill(new Rect(x+2,y+2,290,66),Card,14);
-            if (trade) Icon((int)Mineral.Crystal,x+31,y+35,52);
+            if (item==Upgrade.Reach) ToolIcon(0,x+31,y+35,52);
+            else if (trade) Icon((int)Mineral.Crystal,x+31,y+35,52);
             else if (boots) GUI.DrawTextureWithTexCoords(new Rect(x+5,y+9,52,52),boots,new Rect(0,0,1,1));
-            string title=trade ? "Цена кристаллов" : "Ходьба и бег";
+            string title=trade ? "Цена кристаллов" : item==Upgrade.Boots ? "Ходьба и бег" : Upgrades[(int)item];
             Text(new Rect(x+60,y+6,227,26),$"{title}   {level}/{MiningState.Limit(item)}",Color.white,16,TextAnchor.MiddleLeft,true);
-            int step=trade ? MiningState.TradePercent : MiningState.StepPercent;
+            int step=trade ? MiningState.TradePercent : item==Upgrade.Jump ? 15 : MiningState.StepPercent;
             string next=price>0 ? $" → +{(level+1)*step}%" : "";
-            Text(new Rect(x+60,y+32,114,29),$"+{level*step}%{next}",accent,14);
+            string benefit=item==Upgrade.Reach ? $"+{Bag.ReachBonus:0.##} м"+(price>0 ? " (+0,75)" : "") : $"+{level*step}%{next}";
+            Text(new Rect(x+60,y+32,114,29),benefit,accent,13);
+            int key=page==Report ? (int)item-4 : (int)item+1;
             var button=new Rect(x+173,y+32,112,29);
             Fill(button,ready ? accent : Rule,8);
             if (price==0) Text(button,"Улучшено",Muted,13,TextAnchor.MiddleCenter,true);
-            else Money(button,$"[{(int)item+1}] {price:N0}",ready ? Panel : Muted,13);
+            else Money(button,$"[{key}] {price:N0}",ready ? Panel : Muted,13);
             if (GUI.Button(area,GUIContent.none,GUIStyle.none))
             {
                 if (InReach) Buy(item);

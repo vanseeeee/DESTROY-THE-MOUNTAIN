@@ -17,7 +17,8 @@ namespace DestroyTheMountain.Mountain
         private const int BootsMagic = 0x364D5444; // DTM6 shared boots
         private const int TradeMagic = 0x374D5444; // DTM7 crystal trade
         private const int CaveMagic = 0x384D5444; // DTM8 natural caves, replay older strikes on new terrain
-        private const int Magic = 0x394D5444; // DTM9 equipment ranks and active bore routes
+        private const int IndustryMagic = 0x394D5444; // DTM9 equipment ranks and active bore routes
+        private const int Magic = 0x414D5444; // DTMA (10), campaign stats and player skills
         private const int Header = 12;
         private const int Record = 20;
         private const int Digest = 32;
@@ -92,6 +93,7 @@ namespace DestroyTheMountain.Mountain
                 BootsMagic => MiningState.BootsBytes,
                 TradeMagic => MiningState.TradeBytes,
                 CaveMagic => MiningState.TradeBytes,
+                IndustryMagic => MiningState.IndustryBytes,
                 Magic => MiningState.SaveBytes,
                 _ => -1
             };

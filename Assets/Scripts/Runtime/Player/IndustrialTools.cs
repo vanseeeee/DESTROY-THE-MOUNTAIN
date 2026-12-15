@@ -74,7 +74,7 @@ namespace DestroyTheMountain.Player
             var center=hit.point+ray.direction*(radius*.34f);
             if (mountain.Mine(new DigCommand(center,radius,radius*1.7f))!=DestructibleMountain.StrikeResult.Hit)
                 return;
-            period=(heavy ? 1.65f : .32f)/MiningState.Rate(level);
+            period=Mathf.Max(.1f,heavy ? mountain.Balance.arrayPeriod : mountain.Balance.laserPeriod)/MiningState.Rate(level);
             nextPulse=Time.time+period;
             panel.Charge=0;
             Trace(head.position+head.forward*1.76f,hit.point,heavy);

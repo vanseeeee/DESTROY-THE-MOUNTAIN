@@ -6,7 +6,7 @@ namespace DestroyTheMountain.Mountain
 {
     // Keep these positions stable. They define the order of the save records.
     public enum Mineral { Soil, Stone, Coal, Iron, Gold, Diamond, Crystal }
-    public enum Upgrade { Head, Speed, Pack, Boots, CrystalTrade }
+    public enum Upgrade { Head, Speed, Pack, Boots, CrystalTrade, Reach, Jump }
 
     [Serializable]
     public sealed class MiningBalance
@@ -17,12 +17,20 @@ namespace DestroyTheMountain.Mountain
         public int initialCapacity = 320;
         public int[] headCosts = { 320, 920, 1800, 3600, 6900 };
         public int[] speedCosts = { 260, 730, 1550, 3100, 5900 };
-        public int[] packCosts = { 420, 2300, 14800 };
+        public int[] packCosts = { 380, 1850, 11900 };
         public int[] bootsCosts = { 600, 2400, 9600, 38000, 150000 };
         public int[] crystalTradeCosts = { 1200, 5500, 24000, 95000, 380000 };
+        public int[] reachCosts = { 1350, 7800, 39000, 165000, 650000 };
+        public int[] jumpCosts = { 800, 3600, 16000, 72000, 290000 };
+        public int[] milestoneRewards = { 300000, 500000, 800000, 1100000, 1500000,
+            1900000, 2400000, 3000000, 3800000, 5000000 };
+        public float liftPeriod=1.52f, laserPeriod=.53f, arrayPeriod=2.45f;
+        public float LiftDelay(int level) => Math.Max(.15f,liftPeriod-.12f*level);
+        public int Reward(int step) => milestoneRewards!=null && step>0 && step<=milestoneRewards.Length
+            ? Math.Max(0,milestoneRewards[step-1]) : 0;
         public int crawlerCost = 1800000;
         public int skiffCost = 4200000;
-        public int[] liftCosts = { 6000000, 12000000, 19000000 };
+        public int[] liftCosts = { 7500000, 14500000, 22500000 };
         public int[] cutterCosts = { 900000, 2100000, 4800000 };
         public int[] laserCosts = { 1800000, 4100000, 7900000 };
         public int[] arrayCosts = { 3500000, 7000000, 14000000 };
@@ -45,6 +53,7 @@ namespace DestroyTheMountain.Mountain
 
         internal int[] Costs(Upgrade item) => item switch
         {
+            Upgrade.Reach => reachCosts, Upgrade.Jump => jumpCosts,
             Upgrade.Head => headCosts, Upgrade.Speed => speedCosts, Upgrade.Pack => packCosts,
             Upgrade.Boots => bootsCosts, Upgrade.CrystalTrade => crystalTradeCosts,
             _ => throw new ArgumentOutOfRangeException(nameof(item))
@@ -63,7 +72,8 @@ namespace DestroyTheMountain.Mountain
         public const int AxisLimit = 5;
         internal const int BootsBytes = VehicleBytes + 1;
         internal const int TradeBytes = BootsBytes + 1;
-        internal const int SaveBytes = TradeBytes + 4 + 2*(6*sizeof(float)+2);
+        internal const int IndustryBytes = TradeBytes + 4 + 2*(6*sizeof(float)+2);
+        internal const int SaveBytes = IndustryBytes + CampaignBytes;
         public const int TradeLimit = 5;
         public const int TradePercent = 20;
         private int crystalTrade;
@@ -156,6 +166,7 @@ namespace DestroyTheMountain.Mountain
         internal int PickLevel => heads[0];
         public int Level(Upgrade item) => item switch
         {
+            Upgrade.Reach => reach, Upgrade.Jump => jump,
             Upgrade.Boots => boots,
             Upgrade.CrystalTrade => crystalTrade,
             Upgrade.Pack => pack,
@@ -237,6 +248,8 @@ namespace DestroyTheMountain.Mountain
         private void ClearCargo(long sum)
         {
             Coins += sum;
+            Sales += sum;
+            Shipments++;
             Array.Clear(cargo, 0, cargo.Length);
             Load = 0;
             Revision++;
@@ -256,7 +269,9 @@ namespace DestroyTheMountain.Mountain
             int cost = NextCost(item, rules);
             if (cost == 0 || Coins < cost) return false;
             Coins -= cost;
-            if (item==Upgrade.CrystalTrade) crystalTrade++;
+            if (item==Upgrade.Reach) reach++;
+            else if (item==Upgrade.Jump) jump++;
+            else if (item==Upgrade.CrystalTrade) crystalTrade++;
             else if (item==Upgrade.Boots) boots++;
             else if (item==Upgrade.Pack) pack++;
             else if (item==Upgrade.Head) heads[SelectedSlot]++;
@@ -290,6 +305,7 @@ namespace DestroyTheMountain.Mountain
             writer.Write((byte)boots);
             writer.Write((byte)crystalTrade);
             WriteIndustry(writer);
+            WriteCampaign(writer);
         }
 
         internal static MiningState Read(BinaryReader reader, int bytes)
@@ -364,7 +380,8 @@ namespace DestroyTheMountain.Mountain
                 state.crystalTrade=reader.ReadByte();
                 if (state.crystalTrade>TradeLimit) throw new InvalidDataException("Invalid crystal trade level.");
             }
-            if (bytes==SaveBytes) state.ReadIndustry(reader);
+            if (bytes>=IndustryBytes) state.ReadIndustry(reader);
+            if (bytes==SaveBytes) state.ReadCampaign(reader);
             return state;
         }
     }

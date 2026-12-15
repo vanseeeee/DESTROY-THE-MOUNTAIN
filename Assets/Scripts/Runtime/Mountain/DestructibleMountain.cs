@@ -265,11 +265,16 @@ namespace DestroyTheMountain.Mountain
                     return StrikeResult.Full;
                 }
             }
+            int before=field.RemovedSamples;
             bool countOnCommit = collect && Inventory.AutoSell;
             int removed = Carve(local, countOnCommit:countOnCommit);
             if (countOnCommit) amount = removed;
             if (dirty.Count == 0) return StrikeResult.Miss;
-            if (collect) LastAutoSale = Inventory.Deposit(loot,amount,Balance);
+            if (collect)
+            {
+                LastAutoSale = Inventory.Deposit(loot,amount,Balance);
+                Inventory.RecordStrike(before,field.RemovedSamples,field.InitialSamples,Balance);
+            }
             // The journal and inventory commit immediately. Keep tiny hits responsive.
             if (RebuildPending)
             {

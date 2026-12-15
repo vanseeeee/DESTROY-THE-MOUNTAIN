@@ -74,6 +74,30 @@ namespace DestroyTheMountain.Player
         private static void CheckPurchases()
         {
             var rules=new MiningBalance();
+            var progress=new MiningState();
+            progress.RecordStrike(0,10,101,rules);
+            if (progress.Coins!=0) throw new Exception("Premature 10% payout.");
+            progress.RecordStrike(10,31,101,rules);
+            long expectedBonus=rules.Reward(1)+rules.Reward(2)+rules.Reward(3);
+            if (progress.Coins!=expectedBonus || progress.Bonuses!=expectedBonus)
+                throw new Exception("Skipped a reward on a large strike.");
+            progress.Second();
+            progress.Collect(new[]{0,5,0,0,0,0,0});
+            long sold=progress.Sell(rules);
+            foreach (var skill in new[]{Upgrade.Reach,Upgrade.Jump})
+            {
+                for (int i=0;i<5;i++) if (!progress.Buy(skill,rules)) throw new Exception("Skill locked.");
+                if (progress.Buy(skill,rules)) throw new Exception("Skill cap ignored.");
+            }
+            var snapshot=DigJournal.Encode(42,Array.Empty<DigCommand>(),progress);
+            DigJournal.Decode(snapshot,42,out var loaded);
+            loaded.RecordStrike(31,32,101,rules);
+            if (loaded.ReachBonus!=3.75f || loaded.JumpFactor!=1.75f || loaded.PlayedSeconds!=1 ||
+                loaded.Sales!=sold || loaded.Shipments!=1 || loaded.Bonuses!=expectedBonus || loaded.ProductiveHits!=3)
+                throw new Exception("Campaign stats lost or duplicated.");
+            loaded.RecordStrike(32,101,101,rules);
+            for (int i=4;i<=10;i++) expectedBonus+=rules.Reward(i);
+            if (loaded.Bonuses!=expectedBonus) throw new Exception("Missing completion bonus.");
             var bag=new MiningState();
             if (bag.Buy(Upgrade.CrystalTrade,rules) || bag.Buy(Upgrade.Boots,rules) || bag.Buy(Upgrade.Head,rules) || bag.SelectTool(1) || bag.BuyTool(1,rules))
                 throw new Exception("New inventory must start with the pick alone.");
@@ -180,8 +204,8 @@ namespace DestroyTheMountain.Player
             DigJournal.Write(path,42,Array.Empty<DigCommand>(),bag);
             byte[] current=File.ReadAllBytes(path);
             using var sha=System.Security.Cryptography.SHA256.Create();
-            int[] sizes={0,0,MiningState.PreviousBytes,MiningState.ToolBytes,MiningState.ParkingBytes,MiningState.VehicleBytes,MiningState.BootsBytes,MiningState.TradeBytes,MiningState.TradeBytes};
-            for (int version=8;version>=1;version--)
+            int[] sizes={0,0,MiningState.PreviousBytes,MiningState.ToolBytes,MiningState.ParkingBytes,MiningState.VehicleBytes,MiningState.BootsBytes,MiningState.TradeBytes,MiningState.TradeBytes,MiningState.IndustryBytes};
+            for (int version=9;version>=1;version--)
             {
                 current[3]=(byte)('0'+version);
                 int length=12+sizes[version];

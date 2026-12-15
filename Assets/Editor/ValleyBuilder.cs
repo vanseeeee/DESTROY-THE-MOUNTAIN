@@ -126,12 +126,13 @@ namespace DestroyTheMountain.Editor
                 if ((side < 0 && j == 4) || (side > 0 && j == 6)) continue;
                 float x = 1.8f*Mathf.Sin((z+471)*.115f) + side*(4.2f+1.31f*Mathf.Sin(j*4+side));
                 float phase = (float)rng.NextDouble();
+                if (Mathf.Abs(x)<6 && z>-456) continue;
                 Grove(entrance,At(x,z),.5f+phase*.47f,phase,false);
                 if (j%3 == 1) continue;
                 Cluster(entrance,At(x-side*.67f,z-.72f)+Vector3.up*.14f,.34f+phase*.56f,.29f+phase*.4f,
                     new Color(.24f,.255f,.29f),phase*6);
             }
-            TrailTree(entrance,At(-3.3f,-447),5.8f,.44f);
+            TrailTree(entrance,At(-6.3f,-447),5.8f,.44f);
             Grove(entrance,At(11,-446),1.04f,.19f,false);
             Grove(entrance,At(9.7f,-445),.74f,.79f,false);
             // Broken groups soften the foot of the distant forest.
@@ -151,6 +152,7 @@ namespace DestroyTheMountain.Editor
                 float z=-449-i*.79f;
                 float path=1.8f*Mathf.Sin((z+471)*.115f);
                 float phase=.5f+.5f*Mathf.Sin(i*2.41f);
+                if (z>-456) continue;
                 if (phase>.26f)
                     Lupines(verge,At(path+side*(2.22f+phase*1.23f),z),phase);
                 for(int j=0;j<5;j++)
@@ -179,6 +181,7 @@ namespace DestroyTheMountain.Editor
                     float u = x + (float)rng.NextDouble() * Tile;
                     float v = z + (float)rng.NextDouble() * Tile;
                     float r = Mathf.Sqrt(u * u + v * v);
+                    if (Mathf.Abs(u)<5.5f && v>-456 && v< -444) continue;
                     if (r < 448 || r > 535 || PathDistance(u, v) < 1.3f) continue;
                     float patch = Patch(u, v);
                     var p = new Vector3(u, Height(grid, u, v), v);

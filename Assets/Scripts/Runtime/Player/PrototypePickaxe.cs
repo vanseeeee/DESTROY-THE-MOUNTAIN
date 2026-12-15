@@ -60,7 +60,7 @@ namespace DestroyTheMountain.Player
             skiff.SetActive(true);
             skiff.transform.localPosition=new Vector3(0,-1.32f+.015f*Mathf.Sin(3*Time.time),.49f);
             int level=panel.LiftLevel;
-            float period=.62f-.065f*level;
+            float period=progressSource.Balance.LiftDelay(level);
             panel.Charge=Mathf.Clamp01(1-(reload-Time.time)/period);
             if (Time.time<reload || Mouse.current?.leftButton.isPressed!=true) return;
             var eye=playerCamera.transform;
@@ -116,7 +116,7 @@ namespace DestroyTheMountain.Player
         {
             var eye = playerCamera.transform;
             var ray = new Ray(eye.position, eye.forward);
-            float range=Mathf.Max(reach,cycle.Reach);
+            float range=Mathf.Max(reach,cycle.Reach)+(progressSource ? progressSource.Inventory.ReachBonus : 0);
             bool blocked = Physics.Raycast(ray, out var hit, range);
             if (progressSource && progressSource.TryCrystal(ray, blocked ? hit.distance : range, out var ore))
             {

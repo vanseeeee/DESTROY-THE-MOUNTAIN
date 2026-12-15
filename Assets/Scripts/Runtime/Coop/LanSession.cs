@@ -19,7 +19,7 @@ namespace DestroyTheMountain.Coop
     // Slot zero is the host. A client only talks to zero, never to the other guests.
     internal sealed class LanSession : IDisposable
     {
-        private const int Version=0x44544d06;
+        private const int Version=0x44544d07;
         internal const int Limit=4, VoiceSamples=320;
         private enum Kind : byte { Hello, World, Pose, Request, Dig, Inventory, Sell, Full, Voice }
         private sealed class Peer
@@ -352,7 +352,7 @@ namespace DestroyTheMountain.Coop
             if (!Players[id].Visible || slot>=bag.OwnedTools || clock<peer.NextStrike) return;
             var tool=new ToolCycle((HandTool)slot);
             var eye=Players[id].Position+Vector3.up*1.6f;
-            float reach=tool.Reach+tool.Advance+2;
+            float reach=tool.Reach+bag.ReachBonus+tool.Advance+2;
             float distance=Vector3.Distance(eye,center);
             if (!(distance<=reach || (distance<=reach+OreCrystals.MaxExtent && World.IsGeodeTarget(center)))) return;
             peer.NextStrike=clock+tool.BasePeriod/bag.SpeedFor(slot)*.88f;

@@ -59,13 +59,17 @@ namespace DestroyTheMountain.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             var player = new GameObject("Player");
-            player.transform.position = new Vector3(0f, 2f, -471f);
+            // The service window is on the depot’s local -Z face. Keep all four
+            // starting slots between the awning and the maximum rock footprint.
+            var start = counter.position - counter.forward * 4f;
+            start.y = .08f;
+            player.transform.SetPositionAndRotation(start, Quaternion.LookRotation(-counter.forward));
             var controller = player.AddComponent<CharacterController>();
             controller.height = 1.8f;
             controller.radius = .35f;
             controller.center = new Vector3(0f, .9f, 0f);
             var cameraObject = new GameObject("Player Camera");
-            cameraObject.transform.SetParent(player.transform);
+            cameraObject.transform.SetParent(player.transform,false);
             cameraObject.transform.localPosition = new Vector3(0f, 1.6f, 0f);
             var camera = cameraObject.AddComponent<Camera>();
             camera.farClipPlane = 1800f;
@@ -216,7 +220,7 @@ namespace DestroyTheMountain.Editor
             var mesh = new DepotBuilder().Build();
             AssetDatabase.CreateAsset(mesh, AssetDatabase.GenerateUniqueAssetPath(folder + "/Depot.asset"));
             var depot = new GameObject("Trailhead depot");
-            depot.transform.position = new Vector3(6,0,-441);
+            depot.transform.SetPositionAndRotation(new Vector3(0,0,-453), Quaternion.Euler(0,180,0));
             depot.AddComponent<MeshFilter>().sharedMesh = mesh;
             depot.AddComponent<MeshRenderer>().sharedMaterial = MakeMaterial("Valley", "Mountain/Valley", Color.white);
             depot.AddComponent<MeshCollider>().sharedMesh = mesh;

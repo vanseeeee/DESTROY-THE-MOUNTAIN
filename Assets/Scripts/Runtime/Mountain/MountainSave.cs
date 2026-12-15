@@ -143,10 +143,16 @@ namespace DestroyTheMountain.Mountain
         private static bool IsFileError(Exception e) =>
             e is IOException || e is UnauthorizedAccessException || e is InvalidDataException;
 
+        private float clock;
         private void Update()
         {
             if (pending != null && pending.IsCompleted) FinishSave();
             if (Visiting || MenuVisible || !writable) return;
+            if (mountain.RemovedSamples<mountain.InitialSamples)
+            {
+                clock+=Time.deltaTime;
+                while (clock>=1f) { mountain.Inventory.Second(); clock-=1f; }
+            }
             bool manual = Keyboard.current?.f5Key.wasPressedThisFrame == true;
             if (!manual && Time.unscaledTime < nextSave) return;
             if (manual) Save(true);

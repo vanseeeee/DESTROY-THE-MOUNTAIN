@@ -2,13 +2,21 @@
 
 Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain game.
 
+## старт и прогресс
+
+[вид со старта и сводка](docs/previews/README.md#старт-и-сводка). для старой сцены выбери **Tools → Destroy the Mountain → Create Prototype Scene**, затем **Play Prototype**. игрок появляется перед окном станции и смотрит на гору. **E** открывает магазин прямо на старте.
+
+**Tab → Сводка** показывает время мира, продуктивные удары, продажи, выручку и премии. на станции клавиши **1** и **2** в сводке улучшают дальность ручных инструментов и высоту прыжка. пять уровней дают до +3,75 м и +75% соответственно. за каждые новые 10% разрушения команда получает одну премию. прежние сохранения сохраняют баланс и прогресс, новые счётчики начинаются с нуля. за уже пройденные этапы премии задним числом не начисляются.
+
+**Tools → Destroy the Mountain → Estimate solo campaign** рассчитывает маршрут до скайлифта и его трёх улучшений с настройками по умолчанию. модель использует пробные срезы склона, среднюю цену породы, пять уровней на каждом из первых пяти инструментов и автобонусы. продажи считаются мгновенными. перемещения, перекрытия ударов, паузы и поиск остатков учтены только через долю эффективной добычи. реальные часы проверяются в игре.
+
 ## пещеры
 
 от старта пройди примерно 54 м вправо вдоль подножия, затем поверни к горе. извилистый проход ведёт к первому подземному озеру. дальше придётся пробить каменную перемычку. [превью со спойлерами](docs/previews/README.md#внутри-горы)
 
 для старого проекта **один раз создай новую сцену** через **Tools → Destroy the Mountain → Create Prototype Scene**, затем запусти **Play Prototype**. старая сцена пересчитает породу, но в ней не будет воды и находок. для кооператива всем нужна одинаковая новая сборка.
 
-перед запуском сохрани копию `mountain-42.dtm` и `.bak` из Application.persistentDataPath. старые удары применяются к новой горе, поэтому процент добычи может измениться. инвентарь и деньги загружаются из журнала. после автосохранения формат DTM9 не откроется в прежних версиях.
+перед запуском сохрани копию `mountain-42.dtm` и `.bak` из Application.persistentDataPath. старые удары применяются к новой горе, поэтому процент добычи может измениться. инвентарь и деньги загружаются из журнала. после автосохранения формат DTMA (10) не откроется в прежних версиях.
 
 [озеро, водопад и смена освещения](docs/previews/README.md#озеро-и-водопад) — превью вне Unity. если сцена была создана до обновления, сохрани свои изменения и один раз выбери **Tools → Destroy the Mountain → Create Prototype Scene**, затем **Play Prototype**. от старта иди вправо и немного назад к берегу.
 
@@ -30,7 +38,7 @@ Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain g
 
 ## кооператив на 2–4 игроков
 
-установите одинаковую новую сборку. сетевой протокол v6 несовместим с предыдущими версиями. мир и прогресс сохраняются у хоста. каждый гость возвращается в собственный мир при выходе. пока доступны ручные инструменты, перед открытием мира выйди из техники и дождись завершения работы автобуров.
+установите одинаковую новую сборку. сетевой протокол v7 несовместим с предыдущими версиями. мир и прогресс сохраняются у хоста. каждый гость возвращается в собственный мир при выходе. пока доступны ручные инструменты, перед открытием мира выйди из техники и дождись завершения работы автобуров.
 
 ### проверка на двух ноутбуках
 
@@ -163,7 +171,7 @@ One newly emptied solid sample grants one inventory unit. At pack levels 0–2, 
 
 ## скайлифт
 
-в разделе «Техника» купи скайлифт за 4 200 000 после прокачки плазмореза до уровня 5 и рюкзака до III. буровая для этого не нужна. **V** пешком вызывает платформу. **WASD** перемещает её горизонтально, **Space / левый Ctrl** меняют высоту, **левый Shift** ускоряет. отпусти управление для зависания. потолок 655 м. подлети к породе на расстояние до 32 м, наведи прицел и зажми **ЛКМ**. три усиления за 6, 12 и 19 млн увеличивают радиус с 14 до 29 м, ускоряют движение и сокращают задержку между импульсами. **V** у земли завершает полёт. удерживай **G** две секунды для возврата к старту.
+в разделе «Техника» купи скайлифт за 4 200 000 после прокачки плазмореза до уровня 5 и рюкзака до III. буровая для этого не нужна. **V** пешком вызывает платформу. **WASD** перемещает её горизонтально, **Space / левый Ctrl** меняют высоту, **левый Shift** ускоряет. отпусти управление для зависания. потолок 655 м. подлети к породе на расстояние до 32 м, наведи прицел и зажми **ЛКМ**. три усиления за 7,5, 14,5 и 22,5 млн увеличивают радиус с 14 до 29 м, ускоряют движение и сокращают задержку между импульсами. **V** у земли завершает полёт. удерживай **G** две секунды для возврата к старту.
 
 ## Drill crawler
 
@@ -194,7 +202,7 @@ Run **Test crawler geometry** and **Test hand tools** from the project menu. In 
 
 ## Local excavation saves
 
-New prototype scenes restore the mountain automatically on Play. F5 saves excavation and trade changes together. Autosave runs every 60 seconds and when leaving Play Mode. The upper-right readout shows excavated volume and mountain completion. DTM9 stores four module levels and both automatic drill routes. DTM8 replays older strikes on the cave field. DTM7 adds shared crystal pricing. DTM1–6 load with the base price. Older builds cannot load DTM7. DTM6 adds shared boots. Saves from DTM1–5 start with level zero boots. Older builds cannot load DTM6. DTM5 stores individual ranks, vehicle purchases and lift upgrades. Loading DTM1–4 preserves previous purchases, applies former shared levels to owned tools and keeps previously unlocked crawlers. Back up saves before upgrading. Older builds cannot read DTM5. DTM4 adds the parked crawler position and heading. Players load on foot. DTM3 includes tool ownership and selection. DTM2 retains backpack, money and upgrades. DTM1 retains excavations with empty cargo. Both older formats keep all three tools unlocked and select the pickaxe. DTM1–3 saves start the crawler at the garage. Older builds cannot read DTM4. Player position is not persisted. Menu preferences are stored separately in PlayerPrefs.
+New prototype scenes restore the mountain automatically on Play. F5 saves excavation and trade changes together. Autosave runs every 60 seconds and when leaving Play Mode. The upper-right readout shows excavated volume and mountain completion. DTMA (10) adds campaign stats, reach and jump. DTM9 stores four module levels and both automatic drill routes. DTM8 replays older strikes on the cave field. DTM7 adds shared crystal pricing. DTM1–6 load with the base price. Older builds cannot load DTM7. DTM6 adds shared boots. Saves from DTM1–5 start with level zero boots. Older builds cannot load DTM6. DTM5 stores individual ranks, vehicle purchases and lift upgrades. Loading DTM1–4 preserves previous purchases, applies former shared levels to owned tools and keeps previously unlocked crawlers. Back up saves before upgrading. Older builds cannot read DTM5. DTM4 adds the parked crawler position and heading. Players load on foot. DTM3 includes tool ownership and selection. DTM2 retains backpack, money and upgrades. DTM1 retains excavations with empty cargo. Both older formats keep all three tools unlocked and select the pickaxe. DTM1–3 saves start the crawler at the garage. Older builds cannot read DTM4. Player position is not persisted. Menu preferences are stored separately in PlayerPrefs.
 
 Each seed shares one slot across scenes in the same project. Files live under `Application.persistentDataPath` as `mountain-42.dtm` for the default seed. The previous revision is kept as `.dtm.bak`. If loading fails, saving is disabled for that session and the game attempts to open the backup. To recover, exit Play Mode, move the damaged file aside and copy the backup to the original name. For a fresh world move both files aside while stopped.
 

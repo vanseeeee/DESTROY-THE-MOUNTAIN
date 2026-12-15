@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace DestroyTheMountain.Editor
 {
-    // One static vertex-coloured mesh, with the service window facing the trailhead.
+    // One static vertex-coloured mesh, with the service window facing local -Z.
     internal sealed class DepotBuilder : StationGeometry
     {
         private void Crate(float x, float y, float z)
