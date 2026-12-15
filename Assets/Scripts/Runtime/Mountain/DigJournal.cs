@@ -55,7 +55,9 @@ namespace DestroyTheMountain.Mountain
             using var sha = SHA256.Create();
             writer.Write(sha.ComputeHash(buffer.GetBuffer(), 0, (int)buffer.Length));
             writer.Flush();
-            return buffer.ToArray();
+            // The format has a fixed record size. Keep the one allocated buffer.
+            if (buffer.Length != buffer.Capacity) throw new InvalidDataException("Unexpected journal layout.");
+            return buffer.GetBuffer();
         }
 
         public static List<DigCommand> Read(string path, int seed, out MiningState inventory)

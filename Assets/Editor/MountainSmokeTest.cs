@@ -162,6 +162,7 @@ namespace DestroyTheMountain.Editor
                 void Measure(float radius,float strength,int count,float step,float x,float y)
                 {
                     long peak = 0;
+                    var durations = new long[count];
                     timer.Reset();
                     int start = mountain.RemovedSamples;
                     for (int i=0;i<count;i++)
@@ -176,14 +177,15 @@ namespace DestroyTheMountain.Editor
                         // Include worker time and mesh publication, even in a single-frame loop.
                         mountain.CompleteRebuilds();
                         timer.Stop();
-                        peak = Math.Max(peak,timer.ElapsedTicks-ticks);
+                        durations[i] = timer.ElapsedTicks-ticks;
+                        peak = Math.Max(peak,durations[i]);
                         int yieldCount = 0;
                         long value = 0;
                         foreach (var mineral in minerals)
                         {
                             int amount = mountain.LastYield(mineral);
                             yieldCount += amount;
-                            value += (long)amount*rules.Price(mineral);
+                            value += (long)amount*bag.SalePrice(mineral,rules);
                         }
                         if (mountain.RemovedSamples-before != yieldCount ||
                             bag.Coins + bag.Value(rules) != assets + value || mountain.ActiveColliders > 27)
@@ -191,9 +193,11 @@ namespace DestroyTheMountain.Editor
                     }
                     int removed = mountain.RemovedSamples-start;
                     if (removed==0) throw new Exception("Benchmark missed the mountain.");
+                    Array.Sort(durations);
+                    double p95 = 1000.0*durations[(95*count+99)/100-1]/System.Diagnostics.Stopwatch.Frequency;
                     double worst = 1000.0*peak/System.Diagnostics.Stopwatch.Frequency;
                     Debug.Log($"Radius {radius} m, {count} operations, {removed} removed, " +
-                        $"mean {timer.Elapsed.TotalMilliseconds/count:F3} ms, peak {worst:F3} ms.");
+                        $"mean {timer.Elapsed.TotalMilliseconds/count:F3} ms, p95 {p95:F3} ms, peak {worst:F3} ms.");
                 }
 
                 Measure(3.2f,4,270,2,0,1.5f);

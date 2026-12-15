@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -13,6 +14,8 @@ namespace DestroyTheMountain.Mountain
         private readonly List<DigCommand> journal = new List<DigCommand>();
         private string path, message;
         private int savedCount, savedRevision;
+        private Task pending;
+        private int pendingCount, pendingRevision;
         private float nextSave, hideMessage;
         private bool writable;
         private MiningState localInventory;
@@ -44,6 +47,48 @@ namespace DestroyTheMountain.Mountain
             : "Одиночная игра";
 
 #if UNITY_EDITOR
+        [UnityEditor.MenuItem("Tools/Destroy the Mountain/Test save recovery (Play Mode)")]
+        private static void CheckSaveRecovery()
+        {
+            if (!Application.isPlaying) throw new InvalidOperationException("Enter Play Mode first.");
+            string file = Path.Combine(Application.temporaryCachePath, Guid.NewGuid()+".dtm");
+            var root = new GameObject("Temporary autosave test");
+            try
+            {
+                var world = root.AddComponent<DestructibleMountain>();
+                var save = root.AddComponent<MountainSave>();
+                save.BindTestWorld(world);
+                save.path = file;
+                save.writable = true;
+                world.Inventory.Collect(new[]{10,0,0,0,0,0,0});
+                save.BeginAutosave();
+                world.Inventory.Sell(world.Balance);
+                save.Save(true);
+                DigJournal.Read(file,world.Seed,out var latest);
+                if (latest.Load!=0 || latest.Coins!=10) throw new Exception("F5 lost the latest sale.");
+                var bytes = File.ReadAllBytes(file);
+                bytes[0] ^= 1;
+                File.WriteAllBytes(file,bytes);
+                try
+                {
+                    DigJournal.Read(file,world.Seed,out _);
+                    throw new Exception("Damaged save accepted.");
+                }
+                catch (InvalidDataException) { }
+                DigJournal.Read(file+".bak",world.Seed,out var backup);
+                if (backup.Load!=10 || backup.Coins!=0) throw new Exception("Inconsistent autosave snapshot.");
+                Debug.Log("Save OK. F5, concurrent sale, corruption detection and backup.");
+            }
+            finally
+            {
+                root.SetActive(false);
+                Destroy(root);
+                File.Delete(file);
+                File.Delete(file+".bak");
+                File.Delete(file+".tmp");
+            }
+        }
+
         internal void BindTestWorld(DestructibleMountain world)
         {
             enabled=false;
@@ -100,17 +145,63 @@ namespace DestroyTheMountain.Mountain
 
         private void Update()
         {
+            if (pending != null && pending.IsCompleted) FinishSave();
             if (Visiting || MenuVisible || !writable) return;
             bool manual = Keyboard.current?.f5Key.wasPressedThisFrame == true;
             if (!manual && Time.unscaledTime < nextSave) return;
-            Save(manual);
+            if (manual) Save(true);
+            else if (pending == null && Changed) BeginAutosave();
             nextSave = Time.unscaledTime + 60;
+        }
+
+        private bool Changed => journal.Count != savedCount || mountain.Inventory.Revision != savedRevision;
+
+        private void BeginAutosave()
+        {
+            // Snapshot both parts on the same frame. The worker owns its copy and
+            // never dereferences a scene object or a mutable gameplay collection.
+            var commands = journal.ToArray();
+            string destination = path;
+            int seed = mountain.Seed;
+            using var buffer = new MemoryStream(MiningState.SaveBytes);
+            using var writer = new BinaryWriter(buffer);
+            mountain.Inventory.Write(writer);
+            writer.Flush();
+            byte[] inventory = buffer.ToArray();
+            pendingCount = commands.Length;
+            pendingRevision = mountain.Inventory.Revision;
+            pending = Task.Run(() =>
+            {
+                using var reader = new BinaryReader(new MemoryStream(inventory));
+                DigJournal.Write(destination, seed, commands, MiningState.Read(reader, inventory.Length));
+            });
+        }
+
+        private void FinishSave()
+        {
+            if (pending == null) return;
+            try
+            {
+                pending.GetAwaiter().GetResult();
+                savedRevision = pendingRevision;
+                savedCount = pendingCount;
+                HasWorld = true;
+            }
+            catch (Exception error)
+            {
+                // Leave the previous revision dirty so F5 or the next autosave retries.
+                Notify("Не удалось автоматически сохранить гору");
+                Debug.LogError($"Cannot autosave {path}. {error}");
+            }
+            finally { pending = null; }
         }
 
         private void Save(bool manual)
         {
             if (Visiting || !writable) return;
-            if (journal.Count == savedCount && mountain.Inventory.Revision == savedRevision)
+            // F5, joining another world and shutdown must serialize with the writer.
+            FinishSave();
+            if (!Changed)
             {
                 if (manual) Notify("Нет новых изменений");
                 return;
@@ -118,6 +209,7 @@ namespace DestroyTheMountain.Mountain
             try
             {
                 DigJournal.Write(path, mountain.Seed, journal, mountain.Inventory);
+                HasWorld = true;
                 savedRevision = mountain.Inventory.Revision;
                 savedCount = journal.Count;
                 if (manual) Notify("Гора сохранена");

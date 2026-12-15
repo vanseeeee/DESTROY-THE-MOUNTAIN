@@ -129,7 +129,16 @@ namespace DestroyTheMountain.Mountain
                 if (!collider) collider = filter.gameObject.AddComponent<MeshCollider>();
                 physics.Add(index, collider);
             }
-            if (collider.sharedMesh != filter.sharedMesh) collider.sharedMesh = filter.sharedMesh;
+            if (collider.sharedMesh == filter.sharedMesh) return;
+            // A repeatedly cut wall favours short cook time. Keep cleaning and
+            // welding for seams, leave immutable baked terrain at Unity defaults.
+            if (runtimeMeshes.Contains(index))
+            {
+                const MeshColliderCookingOptions dynamicCook = MeshColliderCookingOptions.UseFastMidphase |
+                    MeshColliderCookingOptions.EnableMeshCleaning | MeshColliderCookingOptions.WeldColocatedVertices;
+                if (collider.cookingOptions != dynamicCook) collider.cookingOptions = dynamicCook;
+            }
+            collider.sharedMesh = filter.sharedMesh;
         }
 
         private void Start()
@@ -243,7 +252,7 @@ namespace DestroyTheMountain.Mountain
                 foreach (var index in dirty) deferred.Add(index);
                 ClearDirty();
             }
-            else if ((collect || replica) && backgroundRebuilds && local.Radius >= 8 && dirty.Count >= 2 &&
+            else if ((collect || replica) && backgroundRebuilds && local.Radius >= 8 &&
                      dirty.Count <= ChunkBatch.Limit)
                 Schedule();
             else RebuildDirty();
@@ -333,7 +342,7 @@ namespace DestroyTheMountain.Mountain
                 dirty.AddRange(deferred);
                 deferred.Clear();
                 // Bound latency when multiple tools continuously excavate the same wall.
-                if (!flush && backgroundRebuilds && retries<2 && dirty.Count>=2 && dirty.Count<=ChunkBatch.Limit)
+                if (!flush && backgroundRebuilds && retries<2 && dirty.Count<=ChunkBatch.Limit)
                 {
                     retries++;
                     Schedule();
@@ -352,38 +361,54 @@ namespace DestroyTheMountain.Mountain
             var min = Vector3Int.Max(Vector3Int.zero, Vector3Int.FloorToInt(center - Vector3.one * radius));
             var max = Vector3Int.Min(new Vector3Int(Across, Layers, Across) * N,
                 Vector3Int.FloorToInt(center + Vector3.one * radius));
+            float radiusSquared = radius * radius;
             for (int z = min.z; z <= max.z; z++)
             for (int y = min.y; y <= max.y; y++)
-            for (int x = min.x; x <= max.x; x++)
             {
-                float distance = Vector3.Distance(new Vector3(x,y,z), center);
-                if (distance >= radius) continue;
-                float amount = command.Strength * (1 - distance/radius);
-                if (preview)
+                float dy = y - center.y, dz = z - center.z;
+                float yy = dy * dy, zz = dz * dz;
+                if (yy + zz > radiusSquared) continue;
+                int lastChunk = -1;
+                for (int x = min.x; x <= max.x; x++)
                 {
-                    if (field.WouldBreak(x,y,z,amount))
+                    float dx = x - center.x;
+                    float squared = dx * dx + yy + zz;
+                    if (squared > radiusSquared) continue;
+                    float distance = Mathf.Sqrt(squared);
+                    if (distance >= radius) continue;
+                    float amount = command.Strength * (1 - distance/radius);
+                    if (preview)
+                    {
+                        if (field.WouldBreak(x,y,z,amount))
+                        {
+                            loot[(int)field.MaterialAt(x,y,z,seed)]++;
+                            count++;
+                        }
+                        continue;
+                    }
+                    if (!field.Remove(x,y,z,amount,out bool broken)) continue;
+                    if (countOnCommit && broken)
                     {
                         loot[(int)field.MaterialAt(x,y,z,seed)]++;
                         count++;
                     }
-                    continue;
-                }
-                if (!field.Remove(x,y,z,amount,out bool broken)) continue;
-                if (countOnCommit && broken)
-                {
-                    loot[(int)field.MaterialAt(x,y,z,seed)]++;
-                    count++;
-                }
-                // Each sample contributes to the cells on either side of each axis.
-                for (int cz = (z-1)/N; cz <= Mathf.Min(Across-1, (z+1)/N); cz++)
-                for (int cy = (y-1)/N; cy <= Mathf.Min(Layers-1, (y+1)/N); cy++)
-                for (int cx = (x-1)/N; cx <= Mathf.Min(Across-1, (x+1)/N); cx++)
-                {
-                    int id=ChunkId(cx,cy,cz);
-                    if (marked[id]) continue;
-                    marked[id]=true;
-                    edited.Add(new Vector3Int(cx,cy,cz));
-                    dirty.Add(new Vector3Int(cx,cy,cz));
+                    // Along a row the halo advances monotonically. Visit each
+                    // intersecting chunk column once, even with holes in the row.
+                    int right = Mathf.Min(Across-1, (x+1)/N);
+                    if (right <= lastChunk) continue;
+                    int left = Mathf.Max(lastChunk+1, (x-1)/N);
+                    lastChunk = right;
+                    for (int cz = (z-1)/N; cz <= Mathf.Min(Across-1, (z+1)/N); cz++)
+                    for (int cy = (y-1)/N; cy <= Mathf.Min(Layers-1, (y+1)/N); cy++)
+                    for (int cx = left; cx <= right; cx++)
+                    {
+                        int id=ChunkId(cx,cy,cz);
+                        if (marked[id]) continue;
+                        marked[id]=true;
+                        var index=new Vector3Int(cx,cy,cz);
+                        edited.Add(index);
+                        dirty.Add(index);
+                    }
                 }
             }
             return count;
