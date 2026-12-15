@@ -6,7 +6,7 @@ namespace DestroyTheMountain.Player
 {
     // Keep the observer at the trailhead while only the camera orbits the live save.
     [DefaultExecutionOrder(-200)]
-    public sealed class TrailMenu : MonoBehaviour
+    public sealed partial class TrailMenu : MonoBehaviour
     {
         [SerializeField] private MountainSave save;
         private Camera view;
@@ -27,6 +27,7 @@ namespace DestroyTheMountain.Player
 
         private void Start()
         {
+            spawn=transform.position;
             view=GetComponentInChildren<Camera>();
             motor=GetComponent<PrototypeFirstPersonController>();
             panel=GetComponent<MiningPanel>();
@@ -62,7 +63,7 @@ namespace DestroyTheMountain.Player
             if (playing)
             {
                 oldScale=Time.timeScale;
-                Time.timeScale=0;
+                if (link==null) Time.timeScale=0;
                 AudioListener.pause=true;
             }
             Cursor.lockState=CursorLockMode.None;
@@ -118,6 +119,7 @@ namespace DestroyTheMountain.Player
 
         private void Update()
         {
+            UpdateLink();
             var keys=Keyboard.current;
             bool escape=keys?.escapeKey.wasPressedThisFrame==true;
             if (!open)
@@ -129,6 +131,15 @@ namespace DestroyTheMountain.Player
             if (resume)
             {
                 if (!escape && Mouse.current?.leftButton.isPressed!=true) Play();
+                return;
+            }
+            if (lobby)
+            {
+                if (escape)
+                {
+                    if (link!=null && (!playing || !link.Hosting && !link.Ready)) StopLink("подключение отменено");
+                    lobby=false;
+                }
                 return;
             }
             if (escape && settings) Back();
@@ -222,7 +233,8 @@ namespace DestroyTheMountain.Player
                 for (int i=0;i<5;i++)
                     Box(new Rect(edge-1,h*.5f-31+i*14,5,7),i==2 ? Gold : Soft,2);
             }
-            if (settings) Options(x,y+25);
+            if (lobby) DrawLobby(x,y);
+            else if (settings) Options(x,y+25);
             else
             {
                 Box(new Rect(x,y+10,32,4),Ice,2);
@@ -231,10 +243,8 @@ namespace DestroyTheMountain.Player
                 Text(new Rect(x-4,y+113,460,99),"ГОРУ",84,Gold,true);
                 Text(new Rect(x,y+212,445,32),playing ? "Пауза" : save.MenuStatus,16,Color.white,true);
                 if (Button(x,y+265,playing || save.HasWorld ? "Продолжить" : "Играть",true,"ENTER")) resume=true;
-                var coop=new Rect(x,y+334,356,57);
-                Box(coop,new Color(.12f,.145f,.27f,.67f),13);
-                Text(new Rect(x+22,coop.y,148,57),"Кооператив",20,Soft,true);
-                Text(new Rect(x+172,coop.y,163,57),"В РАЗРАБОТКЕ",13,Gold,true,TextAnchor.MiddleRight);
+                if (Button(x,y+334,"Кооператив",false,link==null ? "LAN" : link.Ready ? "2 / 2" : "1 / 2"))
+                    lobby=true;
                 if (Button(x,y+403,"Настройки")) settings=true;
                 if (Button(x,y+472,"Выйти из игры"))
                 {
@@ -259,6 +269,6 @@ namespace DestroyTheMountain.Player
             }
         }
 
-        private void OnDestroy() { if (shade) Destroy(shade); }
+        private void OnDestroy() { if (link!=null) Application.runInBackground=previousBackground; link?.Dispose(); partner?.Destroy(); if (shade) Destroy(shade); }
     }
 }

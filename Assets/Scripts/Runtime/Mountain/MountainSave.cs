@@ -15,12 +15,42 @@ namespace DestroyTheMountain.Mountain
         private int savedCount, savedRevision;
         private float nextSave, hideMessage;
         private bool writable;
+        private MiningState localInventory;
+        internal bool Visiting => localInventory!=null;
+        internal DestructibleMountain World => mountain;
+        internal IReadOnlyList<DigCommand> Journal => journal;
+        internal void Visit(List<DigCommand> commands,MiningState inventory)
+        {
+            // Flush local changes when joining from pause, before guest writes are disabled.
+            Save(false);
+            localInventory=mountain.Inventory;
+            mountain.Dug-=journal.Add;
+            mountain.SwitchWorld(commands,inventory);
+        }
+
+        internal void Leave()
+        {
+            if (!Visiting) return;
+            mountain.SwitchWorld(journal,localInventory);
+            mountain.Dug+=journal.Add;
+            localInventory=null;
+        }
+
         internal bool MenuVisible { get; set; }
         internal bool HasWorld { get; private set; }
         internal bool ReadOnly => !writable;
         internal string MenuStatus => HasWorld
             ? $"{(writable ? "Одиночная игра" : "Резервная копия")}   /   {100d*mountain.RemovedSamples/Math.Max(1,mountain.InitialSamples):0.#####}% добыто"
             : "Одиночная игра";
+
+#if UNITY_EDITOR
+        internal void BindTestWorld(DestructibleMountain world)
+        {
+            enabled=false;
+            mountain=world;
+            mountain.Dug+=journal.Add;
+        }
+#endif
 
         private void Start()
         {
@@ -70,7 +100,7 @@ namespace DestroyTheMountain.Mountain
 
         private void Update()
         {
-            if (MenuVisible || !writable) return;
+            if (Visiting || MenuVisible || !writable) return;
             bool manual = Keyboard.current?.f5Key.wasPressedThisFrame == true;
             if (!manual && Time.unscaledTime < nextSave) return;
             Save(manual);
@@ -79,7 +109,7 @@ namespace DestroyTheMountain.Mountain
 
         private void Save(bool manual)
         {
-            if (!writable) return;
+            if (Visiting || !writable) return;
             if (journal.Count == savedCount && mountain.Inventory.Revision == savedRevision)
             {
                 if (manual) Notify("Нет новых изменений");

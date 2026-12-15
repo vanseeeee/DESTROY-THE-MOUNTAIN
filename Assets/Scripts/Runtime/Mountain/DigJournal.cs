@@ -21,6 +21,19 @@ namespace DestroyTheMountain.Mountain
 
         public static void Write(string path, int seed, IReadOnlyList<DigCommand> commands, MiningState inventory)
         {
+            var bytes=Encode(seed,commands,inventory);
+            string temp = path + ".tmp";
+            using (var file = File.Create(temp))
+            {
+                file.Write(bytes,0,bytes.Length);
+                file.Flush(true);
+            }
+            if (File.Exists(path)) File.Replace(temp, path, path + ".bak");
+            else File.Move(temp, path);
+        }
+
+        internal static byte[] Encode(int seed,IReadOnlyList<DigCommand> commands,MiningState inventory)
+        {
             if (commands.Count > MaxCommands) throw new InvalidDataException("Excavation journal is full.");
             using var buffer = new MemoryStream(Header + Record * commands.Count + MiningState.SaveBytes + Digest);
             using var writer = new BinaryWriter(buffer);
@@ -40,14 +53,7 @@ namespace DestroyTheMountain.Mountain
             using var sha = SHA256.Create();
             writer.Write(sha.ComputeHash(buffer.GetBuffer(), 0, (int)buffer.Length));
             writer.Flush();
-            string temp = path + ".tmp";
-            using (var file = File.Create(temp))
-            {
-                buffer.WriteTo(file);
-                file.Flush(true);
-            }
-            if (File.Exists(path)) File.Replace(temp, path, path + ".bak");
-            else File.Move(temp, path);
+            return buffer.ToArray();
         }
 
         public static List<DigCommand> Read(string path, int seed, out MiningState inventory)
@@ -55,7 +61,13 @@ namespace DestroyTheMountain.Mountain
             long length = new FileInfo(path).Length;
             if (length < Header + Digest || length > Header + Digest + MaxCommands * Record + MiningState.SaveBytes)
                 throw new InvalidDataException("Invalid excavation file size.");
-            var bytes = File.ReadAllBytes(path);
+            return Decode(File.ReadAllBytes(path),seed,out inventory);
+        }
+
+        internal static List<DigCommand> Decode(byte[] bytes,int seed,out MiningState inventory)
+        {
+            if (bytes.Length < Header + Digest || bytes.Length > Header + Digest + MaxCommands * Record + MiningState.SaveBytes)
+                throw new InvalidDataException("Invalid snapshot length.");
             int payload = bytes.Length - Digest;
             using var sha = SHA256.Create();
             var hash = sha.ComputeHash(bytes, 0, payload);
@@ -90,7 +102,7 @@ namespace DestroyTheMountain.Mountain
             return commands;
         }
 
-        private static void Validate(Vector3 point, float radius, float strength)
+        internal static void Validate(Vector3 point, float radius, float strength)
         {
             if (!(Mathf.Abs(point.x) <= 600 && Mathf.Abs(point.z) <= 600 && point.y >= -64 &&
                 point.y <= 700 && radius >= .05f && radius <= 64 && strength > 0 && strength <= 10000))

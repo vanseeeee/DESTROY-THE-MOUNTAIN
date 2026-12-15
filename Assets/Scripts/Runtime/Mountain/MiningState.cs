@@ -140,9 +140,12 @@ namespace DestroyTheMountain.Mountain
             item==Upgrade.Head ? heads[SelectedSlot] : rates[SelectedSlot];
         public bool AutoSell => pack == PackLimit;
         public int Capacity(MiningBalance rules) => Mathf.Clamp(rules.initialCapacity, 100, 1000000) << Level(Upgrade.Pack);
-        public float RadiusFactor => 1f + .076f * Level(Upgrade.Head);
-        public float StrengthFactor => 1f + .11f * Level(Upgrade.Head);
-        public float SpeedFactor => 1f + .12f * Level(Upgrade.Speed);
+        internal float RadiusFor(int slot) => 1f + .076f * heads[slot];
+        internal float StrengthFor(int slot) => 1f + .11f * heads[slot];
+        internal float SpeedFor(int slot) => 1f + .12f * rates[slot];
+        public float RadiusFactor => RadiusFor(SelectedSlot);
+        public float StrengthFactor => StrengthFor(SelectedSlot);
+        public float SpeedFactor => SpeedFor(SelectedSlot);
 
         internal void Collect(int[] loot)
         {

@@ -17,6 +17,8 @@ namespace DestroyTheMountain.Player
 
         private static readonly float[] Radii = { 1,1.34f,1.78f,2.38f,3.18f,4.35f };
         private static readonly float[] Periods = { .27f,.19f,.15f,.175f,.21f,.31f };
+        public ToolCycle(HandTool tool=HandTool.Pick) => Selected=requested=tool;
+        internal float BasePeriod => Periods[(int)Selected];
         public float Radius => Radii[(int)Selected];
         public float Strength => Radius*Radius;
         public float Advance => Selected==HandTool.Corer ? 2.8f : Selected==HandTool.Auger ? .72f : 0;

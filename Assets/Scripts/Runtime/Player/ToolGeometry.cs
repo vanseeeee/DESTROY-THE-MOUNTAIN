@@ -71,8 +71,10 @@ namespace DestroyTheMountain.Player
             }
         }
 
+        private bool external;
         private void Grip(Vector3 palm, int side)
         {
+            if (external) return;
             // Flared work jacket, ribbed cuff and reinforced leather palm.
             var wrist=palm+new Vector3(34*side,-27,-51);
             var elbow=palm+new Vector3(152*side,-218,-164);
@@ -345,8 +347,69 @@ namespace DestroyTheMountain.Player
             return Finish("Sky lift");
         }
 
-        public Mesh Build(HandTool tool, bool bit=false, int level=0)
+        // Body, helmet, sleeve and boot each pivot independently.
+        internal Mesh Miner(int part)
         {
+            vertices.Clear(); colors.Clear(); indices.Clear();
+            const int suit=0x235c82, shell=0xff922c;
+            if (part==0)
+            {
+                Tube(Y*650,Y*1200,222,266,suit,16);
+                Tube(Y*730,Y*814,236,241,Ink,16);
+                Housing(Y*772+Z*233,115,69,32,12,Brass);
+                Tube(Y*1170,Y*1300,270,173,Teal,16);
+                Tube(Y*1250,Y*1310,205,186,Rubber,16);
+                for (int i=-1;i<=1;i+=2)
+                {
+                    Housing(X*(i*131)+Y*1030+Z*211,57,365,45,11,shell);
+                    Housing(X*(i*131)+Y*1040+Z*237,61,46,9,4,Ivory);
+                    Housing(X*(i*207)+Y*777+Z*80,110,105,130,19,Copper);
+                }
+                Housing(Y*991-Z*275,411,516,212,60,Ink);
+                Housing(Y*1004-Z*345,371,430,119,51,shell);
+                Housing(Y*953-Z*414,289,194,44,29,Teal);
+                Housing(Y*1100-Z*413,278,28,21,6,Ivory);
+            }
+            else if (part==1)
+            {
+                Tube(-Y*177,Y*120,189,238,Ink,20);
+                Housing(Z*170,399,216,169,72,Rubber);
+                Housing(Z*236,350,164,54,55,0x1e5163);
+                Housing(Y*51+Z*265,256,17,8,6,0x97e2e4);
+                for(int i=-1;i<=1;i+=2)
+                {
+                    Tube(X*(i*202),X*(i*255),84,83,Iron);
+                    Tube(X*(i*255),X*(i*263),67,62,shell);
+                    Housing(X*(i*70)+Z*265,25,53,9,12,Ivory);
+                }
+                Tube(Y*86,Y*117,286,285,shell,24);
+                Tube(Y*117,Y*207,246,209,shell,24);
+                Tube(Y*207,Y*243,209,127,Brass,24);
+                Housing(Y*166+Z*234,144,99,81,23,Ink);
+                Tube(Y*166+Z*274,Y*166+Z*294,43,39,Mint,16);
+            }
+            else if (part==2)
+            {
+                Tube(Y*25,-Y*279,107,82,suit);
+                Tube(-Y*176,-Y*223,101,96,shell);
+                Tube(-Y*271,Z*165-Y*405,88,70,Teal);
+                Housing(Z*190-Y*419,146,153,167,42,Copper);
+            }
+            else
+            {
+                Tube(Y*17,-Y*430,123,97,0x304364);
+                Housing(-Y*328+Z*89,149,164,55,28,Iron);
+                Tube(-Y*407,-Y*512,111,113,shell);
+                Tube(-Y*452,-Y*479,115,115,Ivory);
+                Housing(Z*40-Y*570,225,182,323,39,Rubber);
+                Housing(Z*40-Y*662,231,55,329,15,Ink);
+            }
+            return Finish("Trail miner "+part);
+        }
+
+        public Mesh Build(HandTool tool, bool bit=false, int level=0, bool handheldView=true)
+        {
+            external=!handheldView;
             vertices.Clear(); colors.Clear(); indices.Clear();
             if ((int)tool>=3) Advanced(tool,bit);
             else if (bit) Bit(tool==HandTool.Auger);

@@ -133,6 +133,11 @@ namespace DestroyTheMountain.Player
             Vector3 normal, Mineral? mineral)
         {
             center += playerCamera.transform.forward * cycle.Advance;
+            if (panel && panel.Guest)
+            {
+                panel.Session.Request(center,(int)cycle.Selected);
+                return;
+            }
             float radius = digRadius * cycle.Radius;
             float power = digStrength * cycle.Strength;
             if (!panel)

@@ -69,6 +69,9 @@ namespace DestroyTheMountain.Player
         internal int ActiveBores { get; set; }
         internal float Charge { get; set; } = 1;
         private static readonly string[] Modules = { "1   Бур", "2   Лазер", "3   Аннигилятор" };
+        internal Coop.LanSession Session { get; set; }
+        internal bool Guest => Session!=null && !Session.Hosting;
+        internal Vector3 Station => counter.position;
         internal bool Driving { get; set; }
         internal string VehiclePrompt { get; set; }
         public bool BlocksInput => open || Time.frameCount == closedFrame;
@@ -87,7 +90,7 @@ namespace DestroyTheMountain.Player
         private static readonly string[] Pages = { "Улучшения", "Инструм. 1–3", "Инструм. 4–6", "Техника" };
         private int page;
         internal bool Flying { get; set; }
-        internal bool CanFly => Industry && Bag.SkiffReady;
+        internal bool CanFly => Session==null && Industry && Bag.SkiffReady;
         internal int LiftLevel => Bag.LiftLevel;
         internal HandTool Equipped { get; set; }
         internal Mineral? AimedOre { get; set; }
@@ -165,6 +168,7 @@ namespace DestroyTheMountain.Player
         private void Sell()
         {
             if (!InReach) return;
+            if (Guest) { Session.Sell(); return; }
             long revenue = Bag.Sell(Rules);
             Notify(revenue == 0 ? "Рюкзак пуст" : $"Продано  +{revenue:N0}", revenue > 0);
         }
@@ -172,6 +176,7 @@ namespace DestroyTheMountain.Player
         private void Buy(Upgrade item)
         {
             if (!InReach) return;
+            if (Guest) { Notify("Покупки делает хост"); return; }
             int cost = Bag.NextCost(item, Rules);
             if (cost == 0) Notify("Максимальный уровень");
             else if (Bag.Buy(item, Rules))
@@ -334,6 +339,7 @@ namespace DestroyTheMountain.Player
             if (page==0) { Buy((Upgrade)slot); return; }
             if (page==3)
             {
+                if (Session!=null) { Notify("Техника пока доступна в одиночной игре"); return; }
                 if (!InReach) { Notify("Покупка на станции"); return; }
                 if (VehicleOwned(slot)) { Notify("Уже куплено"); return; }
                 if (!Bag.CanBuyVehicle(slot)) { Notify(VehicleRequirement(slot)); return; }
@@ -346,6 +352,7 @@ namespace DestroyTheMountain.Player
             slot+=(page-1)*3;
             if (Bag.SelectTool(slot)) Notify($"Выбрано  ·  {ToolNames[slot]}");
             else if (!InReach || !Bag.CanUnlock(slot)) ShowLockedTool(slot);
+            else if (Guest) Notify("Покупки делает хост");
             else if (Bag.BuyTool(slot,Rules)) Notify($"Куплено  ·  {ToolNames[slot]}");
             else { Notify($"Не хватает {Rules.ToolCost(slot)-Bag.Coins:N0}",true); return; }
             if (Bag.SelectedSlot==slot) purchased=-1;
@@ -507,12 +514,18 @@ namespace DestroyTheMountain.Player
                 else Text(badge,"Автопродажа включена",Ice,14,TextAnchor.MiddleCenter,true);
                 row+=41;
             }
-            if (!Flying && Industry && Bag.CrawlerReady && (!Driving || ActiveBores>0))
+            if (Session==null && !Flying && Industry && Bag.CrawlerReady && (!Driving || ActiveBores>0))
             {
                 Plate(new Rect(22,row,248,35),ribbon);
                 if (!Driving) Keycap(36,row+6,25,"Q",Violet);
                 Text(new Rect(70,row,174,35),$"Автобуры   {ActiveBores} / 2",Color.white,14,TextAnchor.MiddleCenter,true);
                 row+=41;
+            }
+            if (Session!=null)
+            {
+                Plate(new Rect(22,row,248,35),ribbon);
+                Text(new Rect(22,row,248,35),Session.Ready ? "LAN   ·   2 / 2   ·   общий рюкзак" :
+                    "LAN   ·   ждём напарника",Ice,14,TextAnchor.MiddleCenter,true);
             }
             if (Driving) return;
             Plate(new Rect(w-199,111,177,35),ribbon);

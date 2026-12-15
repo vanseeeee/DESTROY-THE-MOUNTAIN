@@ -108,7 +108,7 @@ namespace DestroyTheMountain.Player
         private void Update()
         {
             if (beam.enabled && (Time.time>=beamEnd || panel.BlocksInput)) beam.enabled=false;
-            if (panel.BlocksInput || Cursor.lockState!=CursorLockMode.Locked || !mountain.Inventory.CrawlerReady) return;
+            if (panel.Session!=null || panel.BlocksInput || Cursor.lockState!=CursorLockMode.Locked || !mountain.Inventory.CrawlerReady) return;
             if (!panel.Driving && !panel.Flying && Keyboard.current?.qKey.wasPressedThisFrame==true) Launch();
             int active=0;
             for (int i=0;i<jobs.Length;i++)

@@ -30,6 +30,7 @@ namespace DestroyTheMountain.Mountain
         private readonly Dictionary<Vector3Int, MeshFilter> ores = new Dictionary<Vector3Int, MeshFilter>();
         private readonly Dictionary<Vector3Int, OreCrystals.Outcrop[]> targets =
             new Dictionary<Vector3Int, OreCrystals.Outcrop[]>();
+        private readonly HashSet<Vector3Int> edited = new HashSet<Vector3Int>();
         private readonly List<Vector3Int> dirty = new List<Vector3Int>(32);
         private readonly bool[] marked = new bool[Across*Layers*Across];
         private readonly IsoSurfaceBuilder builder = new IsoSurfaceBuilder();
@@ -211,7 +212,10 @@ namespace DestroyTheMountain.Mountain
 
         public StrikeResult Mine(DigCommand command) => Apply(command, true);
 
-        private StrikeResult Apply(DigCommand command, bool collect)
+        internal void Replicate(DigCommand local) =>
+            Apply(new DigCommand(transform.TransformPoint(local.Center),local.Radius,local.Strength),false,true);
+
+        private StrikeResult Apply(DigCommand command, bool collect, bool replica=false)
         {
             LastAutoSale = 0;
             int amount = 0;
@@ -239,12 +243,32 @@ namespace DestroyTheMountain.Mountain
                 foreach (var index in dirty) deferred.Add(index);
                 ClearDirty();
             }
-            else if (collect && backgroundRebuilds && local.Radius >= 8 && dirty.Count >= 2 &&
+            else if ((collect || replica) && backgroundRebuilds && local.Radius >= 8 && dirty.Count >= 2 &&
                      dirty.Count <= ChunkBatch.Limit)
                 Schedule();
             else RebuildDirty();
-            Dug?.Invoke(local);
+            if (!replica) Dug?.Invoke(local);
             return StrikeResult.Hit;
+        }
+
+        // A guest may already have excavated a different local world. Rebuild the
+        // union of both journals so chunks removed entirely can reappear too.
+        internal void SwitchWorld(IReadOnlyList<DigCommand> commands,MiningState inventory)
+        {
+            CompleteRebuilds();
+            field=new RockField(field.Heights,field.InitialSamples);
+            foreach (var index in edited)
+            {
+                dirty.Add(index);
+                marked[ChunkId(index.x,index.y,index.z)]=true;
+            }
+            Restore(commands,inventory);
+        }
+
+        internal void SetReplicaInventory(MiningState inventory)
+        {
+            inventory.SelectTool(Inventory.SelectedSlot);
+            Inventory=inventory;
         }
 
         internal void Restore(IReadOnlyList<DigCommand> journal, MiningState inventory)
@@ -358,6 +382,7 @@ namespace DestroyTheMountain.Mountain
                     int id=ChunkId(cx,cy,cz);
                     if (marked[id]) continue;
                     marked[id]=true;
+                    edited.Add(new Vector3Int(cx,cy,cz));
                     dirty.Add(new Vector3Int(cx,cy,cz));
                 }
             }

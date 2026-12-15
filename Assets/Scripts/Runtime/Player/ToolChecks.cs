@@ -35,6 +35,7 @@ namespace DestroyTheMountain.Player
             CheckAutoSale();
             var geometry = new ToolGeometry();
             CheckMesh(geometry.Skiff());
+            for (int i=0;i<4;i++) CheckMesh(geometry.Miner(i));
             for (int level=0;level<=5;level++) CheckMesh(geometry.Build(HandTool.Pick,false,level));
             foreach (var id in new[] {HandTool.Breaker, HandTool.Auger, HandTool.Corer, HandTool.Plasma, HandTool.Resonator})
             {

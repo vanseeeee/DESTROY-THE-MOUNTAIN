@@ -1,5 +1,14 @@
 # Development progress
 
+## LAN на двоих
+
+- [x] TCP-подключение к хосту по локальному IPv4 и коду. неверный код не закрывает мир. повторный вход получает новый снимок журнала DTM5.
+- [x] модель шахтёра, движения, наклон головы, смена инструмента и анимация удара. хост проверяет дальность, доступность инструмента и задержку. клиенты применяют операции по порядку и сравнивают добытый объём при обновлении инвентаря.
+- [x] общий рюкзак и продажа. покупки у хоста. изоляция сохранения гостя. режим техники пока одиночный.
+- [x] внешний стенд .NET с заменами Unity API. тест двух отдельных процессов через loopback дал 32 единицы и 82 монеты у обоих. отдельно проверены отказ при неверном коде, ограничение дальности и темпа, совпадение авторов ударов, повторный вход после новой раскопки и возврат гостевой горы. проверки одиночной игры и меню прошли на стенде.
+- [ ] запустить Test LAN pair и Test hand tools в редакторе, проверить две Windows-сборки на разных ПК, долгий сеанс и большой журнал. проверить видимость и анимацию напарника в URP.
+- [ ] синхронизация транспорта, отдельные рюкзаки, снимки чанков для ускорения входа, восстановление при расхождении, Steam, четыре игрока и голос.
+
 ## фоновое перестроение
 
 - [x] одна фоновая задача на гору, до 32 буферов поверхности. неизменяемые высоты общие. страницы плотности копируются при повторной записи во время фонового чтения.
@@ -39,7 +48,7 @@
 - [x] единое оформление плашек и подсказок, деления прокачки, прицел, шкала возврата скайлифта.
 - [x] внешний стенд .NET записал команды GUI для долины, тоннеля, буровой и скайлифта. проверены границы элементов в кадре 1120×630.
 - [ ] проверить читаемость в Unity и стоимость отрисовки вместе с профилированием обновления чанков.
-- [ ] следующий этап кооператива — два игрока, проверка операций у хоста, синхронизация добычи и вход в изменённый мир.
+- [x] первый прототип кооператива по LAN, см. выше.
 
 ## свет и оформление станции
 
@@ -66,12 +75,12 @@
 - [x] Background chunk preparation for large mining operations.
 - [ ] Profile Unity mesh uploads and collider cooking.
 - [x] Local excavation save/load in newly generated scenes.
-- [ ] Multiplayer prototype and host saves.
+- [x] Two-player LAN prototype and host saves.
 
 ## Known limitations
 - Main-thread mesh upload and collider rebuilding; expect noticeable spikes at scale.
 - No distance LOD. Persistence covers excavations and local trading progress.
-- No network replication, despite host-friendly command format.
+- LAN only, one trusted guest, no transport encryption or movement validation.
 - Uses the new Input System. See README for first-run URP setup.
 - Keep mountain transform unrotated at unit scale for this first test.
 - Terrain's top and sides are meshed, but floor is represented by a flat section of the valley collision mesh. Trees and grass are visual only.
@@ -85,7 +94,7 @@
 - [x] Temporary .NET 8 harness with substitute vector, noise and mesh APIs verified empty outer edges, eight rebuilds at a chunk corner and a continuous tunnel after 28 digs. No Unity timing or physics conclusions.
 
 ### Multiplayer direction
-The host should validate reach and tool cooldown, assign a sequence number and broadcast accepted DigCommands in order. A joining client needs grid settings, seed, generator version, a snapshot of changed sample values and commands after the snapshot sequence. Compare chunk checksums and repair mismatches from host samples because floating point and noise may differ across platforms. The mesh and collider remain local derivatives. None of the transport, snapshot or validation logic ships in this iteration.
+The host should validate reach and tool cooldown, assign a sequence number and broadcast accepted DigCommands in order. A joining client needs grid settings, seed, generator version, a snapshot of changed sample values and commands after the snapshot sequence. Compare chunk checksums and repair mismatches from host samples because floating point and noise may differ across platforms. The mesh and collider remain local derivatives. The initial LAN version replays the full journal and detects volume differences. Chunk-level repair is pending.
 
 ## Stage 1 — valley and pickaxe feedback
 - [x] Editor tool creates a URP profile if needed, a rolling valley floor, trail, clustered fir meshes, wind-driven grass and a sky with moving clouds. Regenerate the scene to apply.

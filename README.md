@@ -11,6 +11,19 @@ Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain g
 
 в архиве с исходниками готового exe нет. если команды не появились после импорта, открой **Window → General → Console** и проверь первую красную ошибку.
 
+## кооператив на двоих по LAN
+
+используйте одинаковую версию игры и одну доверенную локальную сеть. для проверки на одном ПК запусти редактор и отдельную сборку с адресом `127.0.0.1`. для игры на двух ПК используй локальный IPv4 хоста.
+
+1. хост выбирает **Кооператив → Открыть мир** в главном меню или через Esc пешком. откроется текущее сохранение. передай другу IP и шестизначный код с экрана. можно нажать **Начать и ждать**.
+2. гость выбирает **Кооператив**, вводит адрес и код и нажимает **Присоединиться**. при подключении восстанавливается журнал хоста. на старых мирах загрузка может занять время.
+3. проверьте, что видите напарника. выберите разные инструменты и проройте общий тоннель. продажи на станции доступны обоим. рюкзак, деньги и улучшения общие, покупки делает хост. каждый выбирает собственный ручной инструмент из открытых.
+4. **Esc → Кооператив → Завершить сеанс**. сохранение ведёт хост. при выходе гостю возвращается его локальный мир. если гость вышел, хост может продолжать играть и ждать повторного подключения по тому же коду.
+
+при проблемах с соединением проверьте адрес сетевой карты, особенно при наличии VPN. для хоста нужен входящий TCP 47776 в доверенной частной сети. прототип передаёт данные без шифрования. не публикуй порт в интернете. меню во время сеанса не останавливает другого игрока. на время сеанса недоступны буровая, скайлифт и автобуры. перед запуском выйди из техники и дождись завершения автоматической добычи.
+
+**Tools → Destroy the Mountain → Test LAN pair (Play Mode)** проверяет обмен на двух временных горах через loopback без записи на диск. перед проверкой закрой другие сеансы на этом порту. [превью меню и шахтёра](docs/previews/README.md#кооператив).
+
 ## фоновая обработка больших срезов
 
 в компоненте **Destructible Mountain** флаг **Background Rebuilds** включён по умолчанию. добыча и журнал обновляются сразу. для срезов радиусом от 8 м на 2–32 чанках игра рассчитывает поверхность и кристаллы в фоне. до завершения расчёта остаются прежние меши и коллизии. смена происходит в одном Update. переключатель позволяет сравнить поведение в одной сцене. формат сохранений не изменился.
@@ -33,7 +46,7 @@ Controls include WASD move, mouse look, Shift sprint, Space jump, left mouse but
 
 ## Title screen and pause
 
-Regenerate once with **Tools > Destroy the Mountain > Create Prototype Scene** to wire the [title screen](docs/previews/README.md). Older scenes keep direct entry. The camera orbits the live terrain while the collision observer stays at spawn. A restored world shows Продолжить with the excavated percentage. Loading a backup displays a read-only warning. There is no destructive reset. Кооператив is a disabled development label.
+Regenerate once with **Tools > Destroy the Mountain > Create Prototype Scene** to wire the [title screen](docs/previews/README.md). Older scenes keep direct entry. The camera orbits the live terrain while the collision observer stays at spawn. A restored world shows Продолжить with the excavated percentage. Loading a backup displays a read-only warning. There is no destructive reset. Кооператив opens the two-player LAN menu.
 
 Press Esc on foot or while driving to pause. Настройки adjusts volume, mouse sensitivity on foot and in the cab, gameplay FOV and title camera motion. Готово or Esc returns to the previous menu and stores preferences locally. Enter resumes play. Выйти из игры stops Play Mode in the editor and quits the standalone player.
 
@@ -131,8 +144,8 @@ To check the round trip, dig a tunnel, note the volume, press F5, then stop and 
 ## Prototype design
 - Density-field terrain is split into chunks; each dig changes local samples and regenerates nearby surface meshes and mesh colliders.
 - Surface nets extract shared vertices from a 1008 × 612 × 1008 m field. The initial height map is sampled at 1.5 m intervals. Signed 24³ pages store local changes, including caves and overhangs.
-- Dig commands use world-space center and radius, enabling later authoritative host replay. Local implementation only; **networking is not included**.
-- Six handheld tools, a sky lift and a piloted crawler use the same local mining and save path. Two automatic drills can also mine locally. Completion time is not balanced. The initial surface is baked when the editor creates the scene. Chunk object creation, save replay, dig updates and collider cooking still run on the main thread.
+- The LAN host validates tool ownership, reach and cooldown and broadcasts numbered mountain-local edits. Player movement is client-reported.
+- Six handheld tools, a sky lift and a piloted crawler use the same local mining and save path. Two automatic drills can also mine locally. Completion time is not balanced. The initial surface is baked when the editor creates the scene. Object creation, journal replay, density edits and collider cooking run on the main thread. Large cuts can prepare geometry on a worker.
 
 ## Status
 See `docs/PROGRESS.md` for implementation state and known limitations.

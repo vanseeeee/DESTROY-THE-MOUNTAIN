@@ -70,6 +70,7 @@ namespace DestroyTheMountain.Player
 
         private void Update()
         {
+            if (panel.Session!=null) { panel.VehiclePrompt=null; return; }
             if (!restored)
             {
                 restored = true;
