@@ -69,3 +69,4 @@ namespace DestroyTheMountain.Editor
         }
     }
 }
+#endif
