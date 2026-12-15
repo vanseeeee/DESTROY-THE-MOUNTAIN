@@ -17,15 +17,8 @@ namespace DestroyTheMountain.Player
         private Material lightMaterial;
         private float beamEnd, nextPulse, period, nextJob;
         private int mode;
-        private readonly Bore[] jobs = { new Bore(), new Bore() };
+        private readonly float[] nextStep = new float[2];
         public bool Mechanical => mode==0;
-
-        private sealed class Bore
-        {
-            public Vector3 point, direction;
-            public float next;
-            public int remaining, misses;
-        }
 
         public static int Available(int removed, int total)
         {
@@ -76,11 +69,12 @@ namespace DestroyTheMountain.Player
             // Stay inside the collider neighbourhood. Ignore the cab by starting inside its capsule.
             if (!held || Time.time<nextPulse || !Physics.Raycast(ray,out var hit,32) ||
                 hit.collider.GetComponentInParent<DestructibleMountain>()!=mountain) return;
-            float radius=heavy ? 26 : 13;
+            int level=mountain.Inventory.MachineLevel((Machine)mode);
+            float radius=MiningState.Radius((Machine)mode,level);
             var center=hit.point+ray.direction*(radius*.34f);
-            if (mountain.Mine(new DigCommand(center,radius,heavy ? 44 : 22))!=DestructibleMountain.StrikeResult.Hit)
+            if (mountain.Mine(new DigCommand(center,radius,radius*1.7f))!=DestructibleMountain.StrikeResult.Hit)
                 return;
-            period=heavy ? 1.65f : .32f;
+            period=(heavy ? 1.65f : .32f)/MiningState.Rate(level);
             nextPulse=Time.time+period;
             panel.Charge=0;
             Trace(head.position+head.forward*1.76f,hit.point,heavy);
@@ -108,32 +102,44 @@ namespace DestroyTheMountain.Player
         private void Update()
         {
             if (beam.enabled && (Time.time>=beamEnd || panel.BlocksInput)) beam.enabled=false;
-            if (panel.Session!=null || panel.BlocksInput || Cursor.lockState!=CursorLockMode.Locked || !mountain.Inventory.CrawlerReady) return;
-            if (!panel.Driving && !panel.Flying && Keyboard.current?.qKey.wasPressedThisFrame==true) Launch();
-            int active=0;
-            for (int i=0;i<jobs.Length;i++)
+            if (panel.Session!=null || !mountain.Inventory.CrawlerReady)
             {
-                var job=jobs[i];
-                if (job.remaining<=0) continue;
+                foreach (var pod in moles)
+                    if (pod.gameObject.activeSelf) pod.gameObject.SetActive(false);
+                panel.ActiveBores=0;
+                return;
+            }
+            if (panel.BlocksInput || Cursor.lockState!=CursorLockMode.Locked) return;
+            if (!panel.Driving && Keyboard.current?.qKey.wasPressedThisFrame==true) Launch();
+            var bag=mountain.Inventory;
+            int active=0, level=bag.MachineLevel(Machine.Bores);
+            for (int i=0;i<nextStep.Length;i++)
+            {
+                var job=bag.Bore(i);
+                if (job.Remaining==0) continue;
                 Transform mole=moles[i];
+                Vector3 target=job.Point-job.Direction*2.7f;
+                if (!mole.gameObject.activeSelf)
+                {
+                    mole.SetPositionAndRotation(target,Quaternion.LookRotation(job.Direction));
+                    mole.gameObject.SetActive(true);
+                    nextStep[i]=Time.time+.45f;
+                }
                 mole.Rotate(0,0,245*Time.deltaTime);
-                mole.position=Vector3.MoveTowards(mole.position,job.point-job.direction*2.7f,6*Time.deltaTime);
-                // Stagger expensive rebuilds. No catch-up bursts after a slow frame.
-                if (Time.time>=job.next && Time.time>=nextJob)
+                mole.position=Vector3.MoveTowards(mole.position,target,8*Time.deltaTime);
+                // Leave a gap for collider updates, including after a heavy beam pulse.
+                if (Time.time>=nextStep[i] && Time.time>=nextJob && !mountain.RebuildPending)
                 {
                     nextJob=Time.time+.2f;
-                    job.next=Time.time+.85f;
-                    if (mountain.Mine(new DigCommand(job.point,4.7f,9))==DestructibleMountain.StrikeResult.Hit)
+                    nextStep[i]=Time.time+MiningState.BorePeriod(level);
+                    bool hit=mountain.Mine(new DigCommand(job.Point,MiningState.Radius(Machine.Bores,level),9+level))==
+                        DestructibleMountain.StrikeResult.Hit;
+                    if (hit) Impact(job.Point,-job.Direction,1);
+                    bag.StepBore(i,hit);
+                    if (bag.Bore(i).Remaining==0)
                     {
-                        Impact(job.point,-job.direction,1);
-                        job.misses=0;
-                    }
-                    else job.misses++;
-                    job.point+=job.direction*3.6f;
-                    if (--job.remaining==0 || job.misses>=3)
-                    {
-                        job.remaining=0;
                         mole.gameObject.SetActive(false);
+                        panel.Notify($"Автобур {i+1} завершил работу");
                         continue;
                     }
                 }
@@ -144,24 +150,19 @@ namespace DestroyTheMountain.Player
 
         private void Launch()
         {
-            int index=jobs[0].remaining==0 ? 0 : jobs[1].remaining==0 ? 1 : -1;
+            var bag=mountain.Inventory;
+            int index=bag.Bore(0).Remaining==0 ? 0 : bag.Bore(1).Remaining==0 ? 1 : -1;
             if (index<0) { panel.Notify("Обе установки заняты"); return; }
             var ray=new Ray(view.transform.position,view.transform.forward);
-            if (!Physics.Raycast(ray,out var hit,18) ||
-                hit.collider.GetComponentInParent<DestructibleMountain>()!=mountain)
+            int reach=panel.Flying ? 32 : 18;
+            if (!Physics.Raycast(ray,out var hit,reach) ||
+                hit.collider.GetComponentInParent<DestructibleMountain>()!=mountain ||
+                !bag.LaunchBore(index,hit.point+ray.direction*1.6f,ray.direction))
             {
-                panel.Notify("Наведи на породу в пределах 18 м");
+                panel.Notify($"Наведи на породу в пределах {reach} м");
                 return;
             }
-            var job=jobs[index];
-            job.direction=ray.direction;
-            job.point=hit.point+job.direction*1.6f;
-            job.next=Time.time+.45f;
-            job.remaining=16;
-            job.misses=0;
-            moles[index].SetPositionAndRotation(hit.point-job.direction*1.1f,Quaternion.LookRotation(job.direction));
-            moles[index].gameObject.SetActive(true);
-            panel.Notify($"Автобур {index+1} запущен");
+            panel.Notify($"Автобур {index+1} запущен · {bag.BoreSteps} шагов");
         }
 
         private void OnDestroy() { if (lightMaterial) Destroy(lightMaterial); }

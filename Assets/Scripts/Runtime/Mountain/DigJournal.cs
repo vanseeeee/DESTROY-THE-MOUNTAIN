@@ -16,7 +16,8 @@ namespace DestroyTheMountain.Mountain
         private const int VehicleMagic = 0x354D5444; // DTM5 per-tool upgrades and vehicles
         private const int BootsMagic = 0x364D5444; // DTM6 shared boots
         private const int TradeMagic = 0x374D5444; // DTM7 crystal trade
-        private const int Magic = 0x384D5444; // DTM8 natural caves, replay older strikes on new terrain
+        private const int CaveMagic = 0x384D5444; // DTM8 natural caves, replay older strikes on new terrain
+        private const int Magic = 0x394D5444; // DTM9 equipment ranks and active bore routes
         private const int Header = 12;
         private const int Record = 20;
         private const int Digest = 32;
@@ -89,7 +90,8 @@ namespace DestroyTheMountain.Mountain
                 ParkingMagic => MiningState.ParkingBytes,
                 VehicleMagic => MiningState.VehicleBytes,
                 BootsMagic => MiningState.BootsBytes,
-                TradeMagic => MiningState.SaveBytes,
+                TradeMagic => MiningState.TradeBytes,
+                CaveMagic => MiningState.TradeBytes,
                 Magic => MiningState.SaveBytes,
                 _ => -1
             };

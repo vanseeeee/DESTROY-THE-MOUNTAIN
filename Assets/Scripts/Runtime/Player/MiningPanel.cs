@@ -26,7 +26,7 @@ namespace DestroyTheMountain.Player
         private static Texture2D field, reticle;
         private static readonly Color Apricot = new Color(1,.68f,.47f);
         private static readonly Color Violet = new Color(.69f,.65f,1);
-        private Texture2D tools, minerals, coin, handTools, advanced, beacon, boots;
+        private Texture2D tools, minerals, coin, handTools, advanced, beacon, boots, moduleIcons;
         private int markerMeters = -1;
         private string markerLabel;
         private readonly GUIContent priceLabel = new GUIContent();
@@ -42,6 +42,7 @@ namespace DestroyTheMountain.Player
             survey = Resources.Load<Texture2D>("Station/Survey");
             scope = Resources.Load<Texture2D>("Station/Scope");
             advanced = Resources.Load<Texture2D>("Station/Advanced");
+            moduleIcons = Resources.Load<Texture2D>("Station/Modules");
             handTools = Resources.Load<Texture2D>("Station/HandTools");
             beacon = Resources.Load<Texture2D>("Station/Beacon");
             boots = Resources.Load<Texture2D>("Station/Boots");
@@ -93,7 +94,7 @@ namespace DestroyTheMountain.Player
         private static readonly string[] ToolDetails = { "Точный удар", "Частые удары", "Проходка · 7 м", "Глубокий рез · 9 м", "Луч · 24 м", "Импульс · 31 м" };
         private static readonly string[] VehicleNames = { "Буровая", "Скайлифт", "Усилитель" };
         private static readonly string[] VehicleDetails = { "Бур и 2 автобура", "Воздушный карьер", "+5 м к радиусу" };
-        private static readonly string[] Pages = { "Улучшения", "Инструм. 1–3", "Инструм. 4–6", "Техника" };
+        private static readonly string[] Pages = { "Улучшения", "Ручные 1–3", "Ручные 4–6", "Техника", "Модули" };
         private int page;
         internal bool Flying { get; set; }
         internal bool CanFly => Session==null && Industry && Bag.SkiffReady;
@@ -342,13 +343,32 @@ namespace DestroyTheMountain.Player
         private string VehicleRequirement(int id) => id==2 ? "Нужен скайлифт" :
             !Bag.AutoSell ? "Нужен рюкзак III" : id==0 ? "Коронка · ур. 5" : "Плазма · ур. 5";
 
+        private static readonly string[] MachineNames={"Ротор","Лазер","Аннигилятор","Автобуры"};
+        private int AvailableModules => IndustrialTools.Available(mountain.RemovedSamples,mountain.InitialSamples);
+        private bool Tuning(int key) => page==4 || (page==3 && key==2);
+        private Machine Part(int key) => page==4 ? (Machine)key : Machine.Bores;
+        private int VehicleSlot(int key) => key==1 && Bag.SkiffReady ? 2 : key;
+        private string Requirement(Machine machine) => !Bag.CrawlerReady ? "Нужна буровая" :
+            machine==Machine.Laser ? "Добыть 0,1% горы" : "Добыть 1% горы";
+
         private void Choose(int slot)
         {
             if (page==0) { Buy((Upgrade)slot); return; }
-            if (page==3)
+            if (page>=3)
             {
                 if (Session!=null) { Notify("Техника пока доступна в одиночной игре"); return; }
                 if (!InReach) { Notify("Покупка на станции"); return; }
+                if (Tuning(slot))
+                {
+                    Machine part=Part(slot);
+                    if (Bag.MachineLevel(part)==MiningState.MachineLimit) Notify("Максимальный уровень");
+                    else if (!Bag.CanTune(part,AvailableModules)) Notify(Requirement(part));
+                    else if (!Bag.Tune(part,AvailableModules,Rules))
+                        Notify($"Не хватает {Bag.TunePrice(part,Rules)-Bag.Coins:N0}",true);
+                    else Notify($"{MachineNames[(int)part]} · ур. {Bag.MachineLevel(part)}");
+                    return;
+                }
+                slot=VehicleSlot(slot);
                 if (VehicleOwned(slot)) { Notify("Уже куплено"); return; }
                 if (!Bag.CanBuyVehicle(slot)) { Notify(VehicleRequirement(slot)); return; }
                 if (!Bag.BuyVehicle(slot,Rules))
@@ -378,27 +398,61 @@ namespace DestroyTheMountain.Player
         private bool VehicleOwned(int id) => id==0 ? Bag.CrawlerReady : id==1 ? Bag.SkiffReady :
             Bag.LiftLevel==MiningState.LiftLimit;
 
+        private void DrawTuning(int key,float x,float y)
+        {
+            Machine part=Part(key);
+            int level=Bag.MachineLevel(part);
+            int next=Mathf.Min(level+1,MiningState.MachineLimit);
+            bool full=next==level;
+            int price=Bag.TunePrice(part,Rules);
+            bool unlocked=Bag.CanTune(part,AvailableModules);
+            bool ready=unlocked && InReach && Session==null && Bag.Coins>=price;
+            var accent=Accents[key];
+            var area=new Rect(x,y,192,405);
+            Fill(area,area.Contains(Event.current.mousePosition) ? accent : Rule,16);
+            Fill(new Rect(x+2,y+2,188,401),Card,15);
+            Dial(new Rect(x+10,y+10,172,174));
+            if (moduleIcons) GUI.DrawTextureWithTexCoords(new Rect(x+22,y+23,148,148),moduleIcons,
+                new Rect((int)part*.25f,0,.25f,1));
+            Text(new Rect(x,y+193,192,28),MachineNames[(int)part],Color.white,17,TextAnchor.MiddleCenter,true);
+            for (int i=0;i<MiningState.MachineLimit;i++)
+                Fill(new Rect(x+24+i*50,y+228,44,5),i<level ? accent : Rule,2);
+            string state=full ? "Максимум" : !unlocked ? Requirement(part) : $"Уровень {level} → {next}";
+            Text(new Rect(x,y+239,192,23),state,accent,14,TextAnchor.MiddleCenter,true);
+            float radius=MiningState.Radius(part,next);
+            string effect=part==Machine.Bores ? $"{MiningState.Steps(next)} шагов · {MiningState.BorePeriod(next):F2} с" :
+                $"Темп +{Mathf.RoundToInt((MiningState.Rate(next)-1)*100)}%";
+            Text(new Rect(x,y+267,192,23),$"Радиус {radius:0.#} м",Color.white,15,TextAnchor.MiddleCenter);
+            Text(new Rect(x,y+292,192,23),effect,Muted,14,TextAnchor.MiddleCenter);
+            Fill(new Rect(x+12,y+345,168,46),ready || full ? accent : Rule,10);
+            var button=new Rect(x+18,y+345,156,46);
+            if (full) Text(button,"Улучшено",Panel,16,TextAnchor.MiddleCenter,true);
+            else Money(button,$"[{key+1}]   {price:N0}",ready ? Panel : Muted,16);
+            if (GUI.Button(area,GUIContent.none,GUIStyle.none)) Choose(key);
+        }
+
         private void DrawMachine(int key, float x, float y)
         {
+            if (Tuning(key)) { DrawTuning(key,x,y); return; }
             bool vehicle=page==3;
-            int slot=vehicle ? key : key+(page-1)*3;
-            bool owned=vehicle ? VehicleOwned(key) : slot<Bag.OwnedTools;
+            int slot=vehicle ? VehicleSlot(key) : key+(page-1)*3;
+            bool owned=vehicle ? VehicleOwned(slot) : slot<Bag.OwnedTools;
             bool selected=!vehicle && slot==Bag.SelectedSlot;
-            bool unlocked=vehicle ? Bag.CanBuyVehicle(key) : Bag.CanUnlock(slot);
-            int price=owned ? 0 : vehicle ? Rules.VehicleCost(key,Bag.LiftLevel) : Rules.ToolCost(slot);
+            bool unlocked=vehicle ? Bag.CanBuyVehicle(slot) : Bag.CanUnlock(slot);
+            int price=owned ? 0 : vehicle ? Rules.VehicleCost(slot,Bag.LiftLevel) : Rules.ToolCost(slot);
             var area=new Rect(x,y,192,405);
             var accent=Accents[key];
             Fill(area,selected ? Ice : area.Contains(Event.current.mousePosition) ? accent : Rule,16);
             Fill(new Rect(x+2,y+2,188,401),Card,15);
             Dial(new Rect(x+10,y+10,172,174));
             ToolIcon(vehicle ? (key==0 ? 7 : 6) : slot,x+96,y+97,158);
-            string title=vehicle ? VehicleNames[key] : ToolNames[slot];
+            string title=vehicle ? VehicleNames[slot] : ToolNames[slot];
             Text(new Rect(x+5,y+195,182,28),title,Color.white,16,TextAnchor.MiddleCenter,true);
             string state=owned ? (selected ? "В руках" : "Куплено") : unlocked ? "Доступно" :
-                vehicle ? VehicleRequirement(key) : $"{ShortNames[slot-1]} · ур. 5";
+                vehicle ? VehicleRequirement(slot) : $"{ShortNames[slot-1]} · ур. 5";
             Text(new Rect(x+4,y+226,184,25),state,selected ? Ice : accent,14,TextAnchor.MiddleCenter,true);
-            string info=vehicle ? VehicleDetails[key] : ToolDetails[slot];
-            string detail=vehicle ? key==0 ? "F · у гаража" : key==1 ? "V · взлёт и посадка" :
+            string info=vehicle ? VehicleDetails[slot] : ToolDetails[slot];
+            string detail=vehicle ? key==0 ? "F · у гаража" : slot==1 ? "V · взлёт и посадка" :
                 $"Уровень {Bag.LiftLevel} / 3" : $"Уровень {Bag.Rank(slot)} / 10";
             Text(new Rect(x+5,y+263,182,23),info,Muted,14,TextAnchor.MiddleCenter);
             Text(new Rect(x+5,y+288,182,23),detail,Muted,14,TextAnchor.MiddleCenter);
@@ -475,7 +529,7 @@ namespace DestroyTheMountain.Player
                 if (Industry)
                 {
                     Plate(new Rect(w-270,111,248,39),ribbon);
-                    Text(new Rect(w-256,113,220,25),Modules[Module],Module==2 ? Gold : Ice,15,TextAnchor.MiddleCenter,true);
+                    Text(new Rect(w-256,113,220,25),Modules[Module]+$"  ·  ур. {Bag.MachineLevel((Machine)Module)}",Module==2 ? Gold : Ice,15,TextAnchor.MiddleCenter,true);
                     Meter(w-254,139,216,Module==0 ? Stroke : Charge,Module==2 ? Apricot : Ice);
                     if (Module!=0)
                     {
@@ -522,11 +576,11 @@ namespace DestroyTheMountain.Player
                 else Text(badge,"Автопродажа включена",Ice,14,TextAnchor.MiddleCenter,true);
                 row+=41;
             }
-            if (Session==null && !Flying && Industry && Bag.CrawlerReady && (!Driving || ActiveBores>0))
+            if (Session==null && Industry && Bag.CrawlerReady && (!Driving || ActiveBores>0))
             {
                 Plate(new Rect(22,row,248,35),ribbon);
                 if (!Driving) Keycap(36,row+6,25,"Q",Violet);
-                Text(new Rect(70,row,174,35),$"Автобуры   {ActiveBores} / 2",Color.white,14,TextAnchor.MiddleCenter,true);
+                Text(new Rect(70,row,174,35),ActiveBores==0 ? "Автобуры   0 / 2" : $"Шаги   A {Bag.Bore(0).Remaining}   ·   B {Bag.Bore(1).Remaining}",Color.white,14,TextAnchor.MiddleCenter,true);
                 row+=41;
             }
             if (Session!=null)
@@ -613,7 +667,7 @@ namespace DestroyTheMountain.Player
                 DrawSharedUpgrade(Upgrade.CrystalTrade,x+692,y+493);
             }
             for (int i=0;i<Pages.Length;i++)
-                if (Action(new Rect(x+386+i*153,y+105,147,39),Pages[i],page==i,Ice)) page=i;
+                if (Action(new Rect(x+386+i*122,y+105,117,39),Pages[i],page==i,Ice)) page=i;
             for (int i = 0; i < 3; i++)
             {
                 if (page!=0) DrawMachine(i,x+386+i*204,y+158);

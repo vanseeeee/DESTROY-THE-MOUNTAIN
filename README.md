@@ -8,7 +8,7 @@ Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain g
 
 для старого проекта **один раз создай новую сцену** через **Tools → Destroy the Mountain → Create Prototype Scene**, затем запусти **Play Prototype**. старая сцена пересчитает породу, но в ней не будет воды и находок. для кооператива всем нужна одинаковая новая сборка.
 
-перед запуском сохрани копию `mountain-42.dtm` и `.bak` из Application.persistentDataPath. старые удары применяются к новой горе, поэтому процент добычи может измениться. инвентарь и деньги загружаются из журнала. после автосохранения формат DTM8 не откроется в прежних версиях.
+перед запуском сохрани копию `mountain-42.dtm` и `.bak` из Application.persistentDataPath. старые удары применяются к новой горе, поэтому процент добычи может измениться. инвентарь и деньги загружаются из журнала. после автосохранения формат DTM9 не откроется в прежних версиях.
 
 [озеро, водопад и смена освещения](docs/previews/README.md#озеро-и-водопад) — превью вне Unity. если сцена была создана до обновления, сохрани свои изменения и один раз выбери **Tools → Destroy the Mountain → Create Prototype Scene**, затем **Play Prototype**. от старта иди вправо и немного назад к берегу.
 
@@ -30,7 +30,7 @@ Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain g
 
 ## кооператив на 2–4 игроков
 
-установите одинаковую новую сборку. сетевой протокол v5 несовместим с предыдущими версиями. мир и прогресс сохраняются у хоста. каждый гость возвращается в собственный мир при выходе. пока доступны ручные инструменты, перед открытием мира выйди из техники и дождись завершения работы автобуров.
+установите одинаковую новую сборку. сетевой протокол v6 несовместим с предыдущими версиями. мир и прогресс сохраняются у хоста. каждый гость возвращается в собственный мир при выходе. пока доступны ручные инструменты, перед открытием мира выйди из техники и дождись завершения работы автобуров.
 
 ### проверка на двух ноутбуках
 
@@ -148,6 +148,19 @@ One newly emptied solid sample grants one inventory unit. At pack levels 0–2, 
 
 **Destructible Mountain → Campaign Balance** задаёт цены и множители по порядку слотов. старые настройки Balance заменяются новыми значениями. каждый уровень мощности прибавляет 7,6% базового радиуса и 11% силы, скорость добавляет 12% базовой частоты. начальный рюкзак на 320 единиц удваивается за 420, 2 300 и 14 800 монет. третий уровень включает автопродажу.
 
+## промышленная добыча
+
+[карточки станции](docs/previews/README.md#промышленная-добыча). техника работает в одиночной игре. у станции открой «Техника». покупка буровой даёт два автобура. после покупки скайлифта его карточка переключится на усилитель. три уровня для каждой установки оплачиваются отдельно. цены задаются в Mining Balance.
+
+| установка | где улучшить | базовая → максимальная |
+| --- | --- | --- |
+| автобуры | техника, 3 | радиус 4,7 → 6,8 м, 16 → 40 шагов, пауза 0,85 → 0,55 с |
+| ротор | модули, 1 | радиус 11 → 17 м |
+| лазер | модули, 2 после 0,1% горы | радиус 13 → 19 м |
+| аннигилятор | модули, 3 после 1% горы | радиус 26 → 35 м |
+
+каждый уровень модуля в кабине прибавляет 12% к базовому темпу. для запуска автобура наведи прицел на породу и нажми **Q** пешком до 18 м или со скайлифта до 32 м. второй запуск отправит второй бур. на экране виден остаток шагов A и B. маршрут идёт по прямой до лимита, границы поля или трёх промахов подряд. F5 сохраняет обе задачи. после загрузки вернись в игру, чтобы продолжить добычу. в меню, кооперативе и при закрытой игре автобуры не работают.
+
 ## скайлифт
 
 в разделе «Техника» купи скайлифт за 4 200 000 после прокачки плазмореза до уровня 5 и рюкзака до III. буровая для этого не нужна. **V** пешком вызывает платформу. **WASD** перемещает её горизонтально, **Space / левый Ctrl** меняют высоту, **левый Shift** ускоряет. отпусти управление для зависания. потолок 655 м. подлети к породе на расстояние до 32 м, наведи прицел и зажми **ЛКМ**. три усиления за 6, 12 и 19 млн увеличивают радиус с 14 до 29 м, ускоряют движение и сокращают задержку между импульсами. **V** у земли завершает полёт. удерживай **G** две секунды для возврата к старту.
@@ -163,7 +176,7 @@ Generate a new scene once with **Tools > Destroy the Mountain > Create Prototype
 | Space | Brake in the cab |
 | 1 / 2 / 3 in cab | Mechanical cutter / laser at 0.1% removed / annihilator at 1% |
 | Hold left mouse | Drill straight ahead or aim a powered module with the camera at rock within 32 m |
-| Q on foot | With crawler unlocked, aim at rock within 18 m to launch one of two automatic drills |
+| Q on foot or flying | With crawler unlocked, aim at rock within 18 m on foot or 32 m in flight to launch one of two automatic drills |
 | L | Toggle forward work lights. They follow the chassis while looking around. |
 | Hold H | Show driving controls after the six-second hint disappears. |
 | Hold G for two seconds in the seat | Return with the crawler to the garage if stuck. |
@@ -175,13 +188,13 @@ Regenerate the scene to fit the telescoping spindle. Hold left mouse in slot 1 t
 
 The cutter feeds 11 m radius operations through the same inventory, automatic sale and excavation journal as hand tools. The capsule controller approximates the chassis. The visual nose can overlap rock. Both tracks animate in one mesh. Four ground probes tilt the visual frame. Multiplayer vehicle control is pending.
 
-Regenerate once to install the spiral cutter, moving belts, interchangeable modules and automatic drills. The laser makes 13 m cuts every 0.32 s and the annihilator makes 26 m cuts every 1.65 s. Automatic drills run up to 16 cuts along the launch direction and stop after three consecutive misses. DTM4 retains the resulting cuts and earnings. The selected module and jobs in flight reset on load.
+Regenerate once to install the spiral cutter, moving belts, interchangeable modules and automatic drills. The selected cab module resets on load. Active drills resume with their saved direction, position, steps and miss count.
 
 Run **Test crawler geometry** and **Test hand tools** from the project menu. In Play Mode check boarding, the garage exit, drilling against a slope, full-pack payout and dismounting in a confined space. Save, relaunch and check the parked position, then recall it from the garage.
 
 ## Local excavation saves
 
-New prototype scenes restore the mountain automatically on Play. F5 saves excavation and trade changes together. Autosave runs every 60 seconds and when leaving Play Mode. The upper-right readout shows excavated volume and mountain completion. DTM8 replays older strikes on the cave field. DTM7 adds shared crystal pricing. DTM1–6 load with the base price. Older builds cannot load DTM7. DTM6 adds shared boots. Saves from DTM1–5 start with level zero boots. Older builds cannot load DTM6. DTM5 stores individual ranks, vehicle purchases and lift upgrades. Loading DTM1–4 preserves previous purchases, applies former shared levels to owned tools and keeps previously unlocked crawlers. Back up saves before upgrading. Older builds cannot read DTM5. DTM4 adds the parked crawler position and heading. Players load on foot. DTM3 includes tool ownership and selection. DTM2 retains backpack, money and upgrades. DTM1 retains excavations with empty cargo. Both older formats keep all three tools unlocked and select the pickaxe. DTM1–3 saves start the crawler at the garage. Older builds cannot read DTM4. Player position is not persisted. Menu preferences are stored separately in PlayerPrefs.
+New prototype scenes restore the mountain automatically on Play. F5 saves excavation and trade changes together. Autosave runs every 60 seconds and when leaving Play Mode. The upper-right readout shows excavated volume and mountain completion. DTM9 stores four module levels and both automatic drill routes. DTM8 replays older strikes on the cave field. DTM7 adds shared crystal pricing. DTM1–6 load with the base price. Older builds cannot load DTM7. DTM6 adds shared boots. Saves from DTM1–5 start with level zero boots. Older builds cannot load DTM6. DTM5 stores individual ranks, vehicle purchases and lift upgrades. Loading DTM1–4 preserves previous purchases, applies former shared levels to owned tools and keeps previously unlocked crawlers. Back up saves before upgrading. Older builds cannot read DTM5. DTM4 adds the parked crawler position and heading. Players load on foot. DTM3 includes tool ownership and selection. DTM2 retains backpack, money and upgrades. DTM1 retains excavations with empty cargo. Both older formats keep all three tools unlocked and select the pickaxe. DTM1–3 saves start the crawler at the garage. Older builds cannot read DTM4. Player position is not persisted. Menu preferences are stored separately in PlayerPrefs.
 
 Each seed shares one slot across scenes in the same project. Files live under `Application.persistentDataPath` as `mountain-42.dtm` for the default seed. The previous revision is kept as `.dtm.bak`. If loading fails, saving is disabled for that session and the game attempts to open the backup. To recover, exit Play Mode, move the damaged file aside and copy the backup to the original name. For a fresh world move both files aside while stopped.
 

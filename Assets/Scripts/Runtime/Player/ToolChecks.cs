@@ -130,12 +130,38 @@ namespace DestroyTheMountain.Player
                 for(int i=0;i<3;i++) if (!bag.BuyVehicle(2,rules)) throw new Exception("Lift upgrade failed.");
                 if (bag.BuyVehicle(2,rules) || bag.BuyVehicle(0,rules) || bag.BuyVehicle(1,rules))
                     throw new Exception("Repeated vehicle purchase.");
+                if (bag.Tune(Machine.Laser,0,rules) || bag.Tune(Machine.Array,1,rules))
+                    throw new Exception("Bypassed module threshold.");
+                foreach (Machine part in Enum.GetValues(typeof(Machine)))
+                {
+                    for (int level=0;level<MiningState.MachineLimit;level++)
+                    {
+                        long expected=bag.Coins-bag.TunePrice(part,rules);
+                        if (!bag.Tune(part,2,rules) || bag.Coins!=expected || bag.MachineLevel(part)!=level+1)
+                            throw new Exception("Module debit or level mismatch.");
+                    }
+                    if (bag.Tune(part,2,rules)) throw new Exception("Module cap exceeded.");
+                }
+                if (!bag.LaunchBore(0,new Vector3(20,300,80),Vector3.down) ||
+                    !bag.LaunchBore(1,new Vector3(20,30,80),Vector3.forward) ||
+                    bag.LaunchBore(0,Vector3.zero,Vector3.up)) throw new Exception("Bore launch failed.");
+                bag.StepBore(0,true);
+                bag.StepBore(1,false);
+                bag.StepBore(1,false);
                 for(int i=0;i<2;i++) bag.Buy(Upgrade.Head,rules);
                 for(int i=0;i<3;i++) bag.Buy(Upgrade.Speed,rules);
                 if (bag.Rank(5)!=10 || bag.Buy(Upgrade.Head,rules) || bag.Buy(Upgrade.Speed,rules))
                     throw new Exception("Tool level cap failed.");
                 DigJournal.Write(path,42,Array.Empty<DigCommand>(),bag);
                 DigJournal.Read(path,42,out var copy);
+                if (copy.Bore(0).Remaining!=39 || copy.Bore(0).Point!=bag.Bore(0).Point ||
+                    copy.Bore(0).Direction!=Vector3.down || copy.Bore(1).Misses!=2)
+                    throw new Exception("Route lost on reload.");
+                copy.StepBore(1,false);
+                if (copy.Bore(1).Remaining!=0 || copy.Bore(0).Remaining!=39)
+                    throw new Exception("Independent bore stop failed.");
+                foreach (Machine part in Enum.GetValues(typeof(Machine)))
+                    if (copy.MachineLevel(part)!=3) throw new Exception("Equipment rank lost.");
                 if (copy.SelectedSlot!=5 || copy.OwnedTools!=6 || copy.Rank(0)!=5 || copy.Rank(5)!=10 ||
                     copy.SalePrice(Mineral.Crystal,rules)!=220 || copy.MovementFactor!=1.5f || !copy.SkiffReady || copy.LiftLevel!=3 || !copy.CrawlerReady || copy.Coins!=bag.Coins ||
                     !copy.Parked || copy.ParkingYaw!=83 || copy.ParkingPoint!=bag.ParkingPoint)
@@ -154,8 +180,8 @@ namespace DestroyTheMountain.Player
             DigJournal.Write(path,42,Array.Empty<DigCommand>(),bag);
             byte[] current=File.ReadAllBytes(path);
             using var sha=System.Security.Cryptography.SHA256.Create();
-            int[] sizes={0,0,MiningState.PreviousBytes,MiningState.ToolBytes,MiningState.ParkingBytes,MiningState.VehicleBytes,MiningState.BootsBytes};
-            for (int version=6;version>=1;version--)
+            int[] sizes={0,0,MiningState.PreviousBytes,MiningState.ToolBytes,MiningState.ParkingBytes,MiningState.VehicleBytes,MiningState.BootsBytes,MiningState.TradeBytes,MiningState.TradeBytes};
+            for (int version=8;version>=1;version--)
             {
                 current[3]=(byte)('0'+version);
                 int length=12+sizes[version];
@@ -166,7 +192,7 @@ namespace DestroyTheMountain.Player
                 }
                 DigJournal.Read(path,42,out var migrated);
                 if (migrated.OwnedTools!=3 || migrated.SelectedSlot!=(version>=3 ? 2 : 0) ||
-                    migrated.Level(Upgrade.CrystalTrade)!=0 || migrated.MovementFactor!=(version>=6 ? 1.5f : 1f) || migrated.Parked!=(version>=4) || migrated.CrawlerReady!=(version>=2 && version<5) ||
+                    migrated.Level(Upgrade.CrystalTrade)!=(version>=7 ? 5 : 0) || migrated.Bore(0).Remaining!=0 || migrated.MovementFactor!=(version>=6 ? 1.5f : 1f) || migrated.Parked!=(version>=4) || migrated.CrawlerReady!=(version>=2 && version<5) ||
                     migrated.Rank(2)!=(version>=2 ? 5 : 0) || migrated.SkiffReady)
                     throw new Exception($"DTM{version} migration removed equipment.");
             }

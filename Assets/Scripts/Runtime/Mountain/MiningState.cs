@@ -23,6 +23,10 @@ namespace DestroyTheMountain.Mountain
         public int crawlerCost = 1800000;
         public int skiffCost = 4200000;
         public int[] liftCosts = { 6000000, 12000000, 19000000 };
+        public int[] cutterCosts = { 900000, 2100000, 4800000 };
+        public int[] laserCosts = { 1800000, 4100000, 7900000 };
+        public int[] arrayCosts = { 3500000, 7000000, 14000000 };
+        public int[] boreCosts = { 650000, 1600000, 3500000 };
 
         public int ToolCost(int slot) => slot==0 ? 0 : Math.Max(1,toolPrices[slot]);
         public int VehicleCost(int id,int level) => Math.Max(1,id==0 ? crawlerCost :
@@ -47,7 +51,7 @@ namespace DestroyTheMountain.Mountain
         };
     }
 
-    public sealed class MiningState
+    public sealed partial class MiningState
     {
         internal const int Kinds = 7;
         internal const int PreviousBytes = sizeof(long) + (Kinds + 3) * sizeof(int);
@@ -58,7 +62,8 @@ namespace DestroyTheMountain.Mountain
         public const int Gate = 5;
         public const int AxisLimit = 5;
         internal const int BootsBytes = VehicleBytes + 1;
-        internal const int SaveBytes = BootsBytes + 1;
+        internal const int TradeBytes = BootsBytes + 1;
+        internal const int SaveBytes = TradeBytes + 4 + 2*(6*sizeof(float)+2);
         public const int TradeLimit = 5;
         public const int TradePercent = 20;
         private int crystalTrade;
@@ -284,6 +289,7 @@ namespace DestroyTheMountain.Mountain
             writer.Write((byte)LiftLevel);
             writer.Write((byte)boots);
             writer.Write((byte)crystalTrade);
+            WriteIndustry(writer);
         }
 
         internal static MiningState Read(BinaryReader reader, int bytes)
@@ -353,11 +359,12 @@ namespace DestroyTheMountain.Mountain
                 state.boots=reader.ReadByte();
                 if (state.boots>BootsLimit) throw new InvalidDataException("Invalid boots level.");
             }
-            if (bytes==SaveBytes)
+            if (bytes>=TradeBytes)
             {
                 state.crystalTrade=reader.ReadByte();
                 if (state.crystalTrade>TradeLimit) throw new InvalidDataException("Invalid crystal trade level.");
             }
+            if (bytes==SaveBytes) state.ReadIndustry(reader);
             return state;
         }
     }

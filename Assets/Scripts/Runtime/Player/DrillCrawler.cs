@@ -229,9 +229,10 @@ namespace DestroyTheMountain.Player
                 contact.collider.GetComponentInParent<DestructibleMountain>()==mountain;
             if (!Contact(TipReach,.08f,out var hit) && !Contact(3.55f,.5f,out hit) &&
                 !Contact(2.85f,.92f,out hit)) return;
-            nextCut = Time.time + .22f;
+            int level=Bag.MachineLevel(Machine.Cutter);
+            nextCut = Time.time + .22f/MiningState.Rate(level);
             var center = hit.point + axis*1.5f;
-            if (mountain.Mine(new DigCommand(center,11,16)) != DestructibleMountain.StrikeResult.Hit) return;
+            if (mountain.Mine(new DigCommand(center,MiningState.Radius(Machine.Cutter,level),16+3*level)) != DestructibleMountain.StrikeResult.Hit) return;
             pick.CrawlerImpact(hit.point,hit.normal);
             if (mountain.LastAutoSale > 0) panel.ShowAutoSale(mountain.LastAutoSale);
         }
