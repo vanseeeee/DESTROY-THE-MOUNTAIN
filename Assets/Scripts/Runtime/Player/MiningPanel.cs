@@ -11,7 +11,7 @@ namespace DestroyTheMountain.Player
         [SerializeField] private Transform counter;
         [SerializeField] private Camera view;
         private static readonly string[] Names = { "Земля", "Камень", "Уголь", "Железо", "Золото", "Алмазы", "Кристаллы" };
-        private static readonly string[] Upgrades = { "Мощность", "Темп ударов", "Рюкзак", "Ботинки" };
+        private static readonly string[] Upgrades = { "Мощность", "Темп ударов", "Рюкзак", "Ботинки", "Скупка кристаллов" };
         private static readonly Color Ink = new Color(.087f,.105f,.205f,.96f);
         private static readonly Color Ice = new Color(.55f,.81f,1);
         private static readonly Color Gold = new Color(1,.76f,.36f);
@@ -155,6 +155,7 @@ namespace DestroyTheMountain.Player
                     else if (page==2 ? keys.digit5Key.wasPressedThisFrame : keys.digit2Key.wasPressedThisFrame) Choose(1);
                     else if (page==2 ? keys.digit6Key.wasPressedThisFrame : keys.digit3Key.wasPressedThisFrame) Choose(2);
                     else if (page==0 && keys.digit4Key.wasPressedThisFrame) Buy(Upgrade.Boots);
+                    else if (page==0 && keys.digit5Key.wasPressedThisFrame) Buy(Upgrade.CrystalTrade);
                 }
             }
             else if (keys.tabKey.wasPressedThisFrame || (InReach && keys.eKey.wasPressedThisFrame))
@@ -328,7 +329,7 @@ namespace DestroyTheMountain.Player
             Icon((int)kind,left+29,top+29,42);
             Text(new Rect(left+56,top+6,117,24),Names[(int)kind],Color.white,17,TextAnchor.MiddleLeft,true);
             Text(new Rect(left+56,top+29,120,21),"Цена за 1 ед.",Muted,13);
-            Money(new Rect(left+157,top+6,94,46),$"{Rules.Price(kind):N0}",Gold,18,TextAnchor.MiddleRight);
+            Money(new Rect(left+157,top+6,94,46),$"{Bag.SalePrice(kind,Rules):N0}",Gold,18,TextAnchor.MiddleRight);
         }
 
         internal void ShowLockedTool(int slot)
@@ -605,7 +606,11 @@ namespace DestroyTheMountain.Player
             if (Action(new Rect(x+906,y+22,81,46),"ESC   ×",false,Ice)) Close();
             Fill(new Rect(x+24,y+91,964,1),Rule);
             DrawCargo(x+26,y+110);
-            if (page==0) DrawBoots(x+386,y+493);
+            if (page==0)
+            {
+                DrawSharedUpgrade(Upgrade.Boots,x+386,y+493);
+                DrawSharedUpgrade(Upgrade.CrystalTrade,x+692,y+493);
+            }
             for (int i=0;i<Pages.Length;i++)
                 if (Action(new Rect(x+386+i*153,y+105,147,39),Pages[i],page==i,Ice)) page=i;
             for (int i = 0; i < 3; i++)
@@ -626,7 +631,7 @@ namespace DestroyTheMountain.Player
             {
                 float row = y+57+i*48;
                 var kind = (Mineral)i;
-                int count = Bag.Amount(kind), price = Rules.Price(kind);
+                int count = Bag.Amount(kind), price = Bag.SalePrice(kind,Rules);
                 Icon(i,x+20,row+21,42);
                 long total = (long)count*price;
                 bool stacked = total >= 10000 || price >= 10000;
@@ -644,25 +649,29 @@ namespace DestroyTheMountain.Player
             if (Action(new Rect(x,y+405,324,48),sale,InReach && Bag.Load>0,Gold,true) && InReach) Sell();
         }
 
-        private void DrawBoots(float x,float y)
+        private void DrawSharedUpgrade(Upgrade item,float x,float y)
         {
-            int level=Bag.Level(Upgrade.Boots), price=Bag.NextCost(Upgrade.Boots,Rules);
+            bool trade=item==Upgrade.CrystalTrade;
+            int level=Bag.Level(item), price=Bag.NextCost(item,Rules);
             bool ready=InReach && !Guest && price>0 && Bag.Coins>=price;
-            var area=new Rect(x,y,600,70);
-            Fill(area,area.Contains(Event.current.mousePosition) ? Ice : Rule,15);
-            Fill(new Rect(x+2,y+2,596,66),Card,14);
-            if (boots) GUI.DrawTextureWithTexCoords(new Rect(x+10,y+3,64,64),boots,new Rect(0,0,1,1));
-            Text(new Rect(x+86,y+7,310,26),$"Ботинки   ·   {level} / {MiningState.BootsLimit}",Color.white,18,TextAnchor.MiddleLeft,true);
-            int bonus=level*MiningState.StepPercent;
-            string next=price>0 ? $"  →  +{bonus+MiningState.StepPercent}%" : "";
-            Text(new Rect(x+86,y+34,310,24),$"Ходьба и бег   +{bonus}%{next}",Ice,15);
-            var button=new Rect(x+420,y+12,168,46);
-            Fill(button,ready ? Ice : Rule,10);
-            if (price==0) Text(button,"Улучшено",Muted,15,TextAnchor.MiddleCenter,true);
-            else Money(button,$"[4]   {price:N0}",ready ? Panel : Muted,16);
+            var accent=trade ? Gold : Ice;
+            var area=new Rect(x,y,294,70);
+            Fill(area,area.Contains(Event.current.mousePosition) ? accent : Rule,15);
+            Fill(new Rect(x+2,y+2,290,66),Card,14);
+            if (trade) Icon((int)Mineral.Crystal,x+31,y+35,52);
+            else if (boots) GUI.DrawTextureWithTexCoords(new Rect(x+5,y+9,52,52),boots,new Rect(0,0,1,1));
+            string title=trade ? "Цена кристаллов" : "Ходьба и бег";
+            Text(new Rect(x+60,y+6,227,26),$"{title}   {level}/{MiningState.Limit(item)}",Color.white,16,TextAnchor.MiddleLeft,true);
+            int step=trade ? MiningState.TradePercent : MiningState.StepPercent;
+            string next=price>0 ? $" → +{(level+1)*step}%" : "";
+            Text(new Rect(x+60,y+32,114,29),$"+{level*step}%{next}",accent,14);
+            var button=new Rect(x+173,y+32,112,29);
+            Fill(button,ready ? accent : Rule,8);
+            if (price==0) Text(button,"Улучшено",Muted,13,TextAnchor.MiddleCenter,true);
+            else Money(button,$"[{(int)item+1}] {price:N0}",ready ? Panel : Muted,13);
             if (GUI.Button(area,GUIContent.none,GUIStyle.none))
             {
-                if (InReach) Buy(Upgrade.Boots);
+                if (InReach) Buy(item);
                 else Notify("Улучшения доступны на станции");
             }
         }
@@ -680,7 +689,7 @@ namespace DestroyTheMountain.Player
             Fill(area, fresh || hover ? accent : Rule,16);
             Fill(new Rect(x+2,y+2,188,321),Card,15);
             Dial(new Rect(x+43,y+6,106,106));
-            int limit=item==Upgrade.Pack ? MiningState.PackLimit : MiningState.AxisLimit;
+            int limit=MiningState.Limit(item);
             int tier = Mathf.Clamp(((max || fresh ? level : level+1)*3+limit-1)/limit,1,3);
             float pulse = fresh ? Mathf.Sin(Mathf.Clamp01(age/.5f)*Mathf.PI)*8 : 0;
             Art(tools,UpgradeRows,i*3+tier-1,x+96,y+59,95+pulse+(hover ? 4 : 0));

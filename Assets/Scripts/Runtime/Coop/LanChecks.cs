@@ -68,15 +68,18 @@ namespace DestroyTheMountain.Coop
                         if (guest.World.Inventory.Coins!=host.World.Inventory.Coins || guest.Journal.Count!=1)
                             throw new Exception("LAN economy or guest journal mismatch.");
                         host.World.Balance.bootsCosts[0]=1;
-                        if (!host.World.Inventory.Buy(Upgrade.Boots,host.World.Balance))
-                            throw new Exception("Host failed to buy boots.");
+                        host.World.Balance.crystalTradeCosts[0]=1;
+                        if (!host.World.Inventory.Buy(Upgrade.CrystalTrade,host.World.Balance) ||
+                            !host.World.Inventory.Buy(Upgrade.Boots,host.World.Balance))
+                            throw new Exception("Host failed to buy shared upgrades.");
                         stage++;
                     }
                     else if (stage==3 && guest.World.Inventory.Level(Upgrade.Boots)==1)
                     {
-                        if (guest.World.Inventory.MovementFactor!=host.World.Inventory.MovementFactor ||
+                        if (guest.World.Inventory.SalePrice(Mineral.Crystal,guest.World.Balance)!=132 ||
+                            guest.World.Inventory.MovementFactor!=host.World.Inventory.MovementFactor ||
                             guest.World.Inventory.Coins!=host.World.Inventory.Coins)
-                            throw new Exception("Shared boots did not synchronize.");
+                            throw new Exception("Shared upgrades did not synchronize.");
                         guest.Leave();
                         if (guest.World.Inventory!=local || guest.World.RemovedSamples!=original)
                             throw new Exception("Guest world was not restored.");

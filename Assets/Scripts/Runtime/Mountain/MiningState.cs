@@ -6,7 +6,7 @@ namespace DestroyTheMountain.Mountain
 {
     // Keep these positions stable. They define the order of the save records.
     public enum Mineral { Soil, Stone, Coal, Iron, Gold, Diamond, Crystal }
-    public enum Upgrade { Head, Speed, Pack, Boots }
+    public enum Upgrade { Head, Speed, Pack, Boots, CrystalTrade }
 
     [Serializable]
     public sealed class MiningBalance
@@ -19,6 +19,7 @@ namespace DestroyTheMountain.Mountain
         public int[] speedCosts = { 260, 730, 1550, 3100, 5900 };
         public int[] packCosts = { 420, 2300, 14800 };
         public int[] bootsCosts = { 600, 2400, 9600, 38000, 150000 };
+        public int[] crystalTradeCosts = { 1200, 5500, 24000, 95000, 380000 };
         public int crawlerCost = 1800000;
         public int skiffCost = 4200000;
         public int[] liftCosts = { 6000000, 12000000, 19000000 };
@@ -41,7 +42,7 @@ namespace DestroyTheMountain.Mountain
         internal int[] Costs(Upgrade item) => item switch
         {
             Upgrade.Head => headCosts, Upgrade.Speed => speedCosts, Upgrade.Pack => packCosts,
-            Upgrade.Boots => bootsCosts,
+            Upgrade.Boots => bootsCosts, Upgrade.CrystalTrade => crystalTradeCosts,
             _ => throw new ArgumentOutOfRangeException(nameof(item))
         };
     }
@@ -56,7 +57,11 @@ namespace DestroyTheMountain.Mountain
         public const int ToolCount = 6;
         public const int Gate = 5;
         public const int AxisLimit = 5;
-        internal const int SaveBytes = VehicleBytes + 1;
+        internal const int BootsBytes = VehicleBytes + 1;
+        internal const int SaveBytes = BootsBytes + 1;
+        public const int TradeLimit = 5;
+        public const int TradePercent = 20;
+        private int crystalTrade;
         public const int BootsLimit = 5;
         public const int StepPercent = 10;
         private int boots;
@@ -143,8 +148,23 @@ namespace DestroyTheMountain.Mountain
         public int Load { get; private set; }
         public int Revision { get; private set; }
         public int Amount(Mineral kind) => cargo[(int)kind];
-        public int Level(Upgrade item) => item==Upgrade.Boots ? boots : item==Upgrade.Pack ? pack :
-            item==Upgrade.Head ? heads[SelectedSlot] : rates[SelectedSlot];
+        public int Level(Upgrade item) => item switch
+        {
+            Upgrade.Boots => boots,
+            Upgrade.CrystalTrade => crystalTrade,
+            Upgrade.Pack => pack,
+            Upgrade.Head => heads[SelectedSlot],
+            Upgrade.Speed => rates[SelectedSlot],
+            _ => throw new ArgumentOutOfRangeException(nameof(item))
+        };
+
+        public static int Limit(Upgrade item) => item switch
+        {
+            Upgrade.Boots => BootsLimit,
+            Upgrade.CrystalTrade => TradeLimit,
+            Upgrade.Pack => PackLimit,
+            _ => AxisLimit
+        };
         public bool AutoSell => pack == PackLimit;
         public int Capacity(MiningBalance rules) => Mathf.Clamp(rules.initialCapacity, 100, 1000000) << Level(Upgrade.Pack);
         internal float RadiusFor(int slot) => 1f + .076f * heads[slot];
@@ -186,10 +206,17 @@ namespace DestroyTheMountain.Mountain
 
         public long Value(MiningBalance rules) => PriceOf(cargo,rules);
 
-        private static long PriceOf(int[] items, MiningBalance rules)
+        public int SalePrice(Mineral kind, MiningBalance rules)
+        {
+            int price=rules.Price(kind);
+            if (kind!=Mineral.Crystal) return price;
+            return price + (price * crystalTrade * TradePercent + 50) / 100;
+        }
+
+        private long PriceOf(int[] items, MiningBalance rules)
         {
             long sum = 0;
-            for (int i = 0; i < Kinds; i++) sum += (long)items[i] * rules.Price((Mineral)i);
+            for (int i = 0; i < Kinds; i++) sum += (long)items[i] * SalePrice((Mineral)i,rules);
             return sum;
         }
 
@@ -213,8 +240,8 @@ namespace DestroyTheMountain.Mountain
         {
             int level = Level(item);
             int[] costs = rules.Costs(item);
-            if (level >= (item==Upgrade.Pack ? PackLimit : item==Upgrade.Boots ? BootsLimit : AxisLimit) || costs == null || level >= costs.Length) return 0;
-            int scale=item==Upgrade.Pack || item==Upgrade.Boots ? 1 : Math.Max(1,rules.upgradeScale[SelectedSlot]);
+            if (level >= Limit(item) || costs == null || level >= costs.Length) return 0;
+            int scale=item==Upgrade.Head || item==Upgrade.Speed ? Math.Max(1,rules.upgradeScale[SelectedSlot]) : 1;
             return (int)Math.Min(int.MaxValue,(long)Math.Max(1,costs[level])*scale);
         }
 
@@ -223,7 +250,8 @@ namespace DestroyTheMountain.Mountain
             int cost = NextCost(item, rules);
             if (cost == 0 || Coins < cost) return false;
             Coins -= cost;
-            if (item==Upgrade.Boots) boots++;
+            if (item==Upgrade.CrystalTrade) crystalTrade++;
+            else if (item==Upgrade.Boots) boots++;
             else if (item==Upgrade.Pack) pack++;
             else if (item==Upgrade.Head) heads[SelectedSlot]++;
             else rates[SelectedSlot]++;
@@ -254,6 +282,7 @@ namespace DestroyTheMountain.Mountain
             writer.Write(SkiffReady);
             writer.Write((byte)LiftLevel);
             writer.Write((byte)boots);
+            writer.Write((byte)crystalTrade);
         }
 
         internal static MiningState Read(BinaryReader reader, int bytes)
@@ -318,10 +347,15 @@ namespace DestroyTheMountain.Mountain
                 }
                 state.CrawlerReady=state.OwnedTools==3 && state.AutoSell;
             }
-            if (bytes==SaveBytes)
+            if (bytes>=BootsBytes)
             {
                 state.boots=reader.ReadByte();
                 if (state.boots>BootsLimit) throw new InvalidDataException("Invalid boots level.");
+            }
+            if (bytes==SaveBytes)
+            {
+                state.crystalTrade=reader.ReadByte();
+                if (state.crystalTrade>TradeLimit) throw new InvalidDataException("Invalid crystal trade level.");
             }
             return state;
         }

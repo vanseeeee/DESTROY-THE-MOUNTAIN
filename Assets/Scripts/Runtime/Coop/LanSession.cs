@@ -9,7 +9,7 @@ namespace DestroyTheMountain.Coop
     // One trusted LAN guest. Only the host awards resources and appends commands.
     internal sealed class LanSession : IDisposable
     {
-        private const int Version=0x44544d02;
+        private const int Version=0x44544d03;
         private enum Kind : byte { Hello, World, Pose, Request, Dig, Inventory, Sell, Full }
         private readonly LanWire wire=new LanWire();
         private readonly MountainSave save;
