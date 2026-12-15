@@ -14,7 +14,15 @@ namespace DestroyTheMountain.Coop
         {
             if (!Application.isPlaying) throw new InvalidOperationException("Enter Play Mode first.");
             var host=Create(960);
-            host.World.StartCoroutine(Verify(host));
+            host.World.StartCoroutine(Verify(host,2));
+        }
+
+        [MenuItem("Tools/Destroy the Mountain/Test four miners (Play Mode)")]
+        private static void Four()
+        {
+            if (!Application.isPlaying) throw new InvalidOperationException("Enter Play Mode first.");
+            var host=Create(960);
+            host.World.StartCoroutine(Verify(host,4));
         }
 
         private static MountainSave Create(float x)
@@ -29,9 +37,12 @@ namespace DestroyTheMountain.Coop
             return save;
         }
 
-        private static IEnumerator Verify(MountainSave host)
+        private static IEnumerator Verify(MountainSave host,int size)
         {
             MountainSave guest=null;
+            var extra=new MountainSave[size-2];
+            var peers=new LanSession[size-2];
+            int echoes=0,voices=0;
             try
             {
                 guest=Create(-960);
@@ -44,13 +55,16 @@ namespace DestroyTheMountain.Coop
                 using var client=new LanSession(guest,center);
                 server.Listen(789123,true);
                 client.Join("127.0.0.1",789123);
+                server.Voice=(speaker,data)=>{ if (speaker==client.LocalId && data[0]==42) voices++; };
+                client.Voice=(_,data)=>echoes++;
                 int stage=0;
                 for (int i=0;i<300;i++)
                 {
                     float now=Time.unscaledTime;
                     server.Tick(now,center,0,0,0);
                     client.Tick(now,center,0,0,0);
-                    if (stage==0 && server.Visible && client.Visible)
+                    foreach (var other in peers) other?.Tick(now,center,0,0,0);
+                    if (stage==0 && server.Players[1].Visible && client.Players[0].Visible)
                     {
                         if (guest.World.RemovedSamples!=host.World.RemovedSamples)
                             throw new Exception("Invalid snapshot.");
@@ -80,10 +94,36 @@ namespace DestroyTheMountain.Coop
                             guest.World.Inventory.MovementFactor!=host.World.Inventory.MovementFactor ||
                             guest.World.Inventory.Coins!=host.World.Inventory.Coins)
                             throw new Exception("Shared upgrades did not synchronize.");
+                        // Late arrivals must receive both prior strikes and the upgraded inventory.
+                        for (int j=0;j<extra.Length;j++)
+                        {
+                            extra[j]=Create(-2200-1200*j);
+                            peers[j]=new LanSession(extra[j],center);
+                            peers[j].Voice=(speaker,data)=>{ if (speaker==client.LocalId && data[0]==42) voices++; };
+                            peers[j].Join("127.0.0.1",789123);
+                        }
+                        stage++;
+                    }
+                    else if (stage==4 && client.Count==size && server.Count==size &&
+                        Array.TrueForAll(peers,p=>p.Count==size))
+                    {
+                        foreach (var late in extra)
+                            if (late.World.RemovedSamples!=host.World.RemovedSamples ||
+                                late.World.Inventory.Coins!=host.World.Inventory.Coins ||
+                                late.World.Inventory.Level(Upgrade.Boots)!=1)
+                                throw new Exception("Late snapshot mismatch.");
+                        var packet=new byte[LanSession.VoiceSamples];
+                        packet[0]=42;
+                        client.Speak(packet);
+                        stage++;
+                    }
+                    else if (stage==5 && voices==size-1)
+                    {
+                        if (echoes!=0) throw new Exception("Local voice loopback.");
                         guest.Leave();
                         if (guest.World.Inventory!=local || guest.World.RemovedSamples!=original)
                             throw new Exception("Guest world was not restored.");
-                        Debug.Log("LAN pair OK. Snapshot, poses, mining, sale, boots and guest recovery.");
+                        Debug.Log($"LAN {size} OK. Snapshot, poses, mining, sale, upgrades, voice routing and guest recovery.");
                         yield break;
                     }
                     yield return null;
@@ -92,6 +132,8 @@ namespace DestroyTheMountain.Coop
             }
             finally
             {
+                foreach (var other in peers) other?.Dispose();
+                foreach (var late in extra) if (late) UnityEngine.Object.Destroy(late.gameObject);
                 if (guest) UnityEngine.Object.Destroy(guest.gameObject);
                 UnityEngine.Object.Destroy(host.gameObject);
             }

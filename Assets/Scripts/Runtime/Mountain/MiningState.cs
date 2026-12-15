@@ -148,6 +148,7 @@ namespace DestroyTheMountain.Mountain
         public int Load { get; private set; }
         public int Revision { get; private set; }
         public int Amount(Mineral kind) => cargo[(int)kind];
+        internal int PickLevel => heads[0];
         public int Level(Upgrade item) => item switch
         {
             Upgrade.Boots => boots,

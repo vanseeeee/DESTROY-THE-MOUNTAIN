@@ -8,19 +8,25 @@ using System.Threading.Tasks;
 namespace DestroyTheMountain.Coop
 {
     // One peer, ordered reliable frames. Poll from the game loop, never wait on I/O.
-    internal sealed class LanWire : IDisposable
+    internal interface IPeer : IDisposable
+    {
+        void Send(ReadOnlySpan<byte> payload);
+        void Tick(Action<byte[]> consume);
+    }
+
+    internal sealed class LanWire : IPeer
     {
         internal const int Port = 47776;
-        private const int MaxFrame = 10001024;
+        internal const int MaxFrame = 10001024;
         private readonly Queue<byte[]> outbound = new Queue<byte[]>();
         private readonly byte[] header = new byte[4];
         private byte[] body;
         private int received, sent, queued;
-        private TcpListener listener;
+        private bool accepted;
         private TcpClient peer;
         private Task connecting;
         internal bool Connected { get; private set; }
-        internal bool Hosting => listener != null;
+
 
         internal static bool Local(IPAddress address)
         {
@@ -29,10 +35,10 @@ namespace DestroyTheMountain.Coop
                 (b[0]==172 && b[1]>=16 && b[1]<=31));
         }
 
-        internal void Listen(bool loopback=false)
+        internal LanWire(TcpClient client=null)
         {
-            listener=new TcpListener(loopback ? IPAddress.Loopback : IPAddress.Any,Port);
-            listener.Start(1);
+            peer=client;
+            accepted=client!=null;
         }
 
         internal void Join(string ip)
@@ -43,7 +49,7 @@ namespace DestroyTheMountain.Coop
             connecting=peer.ConnectAsync(address,Port);
         }
 
-        internal void Send(ReadOnlySpan<byte> payload)
+        public void Send(ReadOnlySpan<byte> payload)
         {
             if (payload.Length==0 || payload.Length>MaxFrame || queued+payload.Length>MaxFrame+262144 ||
                 outbound.Count>=512) throw new IOException("переполнена очередь сети");
@@ -54,23 +60,11 @@ namespace DestroyTheMountain.Coop
             queued+=packet.Length;
         }
 
-        internal void Tick(Action<byte[]> consume)
+        public void Tick(Action<byte[]> consume)
         {
             if (!Connected)
             {
-                if (Hosting)
-                {
-                    if (!listener.Pending()) return;
-                    peer=listener.AcceptTcpClient();
-                    if (!Local(((IPEndPoint)peer.Client.RemoteEndPoint).Address))
-                    {
-                        peer.Close();
-                        peer=null;
-                        return;
-                    }
-
-                }
-                else
+                if (!accepted)
                 {
                     if (!connecting.IsCompleted) return;
                     connecting.GetAwaiter().GetResult();
@@ -79,9 +73,6 @@ namespace DestroyTheMountain.Coop
                 peer.Client.Blocking=false;
                 Connected=true;
             }
-            // Keep the host socket bound across retries. A third player cannot
-            // queue up and get into the next session after the current peer leaves.
-            if (Hosting && listener.Pending()) listener.AcceptTcpClient().Close();
             var socket=peer.Client;
             for (int n=0;n<64 && outbound.Count>0 && socket.Poll(0,SelectMode.SelectWrite);n++)
             {
@@ -105,7 +96,7 @@ namespace DestroyTheMountain.Coop
                 if (body==null)
                 {
                     int length=BitConverter.ToInt32(header,0);
-                    if (length<=0 || length>(Hosting ? 128 : MaxFrame))
+                    if (length<=0 || length>(accepted ? 512 : MaxFrame))
                         throw new InvalidDataException("неверная длина пакета");
                     body=new byte[length];
                 }
@@ -122,21 +113,6 @@ namespace DestroyTheMountain.Coop
             if (size<=0 || status!=SocketError.Success) throw new IOException("соединение закрыто");
         }
 
-        internal void DropPeer()
-        {
-            peer?.Close();
-            peer=null;
-            Connected=false;
-            outbound.Clear();
-            body=null;
-            sent=received=queued=0;
-        }
-
-        public void Dispose()
-        {
-            peer?.Close();
-            listener?.Stop();
-            Connected=false;
-        }
+        public void Dispose() => peer?.Close();
     }
 }

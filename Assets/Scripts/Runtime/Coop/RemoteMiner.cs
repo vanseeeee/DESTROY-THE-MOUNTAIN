@@ -11,7 +11,13 @@ namespace DestroyTheMountain.Coop
         private readonly Transform head, left, right, bootL, bootR;
         private readonly Transform[] tools=new Transform[6];
         private float phase, stride, swing;
-        private int equipped=-1;
+        private int equipped=-1, pickLevel=-1;
+        private VoiceSpeaker speaker;
+        internal void Hear(byte[] packet)
+        {
+            speaker ??= new VoiceSpeaker(head.gameObject);
+            speaker.Push(packet);
+        }
         private bool placed;
 
         internal RemoteMiner()
@@ -36,7 +42,7 @@ namespace DestroyTheMountain.Coop
 
         internal void Strike() => swing=1;
 
-        internal void Draw(LanSession link,Vector3 localEye)
+        internal void Draw(MinerPose link,Vector3 localEye,int level)
         {
             var body=root.transform;
             float dt=Time.unscaledDeltaTime;
@@ -53,6 +59,13 @@ namespace DestroyTheMountain.Coop
             body.rotation=Quaternion.Slerp(body.rotation,Quaternion.Euler(0,link.Yaw,0),t);
             head.localRotation=Quaternion.Slerp(head.localRotation,
                 Quaternion.Euler(Mathf.Clamp(Mathf.DeltaAngle(0,link.Pitch),-52,52),0,0),t);
+            if (link.Slot==0 && tools[0] && pickLevel!=level)
+            {
+                var filter=tools[0].GetComponent<MeshFilter>();
+                Object.Destroy(filter.sharedMesh);
+                filter.sharedMesh=shape.Build(HandTool.Pick,false,level,false);
+                pickLevel=level;
+            }
             if (equipped!=link.Slot)
             {
                 if (equipped>=0) tools[equipped].gameObject.SetActive(false);
@@ -60,7 +73,8 @@ namespace DestroyTheMountain.Coop
                 if (!tools[equipped])
                 {
                     var id=(HandTool)equipped;
-                    var grip=Attach(right,shape.Build(id,handheldView:false),new Vector3(0,-.415f,.21f));
+                    if (equipped==0) pickLevel=level;
+                    var grip=Attach(right,shape.Build(id,level:level,handheldView:false),new Vector3(0,-.415f,.21f));
                     if (equipped>0) Attach(grip,shape.Build(id,true,handheldView:false),new Vector3(0,.065f,.355f));
                     grip.localRotation=equipped==0 ? Quaternion.Euler(22,35,0) : Quaternion.Euler(33,0,0);
                     tools[equipped]=grip;
@@ -79,6 +93,7 @@ namespace DestroyTheMountain.Coop
 
         internal void Destroy()
         {
+            speaker?.Destroy();
             foreach (var part in root.GetComponentsInChildren<MeshFilter>(true))
                 Object.Destroy(part.sharedMesh);
             Object.Destroy(paint);

@@ -73,6 +73,7 @@ namespace DestroyTheMountain.Player
         internal int ActiveBores { get; set; }
         internal float Charge { get; set; } = 1;
         private static readonly string[] Modules = { "1   Бур", "2   Лазер", "3   Аннигилятор" };
+        internal bool Transmitting { get; set; }
         internal Coop.LanSession Session { get; set; }
         internal bool Guest => Session!=null && !Session.Hosting;
         internal Vector3 Station => counter.position;
@@ -531,7 +532,7 @@ namespace DestroyTheMountain.Player
             if (Session!=null)
             {
                 Plate(new Rect(22,row,248,35),ribbon);
-                Text(new Rect(22,row,248,35),Session.Ready ? "LAN   ·   2 / 2   ·   общий рюкзак" :
+                Text(new Rect(22,row,248,35),Session.Ready ? (Transmitting ? "●   Микрофон включён" : $"№{Session.LocalId+1}   ·   {Session.Count} / 4   ·   T  голос") :
                     "LAN   ·   ждём напарника",Ice,14,TextAnchor.MiddleCenter,true);
             }
             if (!InReach) DrawBeacon(w,h,scale);

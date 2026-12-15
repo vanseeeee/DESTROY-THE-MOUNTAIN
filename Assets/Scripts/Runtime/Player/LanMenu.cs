@@ -4,13 +4,36 @@ using System.Net;
 using System.Net.Sockets;
 using DestroyTheMountain.Coop;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace DestroyTheMountain.Player
 {
     public sealed partial class TrailMenu
     {
         private LanSession link;
-        private RemoteMiner partner;
+        private readonly RemoteMiner[] partners=new RemoteMiner[LanSession.Limit];
+        private readonly bool[] muted=new bool[LanSession.Limit];
+        private readonly ProximityVoice mic=new ProximityVoice();
+#if DTM_STEAM && UNITY_STANDALONE_WIN
+        private readonly SteamBridge steam=new SteamBridge();
+        private bool announced;
+#endif
+
+        private void ClearPartners()
+        {
+            mic.Stop();
+            for (int i=0;i<partners.Length;i++)
+            {
+                partners[i]?.Destroy();
+                partners[i]=null;
+                muted[i]=false;
+            }
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused) mic.Stop();
+        }
         private bool lobby, previousBackground;
         private string address="127.0.0.1", code="", status="", hostAddress;
         private Vector3 spawn;
@@ -29,11 +52,11 @@ namespace DestroyTheMountain.Player
             return "127.0.0.1";
         }
 
-        private void StartLink(bool host)
+        private void StartLink(bool host,bool viaSteam=false)
         {
             if (link!=null) return;
             if (host && save.ReadOnly) { status="мир открыт только для чтения"; return; }
-            if (!host && (code.Length!=6 || !int.TryParse(code,out _)))
+            if (!host && !viaSteam && (code.Length!=6 || !int.TryParse(code,out _)))
             { status="введи шестизначный код"; return; }
             try
             {
@@ -45,7 +68,9 @@ namespace DestroyTheMountain.Player
                     if (Vector3.Distance(point,view.transform.position)<36)
                         GetComponent<PrototypePickaxe>().CrawlerImpact(point,Vector3.up,0);
                 };
-                link.PartnerSwing=()=>partner?.Strike();
+                link.Swing=id=>partners[id]?.Strike();
+                link.Voice=(id,data)=>{ if (!muted[id] && !open) partners[id]?.Hear(data); };
+                link.Notice=message=>{ status=message; panel.Notify(message); };
                 link.Full=()=>panel.Notify("Рюкзак полон · продайте добычу");
                 if (host)
                 {
@@ -54,6 +79,9 @@ namespace DestroyTheMountain.Player
                     link.Listen(hostPin);
                     panel.Session=link;
                 }
+#if DTM_STEAM && UNITY_STANDALONE_WIN
+                else if (viaSteam) link.Join(steam.Connect(),steam.Code);
+#endif
                 else link.Join(address,int.Parse(code));
                 status="";
             }
@@ -66,8 +94,8 @@ namespace DestroyTheMountain.Player
             link?.Dispose();
             link=null;
             panel.Session=null;
-            partner?.Destroy();
-            partner=null;
+            panel.Transmitting=false;
+            ClearPartners();
             if (save.Visiting)
             {
                 save.Leave();
@@ -83,6 +111,16 @@ namespace DestroyTheMountain.Player
 
         private void UpdateLink()
         {
+#if DTM_STEAM && UNITY_STANDALONE_WIN
+            steam.Tick(link);
+            if (steam.Invited && link==null && !announced)
+            {
+                announced=true;
+                if (open && !settings) lobby=true;
+                else panel.Notify("Приглашение Steam · Esc → Кооператив");
+            }
+            if (!steam.Invited) announced=false;
+#endif
             if (link==null) return;
             bool waiting=!link.Ready;
             try
@@ -93,15 +131,7 @@ namespace DestroyTheMountain.Player
             catch (Exception error) when (error is IOException || error is InvalidDataException ||
                 error is SocketException || error is ArgumentException || error is OverflowException)
             {
-                if (link.Hosting)
-                {
-                    partner?.Destroy();
-                    partner=null;
-                    link.WaitForGuest();
-                    status=waiting ? "проверьте код подключения" : "напарник вышел · мир открыт";
-                    panel.Notify(status);
-                }
-                else StopLink(waiting ? "проверь адрес и код хоста" : "связь прервана · твой мир восстановлен");
+                StopLink(waiting ? "проверь адрес, версию и код" : "связь прервана · твой мир восстановлен");
                 return;
             }
             if (waiting && link.Ready)
@@ -112,7 +142,7 @@ namespace DestroyTheMountain.Player
                 {
                     var walker=GetComponent<CharacterController>();
                     walker.enabled=false;
-                    transform.position=spawn+Vector3.right*1.6f;
+                    transform.position=spawn+Vector3.right*(link.LocalId==2 ? -1.6f : link.LocalId==3 ? 3.2f : 1.6f);
                     walker.enabled=true;
                 }
                 if (!playing || (!link.Hosting && lobby))
@@ -122,35 +152,74 @@ namespace DestroyTheMountain.Player
                 }
                 panel.Notify("Напарник подключён");
             }
-            if (link.Visible)
+            var keys=Keyboard.current;
+            for (int i=0;i<partners.Length;i++)
             {
-                partner ??= new RemoteMiner();
-                partner.Draw(link,view.transform.position);
+                var pose=link.Players[i];
+                if (!pose.Visible)
+                {
+                    partners[i]?.Destroy();
+                    partners[i]=null;
+                    muted[i]=false;
+                    continue;
+                }
+                partners[i] ??= new RemoteMiner();
+                partners[i].Draw(pose,view.transform.position,save.World.Inventory.PickLevel);
+                if (!open && keys!=null && keys[(Key)((int)Key.F1+i)].wasPressedThisFrame)
+                {
+                    muted[i]=!muted[i];
+                    panel.Notify($"Игрок {i+1} · голос "+(muted[i] ? "выключен" : "включён"));
+                }
             }
+            try
+            {
+                mic.Capture(link,link.Ready && playing && !open && !panel.BlocksInput &&
+                    Application.isFocused && keys?.tKey.isPressed==true);
+            }
+            catch (Exception)
+            {
+                mic.Fail();
+                panel.Notify("Проверь микрофон и доступ к нему");
+            }
+            panel.Transmitting=mic.Transmitting;
         }
 
         private void DrawLobby(float x,float y)
         {
             Text(new Rect(x,y,460,62),"Кооператив",42,Color.white,true);
-            Text(new Rect(x,y+66,450,28),"ЛОКАЛЬНАЯ СЕТЬ    /    2 ИГРОКА",15,Ice,true);
+            Text(new Rect(x,y+66,450,28),"ДО 4 ИГРОКОВ   ·   T  ГОВОРИТЬ   ·   F1–F4  ЗВУК",15,Ice,true);
             if (link!=null)
             {
-                Text(new Rect(x,y+123,460,38),link.Ready ? "Вместе в карьере" :
+                Text(new Rect(x,y+123,460,38),link.Ready ? $"В карьере   {link.Count} / 4   ·   ты №{link.LocalId+1}" :
                     link.Hosting ? "Ждём напарника…" : "Подключение…",23,Color.white,true);
                 if (link.Hosting)
                 {
                     Text(new Rect(x,y+177,430,37),"IP    "+hostAddress,21,Ice,true);
                     Text(new Rect(x,y+223,430,40),"Код    "+hostPin,27,Gold,true);
                 }
-                if (link.Hosting && !link.Ready && Button(x,y+317,"Начать и ждать",true))
-                { panel.Session=link; lobby=false; resume=true; }
+#if DTM_STEAM && UNITY_STANDALONE_WIN
+                if (link.Hosting && steam.Available && link.Count<LanSession.Limit &&
+                    Button(x,y+317,"Позвать друга",true,"STEAM")) steam.Invite(hostPin);
+
+#endif
+                if (link.Hosting && !playing && Button(x,y+468,"Начать и ждать")) { lobby=false; resume=true; }
                 if (Button(x,y+388,link.Ready ? "Завершить сеанс" : "Отменить"))
                     StopLink("сеанс закрыт");
             }
             else if (!panel.Driving && !panel.Flying && panel.ActiveBores==0)
             {
-                if (Button(x,y+110,"Открыть мир",true,"ХОСТ")) StartLink(true);
-                Text(new Rect(x,y+174,440,29),"Откроется твоё текущее сохранение",15,Soft);
+#if DTM_STEAM && UNITY_STANDALONE_WIN
+                if (steam.Invited)
+                {
+                    if (Button(x,y+110,"Принять приглашение",true,"STEAM")) StartLink(false,true);
+                    if (GUI.Button(new Rect(x,y+173,356,32),"Отклонить")) steam.Decline();
+                }
+                else
+#endif
+                {
+                    if (Button(x,y+110,"Открыть мир",true,"ХОСТ")) StartLink(true);
+                    Text(new Rect(x,y+174,440,29),"Откроется твоё текущее сохранение",15,Soft);
+                }
                 Text(new Rect(x,y+222,226,28),"IPv4 хоста",16,Ice,true);
                 Text(new Rect(x+233,y+222,125,28),"Код",16,Ice,true);
                 if (entry==null) entry=new GUIStyle(GUI.skin.textField)

@@ -27,6 +27,10 @@ namespace DestroyTheMountain.Player
 
         private void Start()
         {
+#if DTM_STEAM && UNITY_STANDALONE_WIN
+            try { steam.Start(); }
+            catch (System.Exception e) { Debug.LogWarning("Steam unavailable: "+e.Message); steam.Dispose(); }
+#endif
             spawn=transform.position;
             view=GetComponentInChildren<Camera>();
             motor=GetComponent<PrototypeFirstPersonController>();
@@ -243,7 +247,7 @@ namespace DestroyTheMountain.Player
                 Text(new Rect(x-4,y+113,460,99),"ГОРУ",84,Gold,true);
                 Text(new Rect(x,y+212,445,32),playing ? "Пауза" : save.MenuStatus,16,Color.white,true);
                 if (Button(x,y+265,playing || save.HasWorld ? "Продолжить" : "Играть",true,"ENTER")) resume=true;
-                if (Button(x,y+334,"Кооператив",false,link==null ? "LAN" : link.Ready ? "2 / 2" : "1 / 2"))
+                if (Button(x,y+334,"Кооператив",false,link==null ? "LAN" : $"{link.Count} / 4"))
                     lobby=true;
                 if (Button(x,y+403,"Настройки")) settings=true;
                 if (Button(x,y+472,"Выйти из игры"))
@@ -261,6 +265,7 @@ namespace DestroyTheMountain.Player
 
         private void OnDisable()
         {
+            mic.Stop();
             if (settings) Store();
             if (open && playing)
             {
@@ -269,6 +274,15 @@ namespace DestroyTheMountain.Player
             }
         }
 
-        private void OnDestroy() { if (link!=null) Application.runInBackground=previousBackground; link?.Dispose(); partner?.Destroy(); if (shade) Destroy(shade); }
+        private void OnDestroy()
+        {
+            if (link!=null) Application.runInBackground=previousBackground;
+            link?.Dispose();
+            ClearPartners();
+#if DTM_STEAM && UNITY_STANDALONE_WIN
+            steam.Dispose();
+#endif
+            if (shade) Destroy(shade);
+        }
     }
 }
