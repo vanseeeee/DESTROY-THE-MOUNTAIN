@@ -13,6 +13,9 @@ namespace DestroyTheMountain.Coop
         private float phase, stride, swing;
         private int equipped=-1, pickLevel=-1;
         private VoiceSpeaker speaker;
+        private Transform platform;
+        internal void Mix(Vector3 listener,float volume,bool cave) =>
+            speaker?.Mix(listener,head.position,volume,cave);
         internal void Hear(byte[] packet)
         {
             speaker ??= new VoiceSpeaker(head.gameObject);
@@ -44,6 +47,8 @@ namespace DestroyTheMountain.Coop
 
         internal void Draw(MinerPose link,Vector3 localEye,int level)
         {
+            if (link.Flying && !platform) platform=Attach(root.transform,shape.Skiff(),Vector3.zero);
+            if (platform) platform.gameObject.SetActive(link.Flying);
             var body=root.transform;
             float dt=Time.unscaledDeltaTime;
             float t=1-Mathf.Exp(-19*dt);
@@ -81,6 +86,7 @@ namespace DestroyTheMountain.Coop
                 }
                 tools[equipped].gameObject.SetActive(true);
             }
+            tools[equipped].gameObject.SetActive(!link.Flying);
             stride=Mathf.Lerp(stride,Mathf.Clamp01(distance*3),t);
             phase+=dt*10*stride;
             float step=Mathf.Sin(phase)*stride*29;

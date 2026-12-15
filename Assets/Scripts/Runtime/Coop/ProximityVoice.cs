@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace DestroyTheMountain.Coop
 {
-    // Mono signed 8-bit PCM, 20 ms per frame. Capture only while PTT is held.
+    // Mono signed 8-bit PCM, 20 ms per frame. Capture only in focused gameplay, with PTT or explicit opt-in.
     internal sealed class ProximityVoice
     {
         internal const int Rate=16000;
@@ -12,30 +12,51 @@ namespace DestroyTheMountain.Coop
         private AudioClip mic;
         private int read;
         private bool failed;
-        internal bool Transmitting => mic && Microphone.IsRecording(null);
+        internal bool Automatic;
+        internal string Device;
+        internal float Threshold=.027f, Volume=1;
+        private int hangover;
+        private string current;
+        internal bool Transmitting { get; private set; }
 
-        internal void Capture(LanSession link,bool held)
+        internal bool Gate(float energy)
         {
-            if (!held) { Stop(); failed=false; return; }
+            if (!Automatic) return true;
+            if (energy>=Frame*Threshold*Threshold) hangover=13;
+            if (hangover==0) return false;
+            hangover--;
+            return true;
+        }
+
+        internal void Capture(LanSession link,bool active)
+        {
+            if (!active) { Stop(); failed=false; return; }
             if (failed) return;
             if (!mic)
             {
-                if (Microphone.devices.Length!=0) mic=Microphone.Start(null,true,1,Rate);
+                current=string.IsNullOrEmpty(Device) ? null : Device;
+                var devices=Microphone.devices;
+                if (devices.Length!=0 && (current==null || System.Array.IndexOf(devices,current)>=0))
+                    mic=Microphone.Start(current,true,1,Rate);
                 if (!mic || mic.channels!=1)
                     throw new System.InvalidOperationException("Микрофон недоступен");
                 read=0;
             }
-            int end=Microphone.GetPosition(null);
-            if (end<0) return;
+            int end=Microphone.GetPosition(current);
+            if (end<0) throw new System.InvalidOperationException("Микрофон отключён");
             int available=(end-read+mic.samples)%mic.samples;
             if (available>Frame*5) read=(end+mic.samples-Frame*2)%mic.samples;
             while ((end-read+mic.samples)%mic.samples>=Frame)
             {
                 if (!mic.GetData(samples,read)) break;
+                float energy=0;
+                for (int i=0;i<Frame;i++) energy+=samples[i]*samples[i];
+                read=(read+Frame)%mic.samples;
+                Transmitting=Gate(energy);
+                if (!Transmitting) continue;
                 for (int i=0;i<Frame;i++)
                     encoded[i]=(byte)(128+Mathf.RoundToInt(Mathf.Clamp(samples[i],-1,1)*127));
                 link.Speak(encoded);
-                read=(read+Frame)%mic.samples;
             }
         }
 
@@ -43,8 +64,10 @@ namespace DestroyTheMountain.Coop
 
         internal void Stop()
         {
+            Transmitting=false;
+            hangover=0;
             if (!mic) return;
-            Microphone.End(null);
+            Microphone.End(current);
             Object.Destroy(mic);
             mic=null;
         }
@@ -59,11 +82,34 @@ namespace DestroyTheMountain.Coop
         private bool buffering=true;
         private readonly AudioSource source;
         private readonly AudioClip clip;
+        private readonly AudioLowPassFilter low;
+        private readonly AudioEchoFilter echo;
+        private float nextProbe;
+
+        internal void Mix(Vector3 listener,Vector3 mouth,float volume,bool cave)
+        {
+            source.volume=volume;
+            if (Time.unscaledTime<nextProbe) return;
+            nextProbe=Time.unscaledTime+.15f;
+            bool blocked=Physics.Linecast(listener,mouth,out var hit) &&
+                hit.collider.GetComponentInParent<Mountain.DestructibleMountain>();
+            low.cutoffFrequency=blocked ? 1050 : 21000;
+            low.enabled=blocked;
+            echo.enabled=cave;
+        }
 
         internal VoiceSpeaker(GameObject head)
         {
             source=head.AddComponent<AudioSource>();
             source.playOnAwake=false;
+            low=head.AddComponent<AudioLowPassFilter>();
+            low.enabled=false;
+            echo=head.AddComponent<AudioEchoFilter>();
+            echo.delay=118;
+            echo.decayRatio=.28f;
+            echo.wetMix=.22f;
+            echo.dryMix=1;
+            echo.enabled=false;
             source.spatialBlend=1;
             source.dopplerLevel=0;
             source.minDistance=2;

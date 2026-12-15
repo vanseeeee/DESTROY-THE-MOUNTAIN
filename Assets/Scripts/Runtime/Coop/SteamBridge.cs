@@ -38,11 +38,7 @@ namespace DestroyTheMountain.Coop
 
         private void Parse(string command)
         {
-            if (string.IsNullOrEmpty(command)) return;
-            var parts=command.Split(' ');
-            int i=Array.IndexOf(parts,"+dtm_join");
-            if (i<0 || i+2>=parts.Length || !ulong.TryParse(parts[i+1],out var id) ||
-                !int.TryParse(parts[i+2],out int code) || code<100000 || code>999999 || !Friend(id)) return;
+            if (!SteamInvite.TryRead(command,out var id,out int code) || !Friend(id)) return;
             invitedBy=id;
             Code=code;
         }
@@ -50,7 +46,7 @@ namespace DestroyTheMountain.Coop
         internal void Decline() => invitedBy=0;
 
         internal void Invite(int pin) => SteamFriends.ActivateGameOverlayInviteDialogConnectString(
-            $"+dtm_join {SteamUser.GetSteamID().m_SteamID} {pin}");
+            SteamInvite.Format(SteamUser.GetSteamID().m_SteamID,pin));
 
         private void OnRequest(SteamNetworkingMessagesSessionRequest_t e)
         {

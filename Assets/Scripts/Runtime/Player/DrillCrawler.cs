@@ -70,7 +70,42 @@ namespace DestroyTheMountain.Player
 
         private void Update()
         {
-            if (panel.Session!=null) { panel.VehiclePrompt=null; return; }
+            var net=panel.Session;
+            if (net!=null && !panel.Driving)
+            {
+                Vector3 target=Bag.Parked ? Bag.ParkingPoint : home;
+                float angle=Bag.Parked ? Bag.ParkingYaw : 0;
+                float gap=Vector3.Distance(target,Body.position);
+                float turn=Mathf.DeltaAngle(Body.eulerAngles.y,angle);
+                if (gap>3 || net.Driver<0)
+                {
+                    if (gap>.02f || Mathf.Abs(turn)>.2f) Park(target,angle);
+                }
+                else if (Time.deltaTime>0 && net.Driver!=net.LocalId)
+                {
+                    float blend=1-Mathf.Exp(-22*Time.deltaTime);
+                    Vector3 delta=(target-Body.position)*blend;
+                    drive.enabled=false;
+                    Body.SetPositionAndRotation(Body.position+delta,Quaternion.Euler(0,Body.eulerAngles.y+turn*blend,0));
+                    drive.enabled=true;
+                    if (gear) gear.Step(delta/Time.deltaTime,turn*blend/Time.deltaTime,Time.deltaTime);
+                }
+                if (net.Driver>=0 && net.Driver!=net.LocalId)
+                {
+                    var remote=net.Players[net.Driver];
+                    if (industry) industry.SetHead(remote.Module);
+                    if (remote.Cutting) rotor.Rotate(0,0,-570*Time.deltaTime);
+                    if (hasSpindle)
+                    {
+                        extension=Mathf.MoveTowards(extension,remote.Cutting && remote.Module==0 ? Stroke : 0,5*Time.deltaTime);
+                        PositionHead();
+                    }
+                    panel.VehiclePrompt=Vector3.Distance(transform.position,target)<6 ?
+                        $"За рулём игрок №{net.Driver+1}" : null;
+                    return;
+                }
+            }
+            if (!panel.Driving && extension>0) Retract();
             if (!restored)
             {
                 restored = true;
@@ -85,14 +120,25 @@ namespace DestroyTheMountain.Player
                 return;
             }
 
-            if (panel.Flying) { panel.VehiclePrompt=null; return; }
+            bool granted=net!=null && net.SeatGranted;
+            if (granted) net.SeatGranted=false;
+            if (panel.Flying)
+            {
+                if (granted) net.Seat(false);
+                panel.VehiclePrompt=null;
+                return;
+            }
             float distance = Vector3.Distance(transform.position,Body.position);
             bool near = distance < 4.8f;
-            bool recall = distance > 6 && Vector3.Distance(transform.position,home) < 6;
+            bool recall = !panel.Guest && distance > 6 && Vector3.Distance(transform.position,home) < 6;
             panel.VehiclePrompt = near ? Bag.CrawlerReady ? "[ F ]   Сесть в буровую" :
                 "Купи буровую на станции · Техника" :
                 recall ? "[ G ]   Вернуть буровую в гараж" : null;
-            if (Cursor.lockState != CursorLockMode.Locked) return;
+            if (Cursor.lockState != CursorLockMode.Locked || !near)
+            {
+                if (granted) net.Seat(false);
+                if (!recall || Cursor.lockState!=CursorLockMode.Locked) return;
+            }
             if (recall && keys.gKey.wasPressedThisFrame)
             {
                 if (Vector3.Distance(transform.position,home) < 2.5f)
@@ -103,9 +149,19 @@ namespace DestroyTheMountain.Player
                 Park(home,0);
                 Bag.Park(home,0);
             }
-            if (!near || !Bag.CrawlerReady || !keys.fKey.wasPressedThisFrame) return;
+            if (!near || !Bag.CrawlerReady || (!granted && !keys.fKey.wasPressedThisFrame)) return;
             if (Physics.Linecast(view.transform.position,Body.position+Vector3.up*1.6f,out var obstruction)
-                && obstruction.collider != drive) return;
+                && obstruction.collider != drive)
+            {
+                if (granted) net.Seat(false);
+                return;
+            }
+            if (net!=null && !granted)
+            {
+                if (net.Driver>=0) return;
+                net.Seat(true);
+                if (!net.Hosting) return;
+            }
             eyes = view.transform.localPosition;
             look = view.transform.localRotation;
             motor.enabled = false;
@@ -232,6 +288,11 @@ namespace DestroyTheMountain.Player
             int level=Bag.MachineLevel(Machine.Cutter);
             nextCut = Time.time + .22f/MiningState.Rate(level);
             var center = hit.point + axis*1.5f;
+            if (panel.Guest)
+            {
+                panel.Session.Pulse(0,hit.point,axis);
+                return;
+            }
             if (mountain.Mine(new DigCommand(center,MiningState.Radius(Machine.Cutter,level),16+3*level)) != DestructibleMountain.StrikeResult.Hit) return;
             pick.CrawlerImpact(hit.point,hit.normal);
             if (mountain.LastAutoSale > 0) panel.ShowAutoSale(mountain.LastAutoSale);
@@ -254,6 +315,7 @@ namespace DestroyTheMountain.Player
                 view.transform.localRotation = look;
                 engine.Stop();
                 Retract();
+                panel.Session?.Seat(false);
                 panel.Driving = false;
                 spin = panel.RecallFraction = 0;
                 UpdateCab();
@@ -262,6 +324,22 @@ namespace DestroyTheMountain.Player
                 return;
             }
             panel.Notify("Нет места для выхода · отъедь от стены");
+        }
+
+        internal void RestoreLocalRig()
+        {
+            if (panel.Driving)
+            {
+                view.transform.localPosition=eyes;
+                view.transform.localRotation=look;
+                panel.Driving=false;
+                motor.enabled=true;
+                engine.Stop();
+                spin=panel.RecallFraction=0;
+            }
+            panel.Flying=false;
+            Park(Bag.Parked ? Bag.ParkingPoint : home,Bag.Parked ? Bag.ParkingYaw : 0);
+            if (industry) industry.SetHead(0);
         }
 
         private void OnDisable()

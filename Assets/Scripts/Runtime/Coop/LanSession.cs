@@ -13,15 +13,16 @@ namespace DestroyTheMountain.Coop
         internal Vector3 Position;
         internal float Yaw, Pitch;
         internal int Slot;
-        internal bool Visible;
+        internal bool Visible, Flying, Cutting;
+        internal int Module;
     }
 
     // Slot zero is the host. A client only talks to zero, never to the other guests.
-    internal sealed class LanSession : IDisposable
+    internal sealed partial class LanSession : IDisposable
     {
-        private const int Version=0x44544d07;
+        private const int Version=0x44544d08;
         internal const int Limit=4, VoiceSamples=320;
-        private enum Kind : byte { Hello, World, Pose, Request, Dig, Inventory, Sell, Full, Voice }
+        private enum Kind : byte { Hello, World, Pose, Request, Dig, Inventory, Sell, Full, Voice, Seat, Pulse, Flash, Bore, Busy }
         private sealed class Peer
         {
             internal IPeer Wire;
@@ -127,6 +128,7 @@ namespace DestroyTheMountain.Coop
             peers[id].Wire.Dispose();
             peers[id]=null;
             Players[id].Visible=false;
+            if (Driver==id) Driver=-1;
             Notice?.Invoke(joined ? $"Игрок {id+1} вышел" : "Подключение отклонено");
         }
 
@@ -146,6 +148,9 @@ namespace DestroyTheMountain.Coop
         internal void Tick(float now,Vector3 feet,float yaw,float pitch,int slot)
         {
             clock=now;
+            // Inventory packets may arrive during Tick. Keep the driver's latest
+            // locally simulated pose instead of echoing a stale host position.
+            var localRig=World.Inventory;
             if (Hosting && listener.Pending())
             {
                 var socket=listener.AcceptTcpClient();
@@ -172,23 +177,34 @@ namespace DestroyTheMountain.Coop
             if (now<nextPose) return;
             nextPose=now+.05f;
             Begin(Kind.Pose);
-            WritePose(feet,yaw,pitch,slot);
-            if (!Hosting) { Send(0); return; }
+            WritePose(feet,yaw,pitch,slot,Flying,Module,Cutting);
+            if (!Hosting)
+            {
+                bool driving=Driver==LocalId && localRig.Parked && !SeatGranted;
+                writer.Write(driving);
+                if (driving) { WritePoint(localRig.ParkingPoint); writer.Write(localRig.ParkingYaw); }
+                Send(0);
+                return;
+            }
+            writer.Write((byte)(Driver+1));
             for (int id=1;id<Limit;id++)
             {
                 var p=Players[id];
                 writer.Write(p.Visible);
-                if (p.Visible) WritePose(p.Position,p.Yaw,p.Pitch,p.Slot);
+                if (p.Visible) WritePose(p.Position,p.Yaw,p.Pitch,p.Slot,p.Flying,p.Module,p.Cutting);
             }
             Broadcast();
         }
 
-        private void WritePose(Vector3 feet,float yaw,float pitch,int slot)
+        private void WritePose(Vector3 feet,float yaw,float pitch,int slot,bool flying,int module,bool cutting)
         {
             WritePoint(feet);
             writer.Write(yaw);
             writer.Write(pitch);
             writer.Write((byte)slot);
+            writer.Write(flying);
+            writer.Write((byte)module);
+            writer.Write(cutting);
         }
 
         private void ReadPose(BinaryReader r,int id)
@@ -204,6 +220,10 @@ namespace DestroyTheMountain.Coop
             p.Yaw=yaw;
             p.Pitch=pitch;
             p.Slot=tool<World.Inventory.OwnedTools ? tool : 0;
+            p.Flying=r.ReadBoolean() && World.Inventory.SkiffReady;
+            p.Module=r.ReadByte();
+            p.Cutting=r.ReadBoolean();
+            if (p.Module>2) throw new InvalidDataException("Неверный модуль");
             p.Visible=id!=LocalId;
         }
 
@@ -295,10 +315,36 @@ namespace DestroyTheMountain.Coop
             {
                 case Kind.Pose:
                     ReadPose(r,id);
-                    if (!Hosting)
+                    if (Hosting)
+                    {
+                        if (r.ReadBoolean()) ReadRig(r,id);
+                        if (Driver==id) Players[id].Flying=false;
+                    }
+                    else
+                    {
+                        Driver=r.ReadByte()-1;
+                        if (Driver>=Limit) throw new InvalidDataException("Неверный водитель");
                         for (int i=1;i<Limit;i++)
                             if (r.ReadBoolean()) ReadPose(r,i);
                             else Players[i].Visible=false;
+                    }
+                    break;
+                case Kind.Seat:
+                    if (Hosting) Claim(id,r.ReadBoolean());
+                    else if (r.ReadBoolean()) { SeatGranted=true; Driver=LocalId; }
+                    else Notice?.Invoke("Буровая занята или слишком далеко");
+                    break;
+                case Kind.Pulse when Hosting:
+                    PulseRemote(id,r.ReadByte(),Point(r),Point(r));
+                    break;
+                case Kind.Bore when Hosting:
+                    LaunchRemote(id,Point(r),Point(r));
+                    break;
+                case Kind.Busy when !Hosting:
+                    Notice?.Invoke("Оба автобура заняты");
+                    break;
+                case Kind.Flash when !Hosting:
+                    Beam?.Invoke(Point(r),Point(r),r.ReadBoolean());
                     break;
                 case Kind.Voice:
                     int speaker=Hosting ? id : r.ReadByte();
@@ -349,7 +395,7 @@ namespace DestroyTheMountain.Coop
         {
             var bag=World.Inventory;
             var peer=peers[id];
-            if (!Players[id].Visible || slot>=bag.OwnedTools || clock<peer.NextStrike) return;
+            if (id==Driver || Players[id].Flying || !Players[id].Visible || slot>=bag.OwnedTools || clock<peer.NextStrike) return;
             var tool=new ToolCycle((HandTool)slot);
             var eye=Players[id].Position+Vector3.up*1.6f;
             float reach=tool.Reach+bag.ReachBonus+tool.Advance+2;

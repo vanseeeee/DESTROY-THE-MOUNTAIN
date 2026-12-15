@@ -74,6 +74,7 @@ namespace DestroyTheMountain.Player
         internal int ActiveBores { get; set; }
         internal float Charge { get; set; } = 1;
         private static readonly string[] Modules = { "1   Бур", "2   Лазер", "3   Аннигилятор" };
+        internal bool VoiceAuto;
         internal bool Transmitting { get; set; }
         internal Coop.LanSession Session { get; set; }
         internal bool Guest => Session!=null && !Session.Hosting;
@@ -102,7 +103,7 @@ namespace DestroyTheMountain.Player
         private bool wasGuest;
         internal float JumpFactor => Bag.JumpFactor;
         internal bool Flying { get; set; }
-        internal bool CanFly => Session==null && Industry && Bag.SkiffReady;
+        internal bool CanFly => Industry && Bag.SkiffReady;
         internal int LiftLevel => Bag.LiftLevel;
         internal HandTool Equipped { get; set; }
         internal Mineral? AimedOre { get; set; }
@@ -382,7 +383,7 @@ namespace DestroyTheMountain.Player
             if (page==0) { Buy((Upgrade)slot); return; }
             if (page>=3)
             {
-                if (Session!=null) { Notify("Техника пока доступна в одиночной игре"); return; }
+                if (Guest) { Notify("Покупки делает хост"); return; }
                 if (!InReach) { Notify("Покупка на станции"); return; }
                 if (Tuning(slot))
                 {
@@ -432,7 +433,7 @@ namespace DestroyTheMountain.Player
             bool full=next==level;
             int price=Bag.TunePrice(part,Rules);
             bool unlocked=Bag.CanTune(part,AvailableModules);
-            bool ready=unlocked && InReach && Session==null && Bag.Coins>=price;
+            bool ready=unlocked && InReach && !Guest && Bag.Coins>=price;
             var accent=Accents[key];
             var area=new Rect(x,y,192,405);
             Fill(area,area.Contains(Event.current.mousePosition) ? accent : Rule,16);
@@ -602,7 +603,7 @@ namespace DestroyTheMountain.Player
                 else Text(badge,"Автопродажа включена",Ice,14,TextAnchor.MiddleCenter,true);
                 row+=41;
             }
-            if (Session==null && Industry && Bag.CrawlerReady && (!Driving || ActiveBores>0))
+            if (Industry && Bag.CrawlerReady && (!Driving || ActiveBores>0))
             {
                 Plate(new Rect(22,row,248,35),ribbon);
                 if (!Driving) Keycap(36,row+6,25,"Q",Violet);
@@ -612,7 +613,7 @@ namespace DestroyTheMountain.Player
             if (Session!=null)
             {
                 Plate(new Rect(22,row,248,35),ribbon);
-                Text(new Rect(22,row,248,35),Session.Ready ? (Transmitting ? "●   Микрофон включён" : $"№{Session.LocalId+1}   ·   {Session.Count} / 4   ·   T  голос") :
+                Text(new Rect(22,row,248,35),Session.Ready ? (Transmitting ? "●   Микрофон включён" : $"№{Session.LocalId+1}   ·   {Session.Count} / 4   ·   {(VoiceAuto ? "Авто" : "T  голос")}") :
                     "LAN   ·   ждём напарника",Ice,14,TextAnchor.MiddleCenter,true);
             }
             if (!InReach) DrawBeacon(w,h,scale);

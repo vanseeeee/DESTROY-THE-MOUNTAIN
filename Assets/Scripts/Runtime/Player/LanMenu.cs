@@ -14,6 +14,8 @@ namespace DestroyTheMountain.Player
         private readonly RemoteMiner[] partners=new RemoteMiner[LanSession.Limit];
         private readonly bool[] muted=new bool[LanSession.Limit];
         private readonly ProximityVoice mic=new ProximityVoice();
+        private float nextCaveProbe;
+        private bool inCave;
 #if DTM_STEAM && UNITY_STANDALONE_WIN
         private readonly SteamBridge steam=new SteamBridge();
         private bool announced;
@@ -68,6 +70,8 @@ namespace DestroyTheMountain.Player
                     if (Vector3.Distance(point,view.transform.position)<36)
                         GetComponent<PrototypePickaxe>().CrawlerImpact(point,Vector3.up,0);
                 };
+                var industry=GetComponent<IndustrialTools>();
+                if (industry) link.Beam=industry.Trace;
                 link.Swing=id=>partners[id]?.Strike();
                 link.Voice=(id,data)=>{ if (!muted[id] && !open) partners[id]?.Hear(data); };
                 link.Notice=message=>{ status=message; panel.Notify(message); };
@@ -99,6 +103,9 @@ namespace DestroyTheMountain.Player
             if (save.Visiting)
             {
                 save.Leave();
+                var crawler=GetComponent<DrillCrawler>();
+                if (crawler) crawler.RestoreLocalRig();
+                if (open && playing) { restore[0]=true; motor.enabled=false; }
                 var walker=GetComponent<CharacterController>();
                 walker.enabled=false;
                 transform.position=spawn;
@@ -126,6 +133,9 @@ namespace DestroyTheMountain.Player
             bool waiting=!link.Ready;
             try
             {
+                link.Cutting=panel.Driving && !open && Mouse.current?.leftButton.isPressed==true;
+                link.Flying=panel.Flying;
+                link.Module=panel.Module;
                 link.Tick(Time.unscaledTime,transform.position,transform.eulerAngles.y,
                     playing ? view.transform.localEulerAngles.x : 0,save.World.Inventory.SelectedSlot);
             }
@@ -155,6 +165,12 @@ namespace DestroyTheMountain.Player
                 panel.Notify("Напарник подключён");
             }
             var keys=Keyboard.current;
+            if (Time.unscaledTime>=nextCaveProbe)
+            {
+                nextCaveProbe=Time.unscaledTime+.25f;
+                inCave=Physics.Raycast(view.transform.position,Vector3.up,out var ceiling,34) &&
+                    ceiling.collider.GetComponentInParent<Mountain.DestructibleMountain>();
+            }
             for (int i=0;i<partners.Length;i++)
             {
                 var pose=link.Players[i];
@@ -167,6 +183,7 @@ namespace DestroyTheMountain.Player
                 }
                 partners[i] ??= new RemoteMiner();
                 partners[i].Draw(pose,view.transform.position,save.World.Inventory.PickLevel);
+                partners[i].Mix(view.transform.position,muted[i] || open ? 0 : mic.Volume,inCave);
                 if (!open && keys!=null && keys[(Key)((int)Key.F1+i)].wasPressedThisFrame)
                 {
                     muted[i]=!muted[i];
@@ -176,7 +193,7 @@ namespace DestroyTheMountain.Player
             try
             {
                 mic.Capture(link,link.Ready && playing && !open && !panel.BlocksInput &&
-                    Application.isFocused && keys?.tKey.isPressed==true);
+                    Application.isFocused && (mic.Automatic || keys?.tKey.isPressed==true));
             }
             catch (Exception)
             {
@@ -184,12 +201,13 @@ namespace DestroyTheMountain.Player
                 panel.Notify("Проверь микрофон и доступ к нему");
             }
             panel.Transmitting=mic.Transmitting;
+            panel.VoiceAuto=mic.Automatic;
         }
 
         private void DrawLobby(float x,float y)
         {
             Text(new Rect(x,y,460,62),"Кооператив",42,Color.white,true);
-            Text(new Rect(x,y+66,450,28),"ДО 4 ИГРОКОВ   ·   T  ГОВОРИТЬ   ·   F1–F4  ЗВУК",15,Ice,true);
+            Text(new Rect(x,y+66,450,28),mic.Automatic ? "ДО 4 ИГРОКОВ   ·   АВТОГОЛОС   ·   F1–F4  ЗВУК" : "ДО 4 ИГРОКОВ   ·   T  ГОВОРИТЬ   ·   F1–F4  ЗВУК",15,Ice,true);
             if (link!=null)
             {
                 Text(new Rect(x,y+123,460,38),link.Ready ? $"В карьере   {link.Count} / 4   ·   ты №{link.LocalId+1}" :
@@ -208,7 +226,7 @@ namespace DestroyTheMountain.Player
                 if (Button(x,y+388,link.Ready ? "Завершить сеанс" : "Отменить"))
                     StopLink("сеанс закрыт");
             }
-            else if (!panel.Driving && !panel.Flying && panel.ActiveBores==0)
+            else if (!panel.Driving && !panel.Flying)
             {
 #if DTM_STEAM && UNITY_STANDALONE_WIN
                 if (steam.Invited)
@@ -231,7 +249,7 @@ namespace DestroyTheMountain.Player
                 if (Button(x,y+315,"Присоединиться")) StartLink(false);
                 Text(new Rect(x,y+383,440,26),"Общий рюкзак · покупки у хоста",15,Soft);
             }
-            else Text(new Rect(x,y+140,460,50),"Выйди из техники и дождись автобуров",16,Soft);
+            else Text(new Rect(x,y+140,460,50),"Выйди из техники для подключения",16,Soft);
             if (link==null) Text(new Rect(x,y+411,470,40),status,15,Gold);
             if (link!=null && status!="") Text(new Rect(x,y+270,460,35),status,15,Gold);
             if ((link==null || playing && (link.Hosting || link.Ready)) && Button(x,y+468,"Назад",false,"ESC")) lobby=false;

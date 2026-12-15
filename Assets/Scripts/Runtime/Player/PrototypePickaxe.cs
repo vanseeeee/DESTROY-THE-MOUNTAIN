@@ -69,10 +69,13 @@ namespace DestroyTheMountain.Player
                 hit.collider.GetComponentInParent<DestructibleMountain>()!=progressSource) return;
             float radius=14+level*5;
             var command=new DigCommand(hit.point+ray.direction*(radius*.34f),radius,radius*1.7f);
-            if (progressSource.Mine(command)!=DestructibleMountain.StrikeResult.Hit) return;
+            if (panel.Guest) panel.Session.Pulse(3,hit.point,ray.direction);
+            else if (progressSource.Mine(command)!=DestructibleMountain.StrikeResult.Hit) return;
             reload=Time.time+period;
             panel.Charge=0;
             industry.Trace(eye.TransformPoint(new Vector3(.535f,-.44f,1.44f)),hit.point,false);
+            if (panel.Guest) return;
+            panel.Session?.Flash(eye.position,hit.point,false);
             CrawlerImpact(hit.point,hit.normal,2);
             if (progressSource.LastAutoSale>0) panel.ShowAutoSale(progressSource.LastAutoSale);
         }

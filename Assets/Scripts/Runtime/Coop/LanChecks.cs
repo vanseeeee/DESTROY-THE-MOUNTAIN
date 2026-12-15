@@ -58,11 +58,13 @@ namespace DestroyTheMountain.Coop
                 server.Voice=(speaker,data)=>{ if (speaker==client.LocalId && data[0]==42) voices++; };
                 client.Voice=(_,data)=>echoes++;
                 int stage=0;
-                for (int i=0;i<300;i++)
+                var garage=new Vector3(-10,0,-440);
+                Vector3 guestFeet=center;
+                for (int i=0;i<600;i++)
                 {
                     float now=Time.unscaledTime;
                     server.Tick(now,center,0,0,0);
-                    client.Tick(now,center,0,0,0);
+                    client.Tick(now,guestFeet,0,0,0);
                     foreach (var other in peers) other?.Tick(now,center,0,0,0);
                     if (stage==0 && server.Players[1].Visible && client.Players[0].Visible)
                     {
@@ -120,10 +122,60 @@ namespace DestroyTheMountain.Coop
                     else if (stage==5 && voices==size-1)
                     {
                         if (echoes!=0) throw new Exception("Local voice loopback.");
+                        var bag=host.World.Inventory;
+                        var rules=host.World.Balance;
+                        bag.Collect(new[]{0,0,0,0,0,0,1000000});
+                        bag.Sell(rules);
+                        for (int j=0;j<3;j++) bag.Buy(Upgrade.Pack,rules);
+                        for (int j=0;j<=4;j++)
+                        {
+                            for (int k=0;k<5;k++) bag.Buy(Upgrade.Head,rules);
+                            if (j<4) bag.BuyTool(j+1,rules);
+                        }
+                        if (!bag.BuyVehicle(0,rules) || !bag.BuyVehicle(1,rules))
+                            throw new Exception("Test equipment locked.");
+                        guestFeet=garage;
+                        stage++;
+                    }
+                    else if (stage==6 && guest.World.Inventory.CrawlerReady &&
+                        Vector3.Distance(server.Players[client.LocalId].Position,garage)<1)
+                    {
+                        client.Seat(true);
+                        stage++;
+                    }
+                    else if (stage==7 && client.SeatGranted)
+                    {
+                        client.SeatGranted=false;
+                        server.Seat(true);
+                        if (server.Driver!=client.LocalId) throw new Exception("Driver was displaced.");
+                        guest.World.Inventory.Park(garage,45);
+                        stage++;
+                    }
+                    else if (stage==8 && host.World.Inventory.ParkingYaw==45)
+                    {
+                        client.Seat(false);
+                        client.Launch(garage+Vector3.forward*18,Vector3.forward);
+                        stage++;
+                    }
+                    else if (stage==9 && client.Driver<0 && guest.World.Inventory.Bore(0).Remaining>0)
+                    {
+                        guestFeet=center;
+                        client.Flying=true;
+                        stage++;
+                    }
+                    else if (stage==10 && server.Players[client.LocalId].Flying &&
+                        Vector3.Distance(server.Players[client.LocalId].Position,center)<1)
+                    {
+                        client.Pulse(3,center+Vector3.up*20,Vector3.up);
+                        stage++;
+                    }
+                    else if (stage==11 && host.Journal.Count==3 &&
+                        guest.World.RemovedSamples==host.World.RemovedSamples)
+                    {
                         guest.Leave();
                         if (guest.World.Inventory!=local || guest.World.RemovedSamples!=original)
                             throw new Exception("Guest world was not restored.");
-                        Debug.Log($"LAN {size} OK. Snapshot, poses, mining, sale, upgrades, voice routing and guest recovery.");
+                        Debug.Log($"LAN {size} OK. Snapshot, poses, mining, sale, upgrades, shared seat, automatic drill, sky lift, voice routing and guest recovery.");
                         yield break;
                     }
                     yield return null;

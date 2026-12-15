@@ -31,6 +31,10 @@ namespace DestroyTheMountain.Player
             try { steam.Start(); }
             catch (System.Exception e) { Debug.LogWarning("Steam unavailable: "+e.Message); steam.Dispose(); }
 #endif
+            mic.Automatic=PlayerPrefs.GetInt("dtm.voiceAuto",0)==1;
+            mic.Volume=Mathf.Clamp01(PlayerPrefs.GetFloat("dtm.voiceVolume",1));
+            mic.Threshold=Mathf.Clamp(PlayerPrefs.GetFloat("dtm.voiceGate",.027f),.005f,.12f);
+            mic.Device=PlayerPrefs.GetString("dtm.mic","");
             spawn=transform.position;
             view=GetComponentInChildren<Camera>();
             motor=GetComponent<PrototypeFirstPersonController>();
@@ -87,6 +91,10 @@ namespace DestroyTheMountain.Player
             PlayerPrefs.SetFloat("dtm.mouse",sensitivity);
             PlayerPrefs.SetFloat("dtm.fov",fov);
             PlayerPrefs.SetInt("dtm.orbit",orbit ? 1 : 0);
+            PlayerPrefs.SetInt("dtm.voiceAuto",mic.Automatic ? 1 : 0);
+            PlayerPrefs.SetFloat("dtm.voiceVolume",mic.Volume);
+            PlayerPrefs.SetFloat("dtm.voiceGate",mic.Threshold);
+            PlayerPrefs.SetString("dtm.mic",mic.Device ?? "");
             PlayerPrefs.Save();
         }
 
@@ -159,6 +167,7 @@ namespace DestroyTheMountain.Player
         private void Back()
         {
             Store();
+            if (voiceOptions) { voiceOptions=false; return; }
             settings=false;
         }
 
@@ -198,15 +207,35 @@ namespace DestroyTheMountain.Player
             return next;
         }
 
+        private bool voiceOptions;
         private void Options(float x,float y)
         {
+            if (voiceOptions)
+            {
+                Text(new Rect(x,y,380,60),"Голосовой чат",38,Color.white,true);
+                if (Button(x,y+76,mic.Automatic ? "По голосу" : "По клавише",false,mic.Automatic ? "АВТО" : "T"))
+                    mic.Automatic=!mic.Automatic;
+                string name=string.IsNullOrEmpty(mic.Device) ? "Системный" : mic.Device;
+                if (Button(x,y+145,name.Length>18 ? name.Substring(0,17)+"…" : name,false,"МИКРОФОН"))
+                {
+                    var devices=Microphone.devices;
+                    int index=System.Array.IndexOf(devices,mic.Device)+1;
+                    mic.Device=index<devices.Length ? devices[index] : "";
+                    mic.Stop();
+                }
+                mic.Volume=Slider(x,y+223,"Голоса игроков",mic.Volume,0,1,$"{mic.Volume*100:0}%");
+                mic.Threshold=Slider(x,y+297,"Порог активации",mic.Threshold,.005f,.12f,$"{mic.Threshold*100:F1}%");
+                if (Button(x,y+393,"Готово",true,"ESC")) Back();
+                return;
+            }
             Text(new Rect(x,y,360,60),"Настройки",39,Color.white,true);
             volume=Slider(x,y+89,"Громкость",volume,0,1,$"{volume*100:0}%");
             sensitivity=Slider(x,y+163,"Чувствительность мыши",sensitivity,.5f,4,$"{sensitivity:0.00}");
             fov=Slider(x,y+237,"Поле зрения",fov,55,95,$"{fov:0}°");
             Apply();
             if (Button(x,y+323,"Облёт горы",false,orbit ? "ВКЛ" : "ВЫКЛ")) orbit=!orbit;
-            if (Button(x,y+394,"Готово",true,"ESC")) Back();
+            if (Button(x,y+394,"Голосовой чат",false,mic.Automatic ? "АВТО" : "T")) voiceOptions=true;
+            if (Button(x,y+465,"Готово",true,"ESC")) Back();
         }
 
         private void OnGUI()
