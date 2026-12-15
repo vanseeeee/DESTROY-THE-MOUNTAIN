@@ -2,6 +2,8 @@
 
 Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain game.
 
+For the latest playable version with LAN co-op, [download prototype/ridgeline](https://github.com/vanseeeee/DESTROY-THE-MOUNTAIN/archive/refs/heads/prototype/ridgeline.zip) and follow its README. The instructions below cover the early single-player prototype on main.
+
 ## Bootstrap
 1. In Unity Hub, create a **Universal 3D (URP)** project using Unity 6.6.
 2. Copy this repository's `Assets` and `Packages` contents into the project (or clone this repository and open it in Unity Hub).
