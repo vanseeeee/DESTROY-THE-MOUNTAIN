@@ -121,6 +121,7 @@ namespace DestroyTheMountain.Player
                 return;
             }
             float speed = Keyboard.current?.leftShiftKey.isPressed == true ? sprintSpeed : walkSpeed;
+            if (panel) speed *= panel.MovementFactor;
             if (controller.isGrounded && verticalSpeed < 0f) verticalSpeed = -2f;
             if (controller.isGrounded && Keyboard.current?.spaceKey.wasPressedThisFrame == true)
                 verticalSpeed = Mathf.Sqrt(jumpHeight * -2f * Physics.gravity.y);

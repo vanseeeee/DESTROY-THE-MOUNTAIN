@@ -9,7 +9,7 @@ namespace DestroyTheMountain.Coop
     // One trusted LAN guest. Only the host awards resources and appends commands.
     internal sealed class LanSession : IDisposable
     {
-        private const int Version=0x44544d01;
+        private const int Version=0x44544d02;
         private enum Kind : byte { Hello, World, Pose, Request, Dig, Inventory, Sell, Full }
         private readonly LanWire wire=new LanWire();
         private readonly MountainSave save;
@@ -68,7 +68,7 @@ namespace DestroyTheMountain.Coop
         }
 
         private static Vector3 Point(BinaryReader r) => new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
-        private void Send() => wire.Send(output.ToArray());
+        private void Send() => wire.Send(output.GetBuffer().AsSpan(0,(int)output.Length));
 
         internal void Tick(float now,Vector3 feet,float yaw,float pitch,int slot)
         {

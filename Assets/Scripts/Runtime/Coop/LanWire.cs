@@ -43,13 +43,13 @@ namespace DestroyTheMountain.Coop
             connecting=peer.ConnectAsync(address,Port);
         }
 
-        internal void Send(byte[] payload)
+        internal void Send(ReadOnlySpan<byte> payload)
         {
             if (payload.Length==0 || payload.Length>MaxFrame || queued+payload.Length>MaxFrame+262144 ||
                 outbound.Count>=512) throw new IOException("переполнена очередь сети");
             var packet=new byte[payload.Length+4];
-            BitConverter.GetBytes(payload.Length).CopyTo(packet,0);
-            payload.CopyTo(packet,4);
+            BitConverter.TryWriteBytes(packet.AsSpan(0,4),payload.Length);
+            payload.CopyTo(packet.AsSpan(4));
             outbound.Enqueue(packet);
             queued+=packet.Length;
         }

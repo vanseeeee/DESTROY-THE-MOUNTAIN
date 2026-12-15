@@ -13,7 +13,8 @@ namespace DestroyTheMountain.Mountain
         private const int InventoryMagic = 0x324D5444; // DTM2 with mining inventory
         private const int ToolMagic = 0x334D5444; // DTM3 includes tool ownership and selection
         private const int ParkingMagic = 0x344D5444; // DTM4 includes the parked crawler
-        private const int Magic = 0x354D5444; // DTM5 per-tool upgrades and vehicles
+        private const int VehicleMagic = 0x354D5444; // DTM5 per-tool upgrades and vehicles
+        private const int Magic = 0x364D5444; // DTM6 shared boots
         private const int Header = 12;
         private const int Record = 20;
         private const int Digest = 32;
@@ -82,6 +83,7 @@ namespace DestroyTheMountain.Mountain
                 InventoryMagic => MiningState.PreviousBytes,
                 ToolMagic => MiningState.ToolBytes,
                 ParkingMagic => MiningState.ParkingBytes,
+                VehicleMagic => MiningState.VehicleBytes,
                 Magic => MiningState.SaveBytes,
                 _ => -1
             };

@@ -75,10 +75,18 @@ namespace DestroyTheMountain.Player
         {
             var rules=new MiningBalance();
             var bag=new MiningState();
-            if (bag.Buy(Upgrade.Head,rules) || bag.SelectTool(1) || bag.BuyTool(1,rules))
+            if (bag.Buy(Upgrade.Boots,rules) || bag.Buy(Upgrade.Head,rules) || bag.SelectTool(1) || bag.BuyTool(1,rules))
                 throw new Exception("New inventory must start with the pick alone.");
             bag.Collect(new[]{0,0,0,0,0,0,2000000});
             bag.Sell(rules);
+            for (int level=0;level<MiningState.BootsLimit;level++)
+            {
+                long coins=bag.Coins;
+                if (!bag.Buy(Upgrade.Boots,rules) || coins-bag.Coins!=rules.bootsCosts[level])
+                    throw new Exception("Invalid boots purchase.");
+            }
+            if (bag.MovementFactor!=1.5f || bag.Buy(Upgrade.Boots,rules) || bag.SpeedFactor!=1f)
+                throw new Exception("Boots limit or strike rate changed.");
             for (int i=0;i<3;i++) bag.Buy(Upgrade.Pack,rules);
             if (bag.BuyVehicle(0,rules) || bag.BuyVehicle(1,rules) || bag.BuyVehicle(2,rules))
                 throw new Exception("Premature vehicle purchase.");
@@ -115,7 +123,7 @@ namespace DestroyTheMountain.Player
                 DigJournal.Write(path,42,Array.Empty<DigCommand>(),bag);
                 DigJournal.Read(path,42,out var copy);
                 if (copy.SelectedSlot!=5 || copy.OwnedTools!=6 || copy.Rank(0)!=5 || copy.Rank(5)!=10 ||
-                    !copy.SkiffReady || copy.LiftLevel!=3 || !copy.CrawlerReady || copy.Coins!=bag.Coins ||
+                    copy.MovementFactor!=1.5f || !copy.SkiffReady || copy.LiftLevel!=3 || !copy.CrawlerReady || copy.Coins!=bag.Coins ||
                     !copy.Parked || copy.ParkingYaw!=83 || copy.ParkingPoint!=bag.ParkingPoint)
                     throw new Exception("Equipment did not survive reload.");
             }
@@ -132,8 +140,8 @@ namespace DestroyTheMountain.Player
             DigJournal.Write(path,42,Array.Empty<DigCommand>(),bag);
             byte[] current=File.ReadAllBytes(path);
             using var sha=System.Security.Cryptography.SHA256.Create();
-            int[] sizes={0,0,MiningState.PreviousBytes,MiningState.ToolBytes,MiningState.ParkingBytes};
-            for (int version=4;version>=1;version--)
+            int[] sizes={0,0,MiningState.PreviousBytes,MiningState.ToolBytes,MiningState.ParkingBytes,MiningState.VehicleBytes};
+            for (int version=5;version>=1;version--)
             {
                 current[3]=(byte)('0'+version);
                 int length=12+sizes[version];
@@ -144,7 +152,7 @@ namespace DestroyTheMountain.Player
                 }
                 DigJournal.Read(path,42,out var migrated);
                 if (migrated.OwnedTools!=3 || migrated.SelectedSlot!=(version>=3 ? 2 : 0) ||
-                    migrated.Parked!=(version==4) || migrated.CrawlerReady!=(version>=2) ||
+                    migrated.MovementFactor!=1f || migrated.Parked!=(version>=4) || migrated.CrawlerReady!=(version>=2 && version<5) ||
                     migrated.Rank(2)!=(version>=2 ? 5 : 0) || migrated.SkiffReady)
                     throw new Exception($"DTM{version} migration removed equipment.");
             }

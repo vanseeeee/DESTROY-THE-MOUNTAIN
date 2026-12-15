@@ -6,7 +6,7 @@ namespace DestroyTheMountain.Mountain
 {
     // Keep these positions stable. They define the order of the save records.
     public enum Mineral { Soil, Stone, Coal, Iron, Gold, Diamond, Crystal }
-    public enum Upgrade { Head, Speed, Pack }
+    public enum Upgrade { Head, Speed, Pack, Boots }
 
     [Serializable]
     public sealed class MiningBalance
@@ -18,6 +18,7 @@ namespace DestroyTheMountain.Mountain
         public int[] headCosts = { 320, 920, 1800, 3600, 6900 };
         public int[] speedCosts = { 260, 730, 1550, 3100, 5900 };
         public int[] packCosts = { 420, 2300, 14800 };
+        public int[] bootsCosts = { 600, 2400, 9600, 38000, 150000 };
         public int crawlerCost = 1800000;
         public int skiffCost = 4200000;
         public int[] liftCosts = { 6000000, 12000000, 19000000 };
@@ -40,6 +41,7 @@ namespace DestroyTheMountain.Mountain
         internal int[] Costs(Upgrade item) => item switch
         {
             Upgrade.Head => headCosts, Upgrade.Speed => speedCosts, Upgrade.Pack => packCosts,
+            Upgrade.Boots => bootsCosts,
             _ => throw new ArgumentOutOfRangeException(nameof(item))
         };
     }
@@ -50,10 +52,15 @@ namespace DestroyTheMountain.Mountain
         internal const int PreviousBytes = sizeof(long) + (Kinds + 3) * sizeof(int);
         internal const int ToolBytes = PreviousBytes + 2;
         internal const int ParkingBytes = ToolBytes + 1 + 4*sizeof(float);
-        internal const int SaveBytes = ParkingBytes + (ToolCount-1)*2 + 3;
+        internal const int VehicleBytes = ParkingBytes + (ToolCount-1)*2 + 3;
         public const int ToolCount = 6;
         public const int Gate = 5;
         public const int AxisLimit = 5;
+        internal const int SaveBytes = VehicleBytes + 1;
+        public const int BootsLimit = 5;
+        public const int StepPercent = 10;
+        private int boots;
+        public float MovementFactor => 1f + boots * StepPercent / 100f;
         public const int PackLimit = 3;
         public const int LiftLimit = 3;
         private readonly int[] cargo = new int[Kinds];
@@ -136,7 +143,7 @@ namespace DestroyTheMountain.Mountain
         public int Load { get; private set; }
         public int Revision { get; private set; }
         public int Amount(Mineral kind) => cargo[(int)kind];
-        public int Level(Upgrade item) => item==Upgrade.Pack ? pack :
+        public int Level(Upgrade item) => item==Upgrade.Boots ? boots : item==Upgrade.Pack ? pack :
             item==Upgrade.Head ? heads[SelectedSlot] : rates[SelectedSlot];
         public bool AutoSell => pack == PackLimit;
         public int Capacity(MiningBalance rules) => Mathf.Clamp(rules.initialCapacity, 100, 1000000) << Level(Upgrade.Pack);
@@ -206,8 +213,8 @@ namespace DestroyTheMountain.Mountain
         {
             int level = Level(item);
             int[] costs = rules.Costs(item);
-            if (level >= (item==Upgrade.Pack ? PackLimit : AxisLimit) || costs == null || level >= costs.Length) return 0;
-            int scale=item==Upgrade.Pack ? 1 : Math.Max(1,rules.upgradeScale[SelectedSlot]);
+            if (level >= (item==Upgrade.Pack ? PackLimit : item==Upgrade.Boots ? BootsLimit : AxisLimit) || costs == null || level >= costs.Length) return 0;
+            int scale=item==Upgrade.Pack || item==Upgrade.Boots ? 1 : Math.Max(1,rules.upgradeScale[SelectedSlot]);
             return (int)Math.Min(int.MaxValue,(long)Math.Max(1,costs[level])*scale);
         }
 
@@ -216,7 +223,8 @@ namespace DestroyTheMountain.Mountain
             int cost = NextCost(item, rules);
             if (cost == 0 || Coins < cost) return false;
             Coins -= cost;
-            if (item==Upgrade.Pack) pack++;
+            if (item==Upgrade.Boots) boots++;
+            else if (item==Upgrade.Pack) pack++;
             else if (item==Upgrade.Head) heads[SelectedSlot]++;
             else rates[SelectedSlot]++;
             Revision++;
@@ -245,6 +253,7 @@ namespace DestroyTheMountain.Mountain
             writer.Write(CrawlerReady);
             writer.Write(SkiffReady);
             writer.Write((byte)LiftLevel);
+            writer.Write((byte)boots);
         }
 
         internal static MiningState Read(BinaryReader reader, int bytes)
@@ -258,7 +267,7 @@ namespace DestroyTheMountain.Mountain
                 state.cargo[i] = value;
                 state.Load += value;
             }
-            bool current=bytes==SaveBytes;
+            bool current=bytes>=VehicleBytes;
             state.heads[0]=reader.ReadInt32();
             state.rates[0]=reader.ReadInt32();
             state.pack=reader.ReadInt32();
@@ -308,6 +317,11 @@ namespace DestroyTheMountain.Mountain
                     state.rates[i]=state.rates[0];
                 }
                 state.CrawlerReady=state.OwnedTools==3 && state.AutoSell;
+            }
+            if (bytes==SaveBytes)
+            {
+                state.boots=reader.ReadByte();
+                if (state.boots>BootsLimit) throw new InvalidDataException("Invalid boots level.");
             }
             return state;
         }

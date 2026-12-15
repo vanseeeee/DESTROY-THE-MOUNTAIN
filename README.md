@@ -68,7 +68,14 @@ Regenerate the prototype scene once to bake the layered trees, wind-driven lupin
 
 ## Hand tools
 
-на станции нажми **E**. во вкладке инструментов выбери купленную модель и перейди в «Улучшения». мощность и скорость дают по пять уровней каждой модели. покупка следующей открывается с суммарного уровня 5, например 3 мощности и 2 скорости. рюкзак общий и в этот счёт не входит. вне магазина переключайся клавишами 1–6 или колёсиком.
+на станции нажми **E**. во вкладке инструментов выбери купленную модель и перейди в «Улучшения». мощность и темп ударов дают по пять уровней каждой модели. покупка следующей открывается с суммарного уровня 5, например 3 мощности и 2 темпа ударов. рюкзак общий и в этот счёт не входит. вне магазина переключайся клавишами 1–6 или колёсиком.
+
+**Ботинки** покупаются в «Улучшениях» кликом или клавишей **4**. каждый из пяти уровней прибавляет 10% базовой скорости ходьбы и бега. на технику, темп ударов и уровень инструмента это не влияет. в LAN покупает хост, ускоряются оба игрока. обновите игру на обоих ПК.
+
+вне зоны торговли значок лавки показывает направление и расстояние даже при наведении на руду. у станции нажми **E**.
+
+[превью мастерской](docs/previews/station-boots.jpg) · [метка при добыче](docs/previews/station-beacon.jpg) — тестовый рендер интерфейса вне Unity.
+
 
 | клавиша | инструмент | цена | особенность |
 | --- | --- | ---: | --- |
@@ -135,7 +142,7 @@ Run **Test crawler geometry** and **Test hand tools** from the project menu. In 
 
 ## Local excavation saves
 
-New prototype scenes restore the mountain automatically on Play. F5 saves excavation and trade changes together. Autosave runs every 60 seconds and when leaving Play Mode. The upper-right readout shows excavated volume and mountain completion. DTM5 stores individual ranks, vehicle purchases and lift upgrades. Loading DTM1–4 preserves previous purchases, applies former shared levels to owned tools and keeps previously unlocked crawlers. Back up saves before upgrading. Older builds cannot read DTM5. DTM4 adds the parked crawler position and heading. Players load on foot. DTM3 includes tool ownership and selection. DTM2 retains backpack, money and upgrades. DTM1 retains excavations with empty cargo. Both older formats keep all three tools unlocked and select the pickaxe. DTM1–3 saves start the crawler at the garage. Older builds cannot read DTM4. Player position is not persisted. Menu preferences are stored separately in PlayerPrefs.
+New prototype scenes restore the mountain automatically on Play. F5 saves excavation and trade changes together. Autosave runs every 60 seconds and when leaving Play Mode. The upper-right readout shows excavated volume and mountain completion. DTM6 adds shared boots. Saves from DTM1–5 start with level zero boots. Older builds cannot load DTM6. DTM5 stores individual ranks, vehicle purchases and lift upgrades. Loading DTM1–4 preserves previous purchases, applies former shared levels to owned tools and keeps previously unlocked crawlers. Back up saves before upgrading. Older builds cannot read DTM5. DTM4 adds the parked crawler position and heading. Players load on foot. DTM3 includes tool ownership and selection. DTM2 retains backpack, money and upgrades. DTM1 retains excavations with empty cargo. Both older formats keep all three tools unlocked and select the pickaxe. DTM1–3 saves start the crawler at the garage. Older builds cannot read DTM4. Player position is not persisted. Menu preferences are stored separately in PlayerPrefs.
 
 Each seed shares one slot across scenes in the same project. Files live under `Application.persistentDataPath` as `mountain-42.dtm` for the default seed. The previous revision is kept as `.dtm.bak`. If loading fails, saving is disabled for that session and the game attempts to open the backup. To recover, exit Play Mode, move the damaged file aside and copy the backup to the original name. For a fresh world move both files aside while stopped.
 
