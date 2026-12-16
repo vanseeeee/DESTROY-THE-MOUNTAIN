@@ -153,7 +153,7 @@ namespace DestroyTheMountain.Player
                 {
                     nextJob=Time.time+.2f;
                     nextStep[i]=Time.time+MiningState.BorePeriod(level);
-                    bool hit=mountain.Mine(new DigCommand(job.Point,MiningState.Radius(Machine.Bores,level),9+level))==
+                    bool hit=mountain.Mine(new DigCommand(job.Point,MiningState.Radius(Machine.Bores,level),9+level),MiningState.Bores)==
                         DestructibleMountain.StrikeResult.Hit;
                     if (hit) Impact(job.Point,-job.Direction,1);
                     bag.StepBore(i,hit);

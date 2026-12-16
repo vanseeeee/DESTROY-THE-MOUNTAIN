@@ -147,7 +147,14 @@ namespace DestroyTheMountain.Mountain
         private void Update()
         {
             if (pending != null && pending.IsCompleted) FinishSave();
-            if (Visiting || MenuVisible || !writable) return;
+            if (Visiting || !writable) return;
+            if (finishRequested && pending==null)
+            {
+                finishRequested=false;
+                if (Changed) BeginAutosave();
+                nextSave=Time.unscaledTime+60;
+            }
+            if (MenuVisible) return;
             if (mountain.RemovedSamples<mountain.InitialSamples)
             {
                 clock+=Time.deltaTime;
@@ -160,6 +167,15 @@ namespace DestroyTheMountain.Mountain
             nextSave = Time.unscaledTime + 60;
         }
 
+        internal void SaveFinish()
+        {
+            if (Visiting || !writable) return;
+            // Keep the final frame responsive even if a periodic save is in flight.
+            nextSave=0;
+            finishRequested=true;
+        }
+
+        private bool finishRequested;
         private bool Changed => journal.Count != savedCount || mountain.Inventory.Revision != savedRevision;
 
         private void BeginAutosave()

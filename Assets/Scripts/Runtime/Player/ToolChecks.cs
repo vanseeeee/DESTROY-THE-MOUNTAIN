@@ -43,6 +43,8 @@ namespace DestroyTheMountain.Player
             CheckAutoSale();
             var geometry = new ToolGeometry();
             CheckMesh(geometry.Skiff());
+            foreach (ToolGeometry.DeliveryPart part in Enum.GetValues(typeof(ToolGeometry.DeliveryPart)))
+                CheckMesh(geometry.Delivery(part));
             for (int i=0;i<6;i++) CheckMesh(geometry.Miner(i));
             for (int level=0;level<=5;level++) CheckMesh(geometry.Build(HandTool.Pick,false,level));
             foreach (var id in new[] {HandTool.Breaker, HandTool.Auger, HandTool.Corer, HandTool.Plasma, HandTool.Resonator})
@@ -103,7 +105,16 @@ namespace DestroyTheMountain.Player
             if (loaded.ReachBonus!=3.75f || loaded.JumpFactor!=1.75f || loaded.PlayedSeconds!=1 ||
                 loaded.Sales!=sold || loaded.Shipments!=1 || loaded.Bonuses!=expectedBonus || loaded.ProductiveHits!=3)
                 throw new Exception("Campaign stats lost or duplicated.");
-            loaded.RecordStrike(32,101,101,rules);
+            loaded.RecordStrike(32,90,101,rules,2);
+            loaded.RecordStrike(90,101,101,rules,MiningState.Bores);
+            var completed=DigJournal.Encode(42,Array.Empty<DigCommand>(),loaded);
+            DigJournal.Decode(completed,42,out var team);
+            if (team.Units(0)!=32 || team.Hits(0)!=3 || team.Units(2)!=58 ||
+                team.Units(MiningState.Bores)!=11 || team.ProductiveHits!=5)
+                throw new Exception("Finish contributions did not survive reload.");
+            team.NewGuest(2);
+            if (team.Units(2)!=0 || team.ProductiveHits!=5)
+                throw new Exception("Replacement inherited a previous guest's work.");
             for (int i=4;i<=10;i++) expectedBonus+=rules.Reward(i);
             if (loaded.Bonuses!=expectedBonus) throw new Exception("Missing completion bonus.");
             var bag=new MiningState();

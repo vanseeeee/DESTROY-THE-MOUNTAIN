@@ -63,6 +63,7 @@ namespace DestroyTheMountain.Player
                 previousBackground=Application.runInBackground;
                 Application.runInBackground=true;
                 link=new LanSession(save,panel.Station);
+                if (!host) finishSeen=false;
                 link.Impact=point =>
                 {
                     if (Vector3.Distance(point,view.transform.position)<36)
@@ -100,6 +101,8 @@ namespace DestroyTheMountain.Player
             ClearPartners();
             if (save.Visiting)
             {
+                CloseDelivery();
+                finishSeen=false;
                 save.Leave();
                 var crawler=GetComponent<DrillCrawler>();
                 if (crawler) crawler.RestoreLocalRig();

@@ -80,6 +80,8 @@ namespace DestroyTheMountain.Coop
                     }
                     else if (stage==1 && host.Journal.Count==2 && guest.World.RemovedSamples==host.World.RemovedSamples)
                     {
+                        if (host.World.Inventory.Hits(1)!=1 || host.World.Inventory.Units(1)<=0)
+                            throw new Exception("Missing guest contribution.");
                         client.Sell();
                         stage++;
                     }
@@ -113,6 +115,9 @@ namespace DestroyTheMountain.Coop
                     else if (stage==4 && client.Count==size && server.Count==size &&
                         Array.TrueForAll(peers,p=>p.Count==size))
                     {
+                        foreach (var late in extra)
+                            if (late.World.Inventory.Units(1)!=host.World.Inventory.Units(1))
+                                throw new Exception("Late contribution mismatch.");
                         foreach (var peer in peers)
                             if (peer.Players[1].Outfit!=5) throw new Exception("Late outfit mismatch.");
                         foreach (var late in extra)

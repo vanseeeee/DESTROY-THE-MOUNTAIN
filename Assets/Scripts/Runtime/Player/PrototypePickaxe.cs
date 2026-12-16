@@ -179,6 +179,7 @@ namespace DestroyTheMountain.Player
         private void OnDisable()
         {
             cycle.Cancel();
+            if (skiff) skiff.SetActive(false);
             rig?.Hide();
             if (panel) panel.AimedOre = null;
         }

@@ -124,7 +124,7 @@ namespace DestroyTheMountain.Coop
             peer.NextStrike=clock+delay*.9f;
             var center=contact+direction*(mode==0 ? 1.5f : radius*.34f);
             SyncWorld(0);
-            if (World.Mine(new DigCommand(center,radius,mode==0 ? 16+3*level : radius*1.7f))
+            if (World.Mine(new DigCommand(center,radius,mode==0 ? 16+3*level : radius*1.7f),id)
                 !=DestructibleMountain.StrikeResult.Hit) return;
             SyncWorld(id);
             Impact?.Invoke(contact);

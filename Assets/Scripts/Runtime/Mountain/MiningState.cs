@@ -73,7 +73,8 @@ namespace DestroyTheMountain.Mountain
         internal const int BootsBytes = VehicleBytes + 1;
         internal const int TradeBytes = BootsBytes + 1;
         internal const int IndustryBytes = TradeBytes + 4 + 2*(6*sizeof(float)+2);
-        internal const int SaveBytes = IndustryBytes + CampaignBytes;
+        internal const int StatsBytes = IndustryBytes + CampaignBytes;
+        internal const int SaveBytes = StatsBytes + CrewBytes;
         public const int TradeLimit = 5;
         public const int TradePercent = 20;
         private int crystalTrade;
@@ -306,6 +307,7 @@ namespace DestroyTheMountain.Mountain
             writer.Write((byte)crystalTrade);
             WriteIndustry(writer);
             WriteCampaign(writer);
+            WriteCrew(writer);
         }
 
         internal static MiningState Read(BinaryReader reader, int bytes)
@@ -381,7 +383,8 @@ namespace DestroyTheMountain.Mountain
                 if (state.crystalTrade>TradeLimit) throw new InvalidDataException("Invalid crystal trade level.");
             }
             if (bytes>=IndustryBytes) state.ReadIndustry(reader);
-            if (bytes==SaveBytes) state.ReadCampaign(reader);
+            if (bytes>=StatsBytes) state.ReadCampaign(reader);
+            if (bytes>=SaveBytes) state.ReadCrew(reader);
             return state;
         }
     }

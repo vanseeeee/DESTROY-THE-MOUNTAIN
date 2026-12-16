@@ -140,6 +140,7 @@ namespace DestroyTheMountain.Player
             UpdateLink();
             var keys=Keyboard.current;
             bool escape=keys?.escapeKey.wasPressedThisFrame==true;
+            if (UpdateDelivery(escape || keys?.enterKey.wasPressedThisFrame==true)) return;
             if (!open)
             {
                 if (escape && !panel.BlocksInput) Show();
@@ -303,6 +304,12 @@ namespace DestroyTheMountain.Player
             GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
             float w=Screen.width/scale,h=Screen.height/scale;
             float x=Mathf.Min(w*.077f,120),y=(h-516)*.5f;
+            if (delivery!=null)
+            {
+                DrawDelivery(w,h);
+                GUI.matrix=previous;
+                return;
+            }
             if (playing) Box(new Rect(0,0,w,h),new Color(.04f,.05f,.145f,.39f));
             GUI.DrawTexture(new Rect(0,0,Mathf.Max(845,w*.66f),h),shade);
             if (margin) GUI.DrawTextureWithTexCoords(new Rect(0,0,240,h),margin,new Rect(0,0,1,1));
@@ -323,8 +330,12 @@ namespace DestroyTheMountain.Player
             {
                 Box(new Rect(x,y+10,32,4),Ice,2);
                 Text(new Rect(x+44,y,320,24),"DESTROY THE MOUNTAIN",15,Ice,true);
-                Text(new Rect(x-4,y+32,460,99),"СНЕСИ",84,Color.white,true);
-                Text(new Rect(x-4,y+113,460,99),"ГОРУ",84,Gold,true);
+                Text(new Rect(x-4,y+32,460,99),playing && Complete ? "ФИНАЛ" : "СНЕСИ",84,Color.white,true);
+                if (playing && Complete)
+                {
+                    if (Button(x,y+139,"Повторить финал",false,"100 %")) BeginDelivery();
+                }
+                else Text(new Rect(x-4,y+113,460,99),"ГОРУ",84,Gold,true);
                 Text(new Rect(x,y+212,445,32),playing ? "Пауза" : save.MenuStatus,16,Color.white,true);
                 if (Button(x,y+265,playing || save.HasWorld ? "Продолжить" : "Играть",true,"ENTER")) resume=true;
                 if (Button(x,y+334,"Кооператив",false,link==null ? "VPN / LAN" : $"{link.Count} / 4"))
@@ -345,6 +356,7 @@ namespace DestroyTheMountain.Player
 
         private void OnDisable()
         {
+            CloseDelivery();
             mic.Stop();
             if (settings) Store();
             if (open && playing)

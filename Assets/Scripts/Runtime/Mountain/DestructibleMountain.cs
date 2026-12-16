@@ -43,6 +43,7 @@ namespace DestroyTheMountain.Mountain
 
         internal int Seed => seed;
         internal event System.Action<DigCommand> Dug;
+        internal Vector3? LastBreak { get; set; }
 
         public int InitialSamples => field?.InitialSamples ?? 0;
         public int RemovedSamples => field?.RemovedSamples ?? 0;
@@ -244,11 +245,12 @@ namespace DestroyTheMountain.Mountain
         public enum StrikeResult { Miss, Full, Hit }
 
         public StrikeResult Mine(DigCommand command) => Apply(command, true);
+        internal StrikeResult Mine(DigCommand command,int author) => Apply(command,true,false,author);
 
         internal void Replicate(DigCommand local) =>
             Apply(new DigCommand(transform.TransformPoint(local.Center),local.Radius,local.Strength),false,true);
 
-        private StrikeResult Apply(DigCommand command, bool collect, bool replica=false)
+        private StrikeResult Apply(DigCommand command, bool collect, bool replica=false,int author=0)
         {
             LastAutoSale = 0;
             int amount = 0;
@@ -273,8 +275,10 @@ namespace DestroyTheMountain.Mountain
             if (collect)
             {
                 LastAutoSale = Inventory.Deposit(loot,amount,Balance);
-                Inventory.RecordStrike(before,field.RemovedSamples,field.InitialSamples,Balance);
+                Inventory.RecordStrike(before,field.RemovedSamples,field.InitialSamples,Balance,author);
             }
+            if ((collect || replica) && before<field.InitialSamples && field.RemovedSamples>=field.InitialSamples)
+                LastBreak=command.Center;
             // The journal and inventory commit immediately. Keep tiny hits responsive.
             if (RebuildPending)
             {
@@ -313,6 +317,7 @@ namespace DestroyTheMountain.Mountain
         {
             if (field == null || ModifiedPages != 0)
                 throw new System.InvalidOperationException("Restore needs a fresh mountain.");
+            LastBreak=null;
             Inventory = inventory;
             foreach (var command in journal) Carve(command);
             RebuildDirty();

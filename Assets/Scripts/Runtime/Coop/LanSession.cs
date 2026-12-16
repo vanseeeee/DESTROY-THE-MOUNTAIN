@@ -21,7 +21,7 @@ namespace DestroyTheMountain.Coop
     // Slot zero is the host. A client only talks to zero, never to the other guests.
     internal sealed partial class LanSession : IDisposable
     {
-        private const int Version=0x44544d09;
+        private const int Version=0x44544d0a;
         internal const int Limit=4, VoiceSamples=320;
         private enum Kind : byte { Hello, World, Pose, Request, Dig, Inventory, Sell, Full, Voice, Seat, Pulse, Flash, Bore, Busy }
         private sealed class Peer
@@ -46,6 +46,8 @@ namespace DestroyTheMountain.Coop
         private int pin;
         private float clock,nextPose;
         internal bool Hosting => listener!=null;
+        internal bool JoinedFinished { get; private set; }
+        internal int ConfirmedVolume { get; private set; }
         internal int LocalId { get; private set; }
         internal int Count
         {
@@ -301,6 +303,7 @@ namespace DestroyTheMountain.Coop
                 {
                     if (type!=Kind.Hello || r.ReadInt32()!=Version || r.ReadInt32()!=pin)
                         throw new InvalidDataException("неверный код или версия игры");
+                    if (World.RemovedSamples<World.InitialSamples) World.Inventory.NewGuest(id);
                     peer.Sequence=save.Journal.Count;
                     peer.Revision=World.Inventory.Revision;
                     var snapshot=DigJournal.Encode(World.Seed,save.Journal,World.Inventory);
@@ -318,6 +321,8 @@ namespace DestroyTheMountain.Coop
                     var history=DigJournal.Decode(r.ReadBytes(data.Length-2),World.Seed,out var inventory);
                     peer.Sequence=history.Count;
                     save.Visit(history,inventory);
+                    JoinedFinished=World.InitialSamples>0 && World.RemovedSamples>=World.InitialSamples;
+                    ConfirmedVolume=World.RemovedSamples;
                 }
                 peer.Ready=true;
                 return;
@@ -394,6 +399,7 @@ namespace DestroyTheMountain.Coop
                 case Kind.Inventory when !Hosting:
                     if (r.ReadInt32()!=World.RemovedSamples) throw new InvalidDataException("различается объём горы");
                     World.SetReplicaInventory(MiningState.Read(r,MiningState.SaveBytes));
+                    ConfirmedVolume=World.RemovedSamples;
                     break;
                 case Kind.Full when !Hosting:
                     Full?.Invoke();
@@ -415,7 +421,7 @@ namespace DestroyTheMountain.Coop
             peer.NextStrike=clock+tool.BasePeriod/bag.SpeedFor(slot)*.88f;
             SyncWorld(0);
             var result=World.Mine(new DigCommand(center,3.2f*tool.Radius*bag.RadiusFor(slot),
-                4f*tool.Strength*bag.StrengthFor(slot)));
+                4f*tool.Strength*bag.StrengthFor(slot)),id);
             if (result==DestructibleMountain.StrikeResult.Hit)
             {
                 SyncWorld(id);

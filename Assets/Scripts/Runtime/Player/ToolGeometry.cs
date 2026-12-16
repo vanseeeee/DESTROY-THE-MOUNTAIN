@@ -6,7 +6,7 @@ namespace DestroyTheMountain.Player
     internal enum HandTool { Pick, Breaker, Auger, Corer, Plasma, Resonator }
 
     // All profiles are in millimetres. Each moving assembly is a single mesh.
-    internal sealed class ToolGeometry
+    internal sealed partial class ToolGeometry
     {
         private const int Suit=0x235c82, Shell=0xff922c;
         private const int Ink=0x172638, Rubber=0x263645, Iron=0x536e81, Edge=0xacc5cf,
