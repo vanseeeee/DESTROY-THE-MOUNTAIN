@@ -77,7 +77,11 @@ namespace DestroyTheMountain.Mountain
                         int id=Page(x,y,z), slot=Slot(x,y,z);
                         int current=Read(x,y,z);
                         if (value>=current) continue;
-                        if (current>0 && value<0) air++;
+                        if (current>0 && value<0)
+                        {
+                            air++;
+                            openings[id]|=1<<(y%N);
+                        }
                         var page=pages[id] ??= new sbyte[N*N*N];
                         natural[id]=page;
                         page[slot]=(sbyte)value;

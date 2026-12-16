@@ -36,9 +36,13 @@ namespace DestroyTheMountain.Mountain
             indices.Clear();
             normals.Clear();
             colors.Clear();
+            int layers=field.ActiveLayers(chunk);
+            if (layers==0) return;
+            int needed=layers|(layers<<1);
             for (int z=0;z<Row;z++)
             for (int y=0;y<Row;y++)
             {
+                if ((needed & (1<<y))==0) continue;
                 int row=z*Row+y;
                 signs[row]=field.CopyRow(chunk.x*N,chunk.y*N+y-1,chunk.z*N+z-1,samples,cuts,row*Row);
             }
@@ -46,6 +50,7 @@ namespace DestroyTheMountain.Mountain
             for (int z = 0; z <= N; z++)
             for (int y = 0; y <= N; y++)
             {
+                if ((layers & (1<<y))==0) continue;
                 int row=z*Row+y;
                 if ((signs[row]|signs[row+1]|signs[row+Row]|signs[row+Row+1])!=3) continue;
                 BuildStrip(chunk,field,seed,y,z);

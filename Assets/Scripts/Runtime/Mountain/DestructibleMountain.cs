@@ -285,8 +285,8 @@ namespace DestroyTheMountain.Mountain
                 foreach (var index in dirty) deferred.Add(index);
                 ClearDirty();
             }
-            else if ((collect || replica) && backgroundRebuilds && local.Radius >= 8 &&
-                     dirty.Count <= ChunkBatch.Limit)
+            else if ((collect || replica) && backgroundRebuilds && dirty.Count<=ChunkBatch.Limit &&
+                     (author==MiningState.Bores || local.Radius>=8 || (local.Radius>=4.7f && dirty.Count>1)))
                 Schedule();
             else RebuildDirty();
             if (!replica) Dug?.Invoke(local);

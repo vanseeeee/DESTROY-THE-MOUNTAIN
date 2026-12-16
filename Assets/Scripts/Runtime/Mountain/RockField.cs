@@ -15,10 +15,49 @@ namespace DestroyTheMountain.Mountain
         // Heights never change. Share existing page storage with the single reader
         // and detach only pages hit again before the reader finishes.
         private RockField reader;
+        // A bit marks a horizontal level containing at least one excavated sample.
+        // Removal is monotone, so bits never need clearing within a world.
+        private readonly int[] openings=new int[Across*Layers*Across];
+
+        // Heights are immutable. Cache the lowest sample in each column of
+        // chunks, including the halo. Each worker owns a separate cache.
+        private readonly int[] solidUntil=new int[Across*Across];
+
+        // Deep in solid rock only cells touching air can generate triangles.
+        // Include the one-sample halo, the bottom clamp and neighbouring pages.
+        internal int ActiveLayers(Vector3Int chunk)
+        {
+            const int all=(1<<(N+1))-1;
+            int x=chunk.x*N, y=chunk.y*N, z=chunk.z*N;
+            if (x==0 || z==0 || x+N>=Width || z+N>=Width || y+N>=Depth) return all;
+            int column=chunk.z*Across+chunk.x;
+            if (solidUntil[column]==0)
+            {
+                float lowest=Depth;
+                for (int k=z-1;k<=z+N;k++)
+                {
+                    int row=k*(Width+1)+x;
+                    for (int i=-1;i<=N;i++) lowest=Mathf.Min(lowest,heights[row+i]);
+                }
+                solidUntil[column]=1+Mathf.Max(0,Mathf.CeilToInt(lowest));
+            }
+            if (y+N>=solidUntil[column]-1) return all;
+
+            int air=0;
+            for(int k=chunk.z-1;k<=chunk.z+1;k++)
+            for(int i=chunk.x-1;i<=chunk.x+1;i++)
+            {
+                int page=(k*Layers+chunk.y)*Across+i;
+                int below=y==0 ? openings[page]&1 : (openings[page-Across]>>(N-1))&1;
+                air|=below | (openings[page]<<1) | ((openings[page+Across]&1)<<(N+1));
+            }
+            return (air | (air>>1)) & all;
+        }
 
         internal void SharePages(RockField snapshot)
         {
             System.Array.Copy(pages,snapshot.pages,pages.Length);
+            System.Array.Copy(openings,snapshot.openings,openings.Length);
             reader = snapshot;
         }
 
@@ -202,7 +241,11 @@ namespace DestroyTheMountain.Mountain
                 pages[index] = (sbyte[])pages[index].Clone();
             pages[index][Slot(x,y,z)] = (sbyte)next;
             broken = current > 0 && next < 0;
-            if (broken) RemovedSamples++;
+            if (broken)
+            {
+                openings[index]|=1<<(y%N);
+                RemovedSamples++;
+            }
             return true;
         }
     }
