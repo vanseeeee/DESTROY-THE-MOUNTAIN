@@ -276,7 +276,7 @@ namespace DestroyTheMountain.Player
                 Text(new Rect(x-4,y+113,460,99),"ГОРУ",84,Gold,true);
                 Text(new Rect(x,y+212,445,32),playing ? "Пауза" : save.MenuStatus,16,Color.white,true);
                 if (Button(x,y+265,playing || save.HasWorld ? "Продолжить" : "Играть",true,"ENTER")) resume=true;
-                if (Button(x,y+334,"Кооператив",false,link==null ? "LAN" : $"{link.Count} / 4"))
+                if (Button(x,y+334,"Кооператив",false,link==null ? "VPN / LAN" : $"{link.Count} / 4"))
                     lobby=true;
                 if (Button(x,y+403,"Настройки")) settings=true;
                 if (Button(x,y+472,"Выйти из игры"))

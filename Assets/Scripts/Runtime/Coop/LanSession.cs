@@ -35,6 +35,7 @@ namespace DestroyTheMountain.Coop
         private readonly Peer[] peers=new Peer[Limit];
         internal readonly MinerPose[] Players={new MinerPose(),new MinerPose(),new MinerPose(),new MinerPose()};
         private TcpListener listener;
+        private IPAddress vpnAddress;
         private readonly MountainSave save;
         private readonly Vector3 station;
         private readonly MemoryStream output=new MemoryStream();
@@ -68,10 +69,13 @@ namespace DestroyTheMountain.Coop
             writer=new BinaryWriter(output);
         }
 
-        internal void Listen(int code,bool loopback=false)
+        internal IPAddress VpnAddress => vpnAddress;
+
+        internal void Listen(int code,bool loopback=false,bool radmin=false)
         {
             pin=code;
-            listener=new TcpListener(loopback ? IPAddress.Loopback : IPAddress.Any,LanWire.Port);
+            vpnAddress=radmin ? RadminNetwork.RequireAddress() : null;
+            listener=new TcpListener(vpnAddress ?? (loopback ? IPAddress.Loopback : IPAddress.Any),LanWire.Port);
             listener.Start(Limit);
         }
 
@@ -154,7 +158,9 @@ namespace DestroyTheMountain.Coop
             if (Hosting && listener.Pending())
             {
                 var socket=listener.AcceptTcpClient();
-                if (LanWire.Local(((IPEndPoint)socket.Client.RemoteEndPoint).Address)) Accept(new LanWire(socket));
+                var local=((IPEndPoint)socket.Client.LocalEndPoint).Address;
+                var remote=((IPEndPoint)socket.Client.RemoteEndPoint).Address;
+                if (RadminNetwork.Allows(vpnAddress,local,remote)) Accept(new LanWire(socket));
                 else socket.Close();
             }
             for (int i=0;i<Limit;i++)

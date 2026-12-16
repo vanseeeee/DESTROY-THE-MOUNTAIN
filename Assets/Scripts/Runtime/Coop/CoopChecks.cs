@@ -1,5 +1,7 @@
 #if UNITY_EDITOR
 using System;
+using System.Net;
+using System.Net.NetworkInformation;
 using UnityEditor;
 using UnityEngine;
 
@@ -10,6 +12,21 @@ namespace DestroyTheMountain.Coop
         [MenuItem("Tools/Destroy the Mountain/Test voice and Steam invites")]
         internal static void Verify()
         {
+            var vpn=IPAddress.Parse("26.3.4.5");
+            var guest=IPAddress.Parse("26.17.8.9");
+            var lan=IPAddress.Parse("192.168.1.10");
+            if (!RadminNetwork.Matches("Ethernet","Famatech Radmin VPN Ethernet Adapter",OperationalStatus.Up,vpn) ||
+                !RadminNetwork.Matches("Radmin VPN","Virtual",OperationalStatus.Up,vpn) ||
+                RadminNetwork.Matches("Ethernet","Virtual",OperationalStatus.Up,vpn) ||
+                RadminNetwork.Matches("Radmin VPN","Virtual",OperationalStatus.Down,vpn) ||
+                RadminNetwork.Matches("Radmin VPN","Virtual",OperationalStatus.Up,lan) ||
+                !RadminNetwork.Allows(vpn,vpn,guest) || RadminNetwork.Allows(vpn,lan,guest) ||
+                RadminNetwork.Allows(vpn,vpn,lan) || RadminNetwork.Allows(null,vpn,guest) ||
+                RadminNetwork.Allows(null,lan,guest) || !RadminNetwork.Allows(null,lan,lan) ||
+                RadminNetwork.Allows(vpn,vpn,IPAddress.IPv6Loopback))
+                throw new Exception("Radmin adapter or peer isolation failed.");
+            Debug.Log("PASS Radmin adapter detection and VPN/LAN isolation.");
+
             var mic=new ProximityVoice();
             if (!mic.Gate(0)) throw new Exception("PTT must bypass voice detection.");
             mic.Automatic=true;

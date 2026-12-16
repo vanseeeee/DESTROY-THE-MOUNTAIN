@@ -37,7 +37,7 @@ namespace DestroyTheMountain.Player
             if (!focused) mic.Stop();
         }
         private bool lobby, previousBackground;
-        private string address="127.0.0.1", code="", status="", hostAddress;
+        private string address="", code="", status="", hostAddress;
         private Vector3 spawn;
         private int hostPin;
         private GUIStyle entry;
@@ -54,7 +54,7 @@ namespace DestroyTheMountain.Player
             return "127.0.0.1";
         }
 
-        private void StartLink(bool host,bool viaSteam=false)
+        private void StartLink(bool host,bool viaSteam=false,bool radmin=false)
         {
             if (link!=null) return;
             if (host && save.ReadOnly) { status="мир открыт только для чтения"; return; }
@@ -78,9 +78,9 @@ namespace DestroyTheMountain.Player
                 link.Full=()=>panel.Notify("Рюкзак полон · продайте добычу");
                 if (host)
                 {
-                    hostAddress=LocalAddress();
                     hostPin=UnityEngine.Random.Range(100000,1000000);
-                    link.Listen(hostPin);
+                    link.Listen(hostPin,radmin:radmin);
+                    hostAddress=link.VpnAddress?.ToString() ?? LocalAddress();
                     panel.Session=link;
                 }
 #if DTM_STEAM && UNITY_STANDALONE_WIN
@@ -214,7 +214,7 @@ namespace DestroyTheMountain.Player
                     link.Hosting ? "Ждём напарника…" : "Подключение…",23,Color.white,true);
                 if (link.Hosting)
                 {
-                    Text(new Rect(x,y+177,430,37),"IP    "+hostAddress,21,Ice,true);
+                    Text(new Rect(x,y+177,430,37),(link.VpnAddress==null ? "LAN    " : "Radmin VPN    ")+hostAddress,21,Ice,true);
                     Text(new Rect(x,y+223,430,40),"Код    "+hostPin,27,Gold,true);
                 }
 #if DTM_STEAM && UNITY_STANDALONE_WIN
@@ -237,17 +237,17 @@ namespace DestroyTheMountain.Player
                 else
 #endif
                 {
-                    if (Button(x,y+110,"Открыть мир",true,"ХОСТ")) StartLink(true);
-                    Text(new Rect(x,y+174,440,29),"Откроется твоё текущее сохранение",15,Soft);
+                    if (Button(x,y+102,"Открыть мир",true,"RADMIN VPN")) StartLink(true,radmin:true);
+                    if (Button(x,y+167,"Открыть мир",false,"LAN")) StartLink(true);
                 }
-                Text(new Rect(x,y+222,226,28),"IPv4 хоста",16,Ice,true);
-                Text(new Rect(x+233,y+222,125,28),"Код",16,Ice,true);
+                Text(new Rect(x,y+236,226,28),"IPv4 хоста · VPN / LAN",16,Ice,true);
+                Text(new Rect(x+233,y+236,125,28),"Код",16,Ice,true);
                 if (entry==null) entry=new GUIStyle(GUI.skin.textField)
                     { fontSize=18, alignment=TextAnchor.MiddleCenter };
-                address=GUI.TextField(new Rect(x,y+254,219,43),address,15,entry);
-                code=GUI.TextField(new Rect(x+233,y+254,123,43),code,6,entry);
-                if (Button(x,y+315,"Присоединиться")) StartLink(false);
-                Text(new Rect(x,y+383,440,26),"Общий рюкзак · покупки у хоста",15,Soft);
+                address=GUI.TextField(new Rect(x,y+267,219,43),address,15,entry);
+                code=GUI.TextField(new Rect(x+233,y+267,123,43),code,6,entry);
+                if (Button(x,y+322,"Присоединиться")) StartLink(false);
+                Text(new Rect(x,y+383,440,26),"для Radmin введи IP друга вида 26.x.x.x",15,Soft);
             }
             else Text(new Rect(x,y+140,460,50),"Выйди из техники для подключения",16,Soft);
             if (link==null) Text(new Rect(x,y+411,470,40),status,15,Gold);
