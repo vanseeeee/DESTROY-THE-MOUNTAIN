@@ -15,6 +15,14 @@ namespace DestroyTheMountain.Mountain
             new Vector3Int(138,109,42), new Vector3Int(-41,244,64)
         };
 
+        internal static float GeodeResonance(Vector3 position)
+        {
+            float nearest=32;
+            foreach (var g in Geodes)
+                nearest=Mathf.Min(nearest,Vector3.Distance(position,new Vector3(g.x,g.y,g.z)));
+            return Mathf.SmoothStep(0,1,(32-nearest)/16);
+        }
+
         internal static bool IsGeode(int x,int y,int z)
         {
             float px=x*Spacing-HalfWidth, py=y*Spacing, pz=z*Spacing-HalfWidth;

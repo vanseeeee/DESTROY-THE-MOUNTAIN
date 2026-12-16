@@ -14,8 +14,6 @@ namespace DestroyTheMountain.Player
         private readonly RemoteMiner[] partners=new RemoteMiner[LanSession.Limit];
         private readonly bool[] muted=new bool[LanSession.Limit];
         private readonly ProximityVoice mic=new ProximityVoice();
-        private float nextCaveProbe;
-        private bool inCave;
 #if DTM_STEAM && UNITY_STANDALONE_WIN
         private readonly SteamBridge steam=new SteamBridge();
         private bool announced;
@@ -166,12 +164,6 @@ namespace DestroyTheMountain.Player
                 panel.Notify("Напарник подключён");
             }
             var keys=Keyboard.current;
-            if (Time.unscaledTime>=nextCaveProbe)
-            {
-                nextCaveProbe=Time.unscaledTime+.25f;
-                inCave=Physics.Raycast(view.transform.position,Vector3.up,out var ceiling,34) &&
-                    ceiling.collider.GetComponentInParent<Mountain.DestructibleMountain>();
-            }
             for (int i=0;i<partners.Length;i++)
             {
                 var pose=link.Players[i];
@@ -184,7 +176,7 @@ namespace DestroyTheMountain.Player
                 }
                 partners[i] ??= new RemoteMiner();
                 partners[i].Draw(pose,view.transform.position,save.World.Inventory.PickLevel);
-                partners[i].Mix(view.transform.position,muted[i] || open ? 0 : mic.Volume,inCave);
+                partners[i].Mix(view.transform.position,muted[i] || open ? 0 : mic.Volume,soundscape.Inside);
                 if (!open && keys!=null && keys[(Key)((int)Key.F1+i)].wasPressedThisFrame)
                 {
                     muted[i]=!muted[i];

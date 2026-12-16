@@ -9,6 +9,7 @@ namespace DestroyTheMountain.Mountain
     {
         [SerializeField, Range(5f,120f)] private float cycleMinutes=30;
         private static readonly int Atmosphere=Shader.PropertyToID("_DTMAtmosphere");
+        internal static float Night { get; private set; }
         private Light key;
         private Color fog,ambient,originalColor;
         private float originalIntensity;
@@ -32,6 +33,7 @@ namespace DestroyTheMountain.Mountain
             float angle=phase*2*Mathf.PI;
             float altitude=.33f+.64f*Mathf.Cos(angle);
             float night=1-Mathf.SmoothStep(0,1,(altitude+.15f)/.22f);
+            Night=night;
             float dusk=(1-night)*(1-Mathf.SmoothStep(0,1,(altitude-.02f)/.44f));
             float elevation=6+Mathf.Abs(altitude)*55;
             float azimuth=-35+86*Mathf.Sin(angle);
@@ -47,6 +49,7 @@ namespace DestroyTheMountain.Mountain
 
         private void OnDisable()
         {
+            Night=0;
             Shader.SetGlobalVector(Atmosphere,Vector4.zero);
             RenderSettings.fogColor=fog;
             RenderSettings.ambientLight=ambient;

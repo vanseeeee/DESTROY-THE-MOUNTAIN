@@ -39,6 +39,7 @@ namespace DestroyTheMountain.Player
             view=GetComponentInChildren<Camera>();
             motor=GetComponent<PrototypeFirstPersonController>();
             panel=GetComponent<MiningPanel>();
+            soundscape=new Soundscape(GetComponent<PrototypePickaxe>());
             controls=new Behaviour[] { motor, panel, GetComponent<PrototypePickaxe>(),
                 GetComponent<DrillCrawler>(), GetComponent<IndustrialTools>() };
             restore=new bool[controls.Length];
@@ -89,6 +90,8 @@ namespace DestroyTheMountain.Player
         private void Store()
         {
             PlayerPrefs.SetFloat("dtm.volume",volume);
+            PlayerPrefs.SetFloat("dtm.ambience",soundscape.Ambience);
+            PlayerPrefs.SetFloat("dtm.music",soundscape.Music);
             PlayerPrefs.SetFloat("dtm.mouse",sensitivity);
             PlayerPrefs.SetFloat("dtm.fov",fov);
             PlayerPrefs.SetInt("dtm.outfit",Workwear.Selected);
@@ -133,6 +136,7 @@ namespace DestroyTheMountain.Player
 
         private void Update()
         {
+            soundscape.Tick(view.transform.position,save.World,playing);
             UpdateLink();
             var keys=Keyboard.current;
             bool escape=keys?.escapeKey.wasPressedThisFrame==true;
@@ -169,6 +173,7 @@ namespace DestroyTheMountain.Player
         private void Back()
         {
             Store();
+            if (audioOptions) { soundscape.Preview(false); audioOptions=false; return; }
             if (wardrobe) { wardrobe=false; return; }
             if (voiceOptions) { voiceOptions=false; return; }
             settings=false;
@@ -210,7 +215,8 @@ namespace DestroyTheMountain.Player
             return next;
         }
 
-        private bool voiceOptions, wardrobe;
+        private Soundscape soundscape;
+        private bool voiceOptions, wardrobe, audioOptions;
         private Texture2D portraits;
 
         private void Wardrobe(float x,float y)
@@ -235,6 +241,16 @@ namespace DestroyTheMountain.Player
 
         private void Options(float x,float y)
         {
+            if (audioOptions)
+            {
+                Text(new Rect(x,y,390,60),"Звук",39,Color.white,true);
+                volume=Slider(x,y+81,"Общая громкость",volume,0,1,$"{volume*100:0}%");
+                soundscape.Ambience=Slider(x,y+162,"Окружение",soundscape.Ambience,0,1,$"{soundscape.Ambience*100:0}%");
+                soundscape.Music=Slider(x,y+243,"Музыка",soundscape.Music,0,1,$"{soundscape.Music*100:0}%");
+                Apply();
+                if (Button(x,y+354,"Готово",true,"ESC")) Back();
+                return;
+            }
             if (wardrobe) { Wardrobe(x,y); return; }
             if (voiceOptions)
             {
@@ -255,7 +271,11 @@ namespace DestroyTheMountain.Player
                 return;
             }
             Text(new Rect(x,y,360,60),"Настройки",39,Color.white,true);
-            volume=Slider(x,y+64,"Громкость",volume,0,1,$"{volume*100:0}%");
+            if (Button(x,y+64,"Звук",false,$"{volume*100:0}%"))
+            {
+                soundscape.Preview(true);
+                audioOptions=true;
+            }
             sensitivity=Slider(x,y+130,"Чувствительность мыши",sensitivity,.5f,4,$"{sensitivity:0.00}");
             fov=Slider(x,y+196,"Поле зрения",fov,55,95,$"{fov:0}°");
             Apply();
@@ -342,6 +362,7 @@ namespace DestroyTheMountain.Player
 #if DTM_STEAM && UNITY_STANDALONE_WIN
             steam.Dispose();
 #endif
+            soundscape?.Dispose();
             if (shade) Destroy(shade);
         }
     }

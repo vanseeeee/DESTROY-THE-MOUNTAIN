@@ -31,6 +31,14 @@ namespace DestroyTheMountain.Player
                 if (!clip || clip.samples <= 0) throw new Exception($"Missing sound {name}.");
             }
 
+            foreach (var name in new[] {"Meadow","Dusk","Hollow","Geode","Ridgeline","Crawler"})
+            {
+                var clip=Resources.Load<AudioClip>("Audio/"+name);
+                if (!clip || clip.length<5) throw new Exception($"Missing or truncated audio loop {name}.");
+            }
+            if (RockField.GeodeResonance(new Vector3(83,10,-212))<.99f ||
+                RockField.GeodeResonance(Vector3.zero)>0)
+                throw new Exception("Invalid geode sound range.");
             CheckPurchases();
             CheckAutoSale();
             var geometry = new ToolGeometry();

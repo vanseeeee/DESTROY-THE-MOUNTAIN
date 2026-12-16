@@ -16,6 +16,7 @@ namespace DestroyTheMountain.Player
         private readonly AudioClip ring = Resources.Load<AudioClip>("CrystalRing");
         private readonly AudioClip breakerHit = Resources.Load<AudioClip>("Tools/Clank");
         private readonly AudioClip drillHit = Resources.Load<AudioClip>("Tools/Grind");
+        private readonly AudioEchoFilter[] echoes = new AudioEchoFilter[2];
         private int voice;
         private int last = -1;
 
@@ -88,6 +89,13 @@ namespace DestroyTheMountain.Player
                 audio.minDistance = 3;
                 audio.volume = .64f;
                 voices[i] = audio;
+                var echo=source.AddComponent<AudioEchoFilter>();
+                echo.delay=142+i*29;
+                echo.decayRatio=.32f;
+                echo.wetMix=0;
+                echo.dryMix=1;
+                echo.enabled=false;
+                echoes[i]=echo;
             }
             // Leave all effects in world space while the player walks away.
             root.transform.SetParent(null, true);
@@ -112,6 +120,16 @@ namespace DestroyTheMountain.Player
             shape.enabled = false;
             particles.GetComponent<ParticleSystemRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             return particles;
+        }
+
+        internal void CaveEcho(float amount)
+        {
+            foreach (var echo in echoes)
+            {
+                bool active=amount>.015f;
+                if (active!=echo.enabled) echo.enabled=active;
+                if (active) echo.wetMix=amount*.23f;
+            }
         }
 
         private static Color ShardColor(Mineral? mineral) => mineral switch

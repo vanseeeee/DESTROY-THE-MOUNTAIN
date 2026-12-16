@@ -37,6 +37,13 @@ namespace DestroyTheMountain.Player
         private Transform Body => drive.transform;
         private MiningState Bag => mountain.Inventory;
 
+        private void EngineSound(float load,float travel)
+        {
+            engine.pitch=.86f+load*.34f+travel*.018f;
+            engine.volume=.17f+load*.21f+Mathf.Min(.075f,travel*.01f);
+            if (!engine.isPlaying && engine.clip) engine.Play();
+        }
+
         private void UpdateCab(float throttle=0, float turn=0, float dt=0)
         {
             if (cab)
@@ -63,7 +70,7 @@ namespace DestroyTheMountain.Player
             gear = drive.GetComponent<CrawlerRunningGear>();
             industry = GetComponent<IndustrialTools>();
             engine = Body.gameObject.AddComponent<AudioSource>();
-            engine.clip = Resources.Load<AudioClip>("Tools/Auger");
+            engine.clip = Resources.Load<AudioClip>("Audio/Crawler");
             engine.loop = true;
             engine.playOnAwake = false;
         }
@@ -93,6 +100,11 @@ namespace DestroyTheMountain.Player
                 if (net.Driver>=0 && net.Driver!=net.LocalId)
                 {
                     var remote=net.Players[net.Driver];
+                    engine.spatialBlend=1;
+                    engine.minDistance=5;
+                    engine.maxDistance=60;
+                    engine.dopplerLevel=0;
+                    EngineSound(remote.Cutting ? 1 : 0,0);
                     if (industry) industry.SetHead(remote.Module);
                     if (remote.Cutting) rotor.Rotate(0,0,-570*Time.deltaTime);
                     if (hasSpindle)
@@ -105,6 +117,7 @@ namespace DestroyTheMountain.Player
                     return;
                 }
             }
+            if (!panel.Driving && engine.isPlaying) engine.Stop();
             if (!panel.Driving && extension>0) Retract();
             if (!restored)
             {
@@ -246,9 +259,8 @@ namespace DestroyTheMountain.Player
                 Park(home,0);
             Seat();
             Bag.Park(Body.position,Body.eulerAngles.y);
-            engine.pitch = .45f + spin*.42f + Mathf.Abs(speed)*.019f;
-            engine.volume = .13f + spin*.24f;
-            if (!engine.isPlaying && engine.clip) engine.Play();
+            engine.spatialBlend=0;
+            EngineSound(spin,Mathf.Abs(speed));
             if (industry) industry.Operate(drilling);
             bool cutting=drilling && (!industry || industry.Mechanical);
             if (hasSpindle)
