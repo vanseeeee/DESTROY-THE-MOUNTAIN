@@ -16,7 +16,7 @@ Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain g
 
 для старого проекта **один раз создай новую сцену** через **Tools → Destroy the Mountain → Create Prototype Scene**, затем запусти **Play Prototype**. старая сцена пересчитает породу, но в ней не будет воды и находок. для кооператива всем нужна одинаковая новая сборка.
 
-перед запуском сохрани копию `mountain-42.dtm` и `.bak` из Application.persistentDataPath. старые удары применяются к новой горе, поэтому процент добычи может измениться. инвентарь и деньги загружаются из журнала. после автосохранения формат DTMA (10) не откроется в прежних версиях.
+перед запуском сохрани копию `mountain-42.dtm` и `.bak` из Application.persistentDataPath. старые удары применяются к новой горе, поэтому процент добычи может измениться. инвентарь и деньги загружаются из журнала. после автосохранения формат DTMB (11) не откроется в прежних версиях.
 
 [озеро, водопад и смена освещения](docs/previews/README.md#озеро-и-водопад) — превью вне Unity. если сцена была создана до обновления, сохрани свои изменения и один раз выбери **Tools → Destroy the Mountain → Create Prototype Scene**, затем **Play Prototype**. от старта иди вправо и немного назад к берегу.
 
@@ -24,15 +24,16 @@ Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain g
 
 1. распакуй проект. на компьютере для сборки нужна активированная Unity 6000.6.x с поддержкой Windows x64. закрой этот проект в редакторе.
 2. запусти **BuildWindows.cmd** в корне проекта. скрипт ищет Unity в стандартной папке Unity Hub. для другого расположения укажи путь к Unity.exe в переменной окружения UNITY_EXE. при старом режиме ввода скрипт переключит проект на Both и перезапустит редактор в фоновом режиме.
-3. после успешной сборки открой свежую папку `Builds/Windows-…` с отметкой `BUILD_OK.txt` и запусти **DestroyTheMountain.exe**. для другого компьютера копируй всю эту папку вместе с UnityPlayer.dll, каталогом данных и остальными файлами. для игры Unity уже не нужна.
-4. если сборка не удалась, проверь `Builds/Windows-build.log`. сборочный скрипт ещё требует проверки под Windows с настоящей Unity.
+3. при успехе проводник выделит `Builds/DestroyTheMountain-Windows-<номер>.zip`. отправь этот архив друзьям. каждому нужно распаковать его целиком и запустить **DestroyTheMountain.exe** в папке **DestroyTheMountain**. для игры Unity не нужна.
+4. на компьютере для сборки можно сразу запустить `Builds/Windows-<номер>/DestroyTheMountain.exe`. после проверки состава ZIP в этой папке появится `BUILD_OK.txt`. предыдущие сборки сохраняются отдельно.
+5. при ошибке смотри `Builds/Windows-build.log`, после автоматического перезапуска — `Builds/Windows-restart.log`. файл с суффиксом `.partial` означает незавершённую упаковку. скрипт ещё требует проверки под Windows с настоящей Unity.
 
 ## как запустить
 
 1. скачай [zip ветки prototype/ridgeline](https://github.com/vanseeeee/DESTROY-THE-MOUNTAIN/archive/refs/heads/prototype/ridgeline.zip) и распакуй. в Unity Hub добавь папку с Assets, Packages и ProjectSettings. открой в Unity 6000.6.0f1.
 2. дождись импорта. если редактор предложит включить новый ввод, согласись и перезапусти его. вручную это **Edit → Project Settings → Player → Other Settings → Active Input Handling → Both**.
 3. нажми **Tools → Destroy the Mountain → Play Prototype**. при первом запуске редактор создаст сцену и подготовит гору. это может занять время. в главном меню нажми Enter.
-4. для отдельной игры выйди из Play Mode и нажми **Tools → Destroy the Mountain → Build Windows x64**. нужен модуль сборки под Windows. при успехе откроется папка с файлом `Builds/Windows-<дата-время>/DestroyTheMountain.exe`. для переноса на другой компьютер копируй всю папку сборки.
+4. для отдельной игры выйди из Play Mode и нажми **Tools → Destroy the Mountain → Build Windows x64**. нужен модуль сборки под Windows. при успехе откроется папка с архивом `Builds/DestroyTheMountain-Windows-<дата-время>.zip`.
 
 в архиве с исходниками готового exe нет. если команды не появились после импорта, открой **Window → General → Console** и проверь первую красную ошибку.
 
@@ -97,7 +98,7 @@ Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain g
 
 ## фоновая обработка больших срезов
 
-в компоненте **Destructible Mountain** флаг **Background Rebuilds** включён по умолчанию. добыча и журнал обновляются сразу. для срезов радиусом от 8 м на 1–32 чанках игра рассчитывает поверхность и кристаллы в фоне. до завершения расчёта остаются прежние меши и коллизии. смена происходит в одном Update. переключатель позволяет сравнить поведение в одной сцене. формат сохранений не изменился.
+в компоненте **Destructible Mountain** флаг **Background Rebuilds** включён по умолчанию. добыча и журнал обновляются сразу. игра рассчитывает поверхность и кристаллы в фоне для автобуров хоста, срезов радиусом от 8 м и срезов от 4,7 м, затронувших несколько чанков. лимит одной фоновой задачи — 32 чанка. внутри горы расчёт пропускает сплошные слои породы с учётом пещер и границ соседних чанков. до завершения расчёта остаются прежние меши и коллизии. смена происходит в одном Update. переключатель позволяет сравнить поведение в одной сцене. формат сохранений не изменился.
 
 в Play Mode команда **Tools → Destroy the Mountain → Test overlapping cuts (Play Mode)** проверяет два пересекающихся среза на границе чанков. тест дожидается результата через обычные кадры и проверяет положение новой стенки лучом.
 
@@ -109,7 +110,7 @@ Unity 6.6 (6000.6.x) prototype for a first-person, fully destructible mountain g
 
 ## замер разрушения
 
-в Play Mode выбери **Tools → Destroy the Mountain → Benchmark excavation (Play Mode)**. тест создаёт отдельную временную гору и выполняет 396 операций с радиусами 3,2, 11 и 29 м. для каждой группы Console покажет среднее время, 95-й процентиль и максимум, включая перенос области коллизий, ожидание расчёта и публикацию результата. для оценки нагрузки на кадр используй Unity Profiler во время игры. проверяется количество добычи и её стоимость с автопродажей. тест выполняется синхронно и может на несколько секунд задержать редактор. для проверки физики отдельно запусти **Test tunnel (Play Mode)**.
+в Play Mode выбери **Tools → Destroy the Mountain → Benchmark excavation (Play Mode)**. тест создаёт отдельную временную гору и выполняет 516 операций с радиусами 3,2, 6,8, 11 и 29 м. для каждой группы Console покажет число отложенных пересчётов, среднее время, 95-й процентиль и максимум, включая перенос области коллизий, ожидание расчёта и публикацию результата. для оценки нагрузки на кадр используй Unity Profiler во время игры. проверяется количество добычи и её стоимость с автопродажей. тест выполняется синхронно и может на несколько секунд задержать редактор. для проверки физики отдельно запусти **Test tunnel (Play Mode)**.
 
 ## Bootstrap and checks
 
@@ -234,7 +235,7 @@ Run **Test crawler geometry** and **Test hand tools** from the project menu. In 
 
 ## Local excavation saves
 
-New prototype scenes restore the mountain automatically on Play. F5 saves excavation and trade changes together. Autosave runs every 60 seconds and when leaving Play Mode. The upper-right readout shows excavated volume and mountain completion. DTMA (10) adds campaign stats, reach and jump. DTM9 stores four module levels and both automatic drill routes. DTM8 replays older strikes on the cave field. DTM7 adds shared crystal pricing. DTM1–6 load with the base price. Older builds cannot load DTM7. DTM6 adds shared boots. Saves from DTM1–5 start with level zero boots. Older builds cannot load DTM6. DTM5 stores individual ranks, vehicle purchases and lift upgrades. Loading DTM1–4 preserves previous purchases, applies former shared levels to owned tools and keeps previously unlocked crawlers. Back up saves before upgrading. Older builds cannot read DTM5. DTM4 adds the parked crawler position and heading. Players load on foot. DTM3 includes tool ownership and selection. DTM2 retains backpack, money and upgrades. DTM1 retains excavations with empty cargo. Both older formats keep all three tools unlocked and select the pickaxe. DTM1–3 saves start the crawler at the garage. Older builds cannot read DTM4. Player position is not persisted. Menu preferences are stored separately in PlayerPrefs.
+New prototype scenes restore the mountain automatically on Play. F5 saves excavation and trade changes together. Autosave runs every 60 seconds and when leaving Play Mode. The upper-right readout shows excavated volume and mountain completion. DTMB (11) saves crew contributions. DTMA (10) adds campaign stats, reach and jump. DTM9 stores four module levels and both automatic drill routes. DTM8 replays older strikes on the cave field. DTM7 adds shared crystal pricing. DTM1–6 load with the base price. Older builds cannot load DTM7. DTM6 adds shared boots. Saves from DTM1–5 start with level zero boots. Older builds cannot load DTM6. DTM5 stores individual ranks, vehicle purchases and lift upgrades. Loading DTM1–4 preserves previous purchases, applies former shared levels to owned tools and keeps previously unlocked crawlers. Back up saves before upgrading. Older builds cannot read DTM5. DTM4 adds the parked crawler position and heading. Players load on foot. DTM3 includes tool ownership and selection. DTM2 retains backpack, money and upgrades. DTM1 retains excavations with empty cargo. Both older formats keep all three tools unlocked and select the pickaxe. DTM1–3 saves start the crawler at the garage. Older builds cannot read DTM4. Player position is not persisted. Menu preferences are stored separately in PlayerPrefs.
 
 Each seed shares one slot across scenes in the same project. Files live under `Application.persistentDataPath` as `mountain-42.dtm` for the default seed. The previous revision is kept as `.dtm.bak`. If loading fails, saving is disabled for that session and the game attempts to open the backup. To recover, exit Play Mode, move the damaged file aside and copy the backup to the original name. For a fresh world move both files aside while stopped.
 

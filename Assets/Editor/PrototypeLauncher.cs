@@ -60,11 +60,12 @@ namespace DestroyTheMountain.Editor
             }
 
             // Build only the validated scene, without modifying the user's build profile.
+            var token=Application.isBatchMode ? System.Environment.GetEnvironmentVariable("DTM_BUILD_ID") : null;
             var folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Builds",
-                "Windows-" + System.DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")));
+                "Windows-" + WindowsPackage.BuildId(token)));
             if (Directory.Exists(folder)) throw new IOException("Папка сборки уже существует.");
             Directory.CreateDirectory(folder);
-            var exe = Path.Combine(folder, "DestroyTheMountain.exe");
+            var exe = Path.Combine(folder, WindowsPackage.PlayerName+".exe");
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { SceneManager.GetActiveScene().path },
@@ -77,15 +78,9 @@ namespace DestroyTheMountain.Editor
                 Error("Сборка Windows не завершена. Подробности в Console.");
                 return;
             }
-            Debug.Log("Готова сборка Windows x64 — " + exe);
-            if (Application.isBatchMode)
-            {
-                if (!File.Exists(Path.Combine(folder,"UnityPlayer.dll")) ||
-                    !Directory.Exists(Path.Combine(folder,"DestroyTheMountain_Data")))
-                    throw new IOException("Incomplete Windows player.");
-                File.WriteAllText(Path.Combine(folder,"BUILD_OK.txt"),"Windows x64");
-            }
-            else EditorUtility.RevealInFinder(exe);
+            var zip=WindowsPackage.Pack(folder);
+            Debug.Log("Готова сборка Windows x64 — "+exe+"\nАрхив для игроков — "+zip);
+            if (!Application.isBatchMode) EditorUtility.RevealInFinder(zip);
         }
 
         [MenuItem(Menu + "Play Prototype", true)]
