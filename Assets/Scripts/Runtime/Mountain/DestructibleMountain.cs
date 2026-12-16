@@ -87,17 +87,56 @@ namespace DestroyTheMountain.Mountain
             foreach (var entry in ores) SyncOreVisibility(entry.Key, entry.Value);
         }
 
+#if UNITY_EDITOR
+        // Full scan for the tunnel regression test only. Compare the incremental
+        // update with the exact sets, including the meshes bound to PhysX.
+        public void CheckObserverWindow()
+        {
+            int expected = 0;
+            foreach (var pair in chunks)
+            {
+                if (trackObserver && !Near(pair.Key,observerChunk,1)) continue;
+                expected++;
+                if (!physics.TryGetValue(pair.Key,out var collider) || !collider ||
+                    collider.sharedMesh != pair.Value.sharedMesh)
+                    throw new System.InvalidOperationException($"Missing or stale collider at {pair.Key}");
+            }
+            if (physics.Count != expected)
+                throw new System.InvalidOperationException("Unexpected distant collider.");
+            foreach (var pair in ores)
+                if (pair.Value.gameObject.activeSelf != (!trackObserver || Near(pair.Key,observerChunk,2)))
+                    throw new System.InvalidOperationException($"Incorrect outcrop visibility at {pair.Key}");
+        }
+#endif
+
         private void SyncWindow(Vector3Int center, Vector3Int other)
         {
-            for (int z=-2; z<=2; z++)
-            for (int y=-2; y<=2; y++)
-            for (int x=-2; x<=2; x++)
+            VisitDifference(center,other,1);
+            VisitDifference(center,other,2);
+        }
+
+        // Skip shared rows or jump over the common span within a row. A one-axis
+        // step visits only the outgoing and incoming faces. Even on a diagonal,
+        // each corner is handled once. Disjoint windows need no special case.
+        private void VisitDifference(Vector3Int center, Vector3Int other, int radius)
+        {
+            int first=center.x-radius, last=center.x+radius;
+            int left=center.x>other.x ? Mathf.Max(first,other.x+radius+1) : first;
+            int right=center.x<=other.x ? Mathf.Min(last,other.x-radius-1) : last;
+            for (int z=center.z-radius; z<=center.z+radius; z++)
+            for (int y=center.y-radius; y<=center.y+radius; y++)
             {
-                var index=new Vector3Int(center.x+x,center.y+y,center.z+z);
-                if (Near(index,center,1) && !Near(index,other,1) && chunks.TryGetValue(index,out var rock))
-                    SyncCollider(index,rock);
-                if (!Near(index,other,2) && ores.TryGetValue(index,out var ore))
-                    SyncOreVisibility(index,ore);
+                bool shared=Mathf.Abs(z-other.z)<=radius && Mathf.Abs(y-other.y)<=radius;
+                int end=shared ? right : last;
+                for (int x=shared ? left : first; x<=end; x++)
+                {
+                    var index=new Vector3Int(x,y,z);
+                    if (radius==1)
+                    {
+                        if (chunks.TryGetValue(index,out var rock)) SyncCollider(index,rock);
+                    }
+                    else if (ores.TryGetValue(index,out var ore)) SyncOreVisibility(index,ore);
+                }
             }
         }
 

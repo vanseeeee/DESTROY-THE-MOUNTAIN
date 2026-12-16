@@ -75,7 +75,17 @@ namespace DestroyTheMountain.Editor
                 }
                 if (peakOre == 0) throw new Exception("No ore activated along the tunnel.");
                 if (peak == 0) throw new Exception("No tunnel collisions activated.");
+                // Cross several chunk boundaries at once, reverse direction and teleport.
+                foreach (var point in new[] { new Vector3(1,1,1), new Vector3(-1,37,-1),
+                    new Vector3(37,73,37), new Vector3(-1,37,-1), new Vector3(-54,2,-326),
+                    new Vector3(138,109,42), new Vector3(0,1.5f,-450) })
+                {
+                    probe.localPosition = point;
+                    mountain.SetObserver(probe);
+                    mountain.CheckObserverWindow();
+                }
                 mountain.SetObserver(null);
+                mountain.CheckObserverWindow();
                 if (deposits.Exists(deposit => !deposit.activeSelf))
                     throw new Exception("Some outcrops stayed disabled after removing the observer.");
                 if (mountain.ActiveColliders != mountain.ActiveChunks || HitsRock(root, ray))
