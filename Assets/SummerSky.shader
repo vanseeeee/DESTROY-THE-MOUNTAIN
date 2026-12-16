@@ -7,6 +7,7 @@ Shader "Mountain/Summer Sky"
         Pass
         {
             HLSLPROGRAM
+            #pragma target 3.0
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -63,20 +64,38 @@ Shader "Mountain/Summer Sky"
                 }
                 float haze=pow(1-saturate(d.y*2.9),4);
                 sky=lerp(sky,unity_FogColor.rgb+float3(.12,.054,.013)*glow,haze*.72);
-                float2 uv = d.xz * 2.4 / max(.09,d.y) + float2(_Time.y*.017,0);
-                float wisps = Noise(uv*float2(.45,3.8) - _Time.y*.009);
-                sky = lerp(sky,lerp(float3(.91,.95,1),float3(.11,.17,.27),night),.26*smoothstep(.55,.88,wisps)*smoothstep(.1,.6,d.y));
-                uv+=.21*float2(Noise(uv*1.7),Noise(uv*1.8+7.3));
-                float mass = Noise(uv);
-                float field = mass*.64 + Noise(uv*2.3)*.26 + Noise(uv*5.2)*.10;
-                float cloud = smoothstep(.54,.6,field) * smoothstep(.04,.31,d.y);
-                float3 vapor = lerp(float3(.57,.708,.89), float3(1,.965,.865), smoothstep(.58,.71,field));
-                float sunward = Noise(uv + .21*_MainLightPosition.xz);
-                float silver = saturate((mass-sunward)*4) * (1-smoothstep(.58,.73,field));
-                vapor += float3(1,.82,.59)*silver*.36;
-                vapor=lerp(vapor,vapor*float3(1,.56,.47)+float3(.085,0,.065),dusk);
-                vapor=lerp(vapor,vapor*float3(.067,.093,.173),night);
-                return half4(lerp(sky,vapor,cloud),1);
+                if (d.y<.035) return half4(sky,1);
+
+                // Trace a shallow cloud bank from its shaded base to the sunlit crown.
+                // Keep the layer above the summit even when climbing in a skiff.
+                float2 slope=d.xz/max(.09,d.y);
+                float2 drift=float2(.012,.0024)*_Time.y;
+                float2 uv=(_WorldSpaceCameraPos.xz+slope*max(80,760-_WorldSpaceCameraPos.y))*.0031-drift;
+                float veil=Noise(uv*float2(.45,3.8)-drift*.7);
+                sky=lerp(sky,lerp(float3(.91,.95,1),float3(.11,.17,.27),night),
+                    .19*smoothstep(.55,.88,veil)*smoothstep(.1,.6,d.y));
+                float3 baseTone=lerp(float3(.51,.66,.85),float3(.44,.33,.51),dusk);
+                float3 sunTone=lerp(float3(1,.976,.91),float3(1,.66,.44),dusk);
+                float3 vapor=0;
+                float transmission=1;
+                float horizon=smoothstep(.035,.25,d.y);
+                [unroll] for(int layer=0;layer<5;layer++)
+                {
+                    float h=layer*.25;
+                    float2 p=uv+slope*(.32*h);
+                    float broad=Noise(p);
+                    float field=.68*broad+.23*Noise(p*2.35+h*.28)+.09*Noise(p*5.7-h*.41);
+                    float threshold=.518+.24*(h-.43)*(h-.43);
+                    float opacity=.74*smoothstep(threshold,threshold+.11,field);
+                    float lightSide=broad-Noise(p+.16*_MainLightPosition.xz);
+                    float light=saturate(.16+.88*h+lightSide*2.65);
+                    float rim=saturate(1-abs(field-threshold)*10)*glow*glow;
+                    float3 tint=lerp(baseTone,sunTone,light)+.22*sunTone*rim;
+                    vapor+=transmission*opacity*tint;
+                    transmission*=1-opacity;
+                }
+                vapor*=lerp(float3(1,1,1),float3(.067,.093,.173),night);
+                return half4(lerp(sky,vapor+transmission*sky,horizon),1);
             }
             ENDHLSL
         }

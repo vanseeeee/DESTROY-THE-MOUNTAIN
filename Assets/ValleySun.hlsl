@@ -7,6 +7,16 @@ half3 ValleyAmbient(half3 light)
     half3 warm=lerp(light,light*half3(1,.79,.78),_DTMAtmosphere.x);
     return lerp(warm,light*half3(.20,.29,.49),_DTMAtmosphere.y);
 }
+// Thin mist in the valley floor. Leave nearby rock and tunnel walls clear.
+half3 ValleyMist(half3 lit,float3 world)
+{
+    float3 ray=world-_WorldSpaceCameraPos;
+    float low=1-smoothstep(8,132,world.y);
+    float distanceFade=smoothstep(48,330,length(ray));
+    float pool=.73+.21*sin(world.x*.025+world.z*.016-_Time.y*.09);
+    float strength=.19+.12*_DTMAtmosphere.x;
+    return lerp(lit,unity_FogColor.rgb,low*distanceFade*pool*strength);
+}
 // Low frequency coverage shared by the valley, trees and mountain slopes.
 half SunBreaks(float3 p)
 {

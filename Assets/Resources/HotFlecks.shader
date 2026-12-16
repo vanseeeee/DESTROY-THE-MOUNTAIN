@@ -28,9 +28,11 @@ Shader "Mountain/Hot Flecks"
             }
             half4 Frag(Varyings i) : SV_Target
             {
-                float falloff = saturate(1 - dot(i.uv,i.uv));
+                float2 p=i.uv;
+                p.x*=1.24+.32*p.y;
+                float falloff=saturate(1-dot(p,p))*(.84-.35*p.y);
                 float core=falloff*falloff*falloff;
-                half3 ember=lerp(i.tint.rgb,half3(1,.944,.76),core*.83);
+                half3 ember=lerp(i.tint.rgb,half3(1,.972,.86),saturate(core*.88));
                 return half4(ember*(2+3*core),i.tint.a*falloff);
             }
             ENDHLSL

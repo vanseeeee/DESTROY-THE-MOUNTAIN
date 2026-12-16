@@ -165,7 +165,7 @@ Shader "Mountain/Strata"
                 half3 lit = color * (lerp(daylight,ambient*.58,cavity) + CrawlerLight(p,n) + beam);
                 float haze = smoothstep(85,410,range)*(1-smoothstep(42,255,p.y));
                 lit = lerp(lit,ValleyAmbient(half3(.42,.56,.73)),haze*.16*(1-saturate(i.rock.a)));
-                return half4(MixFog(lit,i.fog),1);
+                return half4(MixFog(ValleyMist(lit,i.world),i.fog),1);
             }
             ENDHLSL
         }
