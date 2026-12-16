@@ -8,6 +8,7 @@ namespace DestroyTheMountain.Player
     // All profiles are in millimetres. Each moving assembly is a single mesh.
     internal sealed class ToolGeometry
     {
+        private const int Suit=0x235c82, Shell=0xff922c;
         private const int Ink=0x172638, Rubber=0x263645, Iron=0x536e81, Edge=0xacc5cf,
             Brass=0xf5ab39, Copper=0xb15b28, Ivory=0xffedbb, Teal=0x168b90, Mint=0x65ffe3;
         private readonly List<Vector3> vertices = new List<Vector3>();
@@ -21,7 +22,8 @@ namespace DestroyTheMountain.Player
             vertices.Add(a*.001f);
             vertices.Add(b*.001f);
             vertices.Add(c*.001f);
-            byte finish = color == Mint || color == 0xff9dff ? (byte)255 : color == Iron || color == Edge || color == Brass ? (byte)155 : (byte)22;
+            // Two reserved alpha values select uniform dyes in the vertex shaders.
+            byte finish = color==Suit ? (byte)61 : color==Shell ? (byte)62 : color == Mint || color == 0xff9dff ? (byte)255 : color == Iron || color == Edge || color == Brass ? (byte)155 : (byte)22;
             var tint = new Color32((byte)(color>>16),(byte)(color>>8),(byte)color,finish);
             for (int i=0;i<3;i++)
             {
@@ -79,14 +81,16 @@ namespace DestroyTheMountain.Player
             var wrist=palm+new Vector3(34*side,-27,-51);
             var elbow=palm+new Vector3(152*side,-218,-164);
             var down=(elbow-wrist).normalized;
-            Tube(wrist+down*25,elbow,51,82,0x1b4f60);
+            Tube(wrist+down*25,elbow,51,82,Suit);
             Tube(wrist+down*66,wrist+down*80,61,64,Teal);
             Tube(wrist+down*68,wrist+down*73,63,64,Ivory);
             Tube(wrist,wrist+down*34,46,54,Ink);
             for(int i=0;i<4;i++) Tube(wrist+down*(6+i*7),wrist+down*(9+i*7),51+i,51+i,Rubber);
-            Tube(wrist+down*31,wrist+down*44,56,57,Brass);
+            Tube(wrist+down*31,wrist+down*44,56,57,Shell);
             Housing(palm+new Vector3(25*side,0,-18),66,113,68,17,0x743c26);
             Housing(palm+new Vector3(32*side,0,-49),56,83,12,10,0xb6602e);
+            for(int j=-1;j<=1;j++)
+                Housing(palm+new Vector3(32*side,19*j,-57),42,11,7,4,0x472d2a);
             for(int i=0;i<4;i++)
             {
                 var p=palm+Y*(38-25*i);
@@ -348,61 +352,137 @@ namespace DestroyTheMountain.Player
         }
 
         // Body, helmet, sleeve and boot each pivot independently.
+        // Elliptical sections in millimetres. One mesh per moving segment.
+        private void Section(Vector3 a,Vector3 b,float rx,float rz,float tx,float tz,int color)
+        {
+            Vector3 last=X;
+            const int count=16;
+            for (int i=1;i<=count;i++)
+            {
+                float angle=i*2*Mathf.PI/count;
+                var next=i==count ? X : X*Mathf.Cos(angle)+Z*Mathf.Sin(angle);
+                Vector3 Ring(Vector3 v,float w,float d) => X*(Vector3.Dot(v,X)*w)+Z*(Vector3.Dot(v,Z)*d);
+                var p=a+Ring(last,rx,rz);
+                var q=a+Ring(next,rx,rz);
+                var r=b+Ring(next,tx,tz);
+                var s=b+Ring(last,tx,tz);
+                Quad(p,s,r,q,color);
+                Face(a,p,q,color);
+                Face(b,r,s,color);
+                last=next;
+            }
+        }
+
         internal Mesh Miner(int part)
         {
             vertices.Clear(); colors.Clear(); indices.Clear();
-            const int suit=0x235c82, shell=0xff922c;
+            const int suit=Suit, shell=Shell, slate=0x354660, glass=0x143348;
             if (part==0)
             {
-                Tube(Y*650,Y*1200,222,266,suit,16);
-                Tube(Y*730,Y*814,236,241,Ink,16);
-                Housing(Y*772+Z*233,115,69,32,12,Brass);
-                Tube(Y*1170,Y*1300,270,173,Teal,16);
-                Tube(Y*1250,Y*1310,205,186,Rubber,16);
+                Section(Y*640,Y*793,217,152,229,169,slate);
+                Section(Y*780,Y*916,232,174,217,164,suit);
+                Section(Y*916,Y*1140,217,164,267,198,suit);
+                Section(Y*1140,Y*1230,267,198,219,156,suit);
+                Section(Y*1230,Y*1305,219,156,162,136,Ink);
+                Section(Y*1261,Y*1292,191,155,192,156,Rubber);
+                Section(Y*724,Y*809,239,178,244,181,Ink);
+                Housing(Y*766+Z*184,119,72,35,13,Iron);
+                Housing(Y*766+Z*204,85,45,9,7,Brass);
+                Tube(Y*807+Z*167,Y*1175+Z*202,8,7,Ink,6);
+                Housing(Y*1098+Z*210,22,47,10,5,Edge);
                 for (int i=-1;i<=1;i+=2)
                 {
-                    Housing(X*(i*131)+Y*1030+Z*211,57,365,45,11,shell);
-                    Housing(X*(i*131)+Y*1040+Z*237,61,46,9,4,Ivory);
-                    Housing(X*(i*207)+Y*777+Z*80,110,105,130,19,Copper);
+                    var strap=X*(i*139);
+                    Housing(strap+Y*1032+Z*153,61,384,49,12,Ink);
+                    Housing(strap+Y*1050+Z*182,45,338,14,7,shell);
+                    Housing(strap+Y*1149+Z*191,47,28,8,3,Ivory);
+                    Housing(strap+Y*1109+Z*191,47,10,8,3,Ivory);
+                    Housing(strap+Y*943+Z*187,100,111,58,17,slate);
+                    Housing(strap+Y*970+Z*216,103,43,12,9,Iron);
+                    Tube(strap+Y*960+Z*222,strap+Y*960+Z*230,9,9,Brass,8);
+                    Housing(X*(i*198)+Y*773+Z*91,109,102,124,21,Copper);
+                    Housing(X*(i*198)+Y*787+Z*157,83,27,17,6,Brass);
+                    var tank=X*(i*196)-Z*276;
+                    Tube(tank+Y*833,tank+Y*1131,54,54,Iron);
+                    Tube(tank+Y*1131,tank+Y*1164,54,32,Edge);
+                    Tube(tank+Y*895,tank+Y*935,58,58,Ink);
                 }
-                Housing(Y*991-Z*275,411,516,212,60,Ink);
-                Housing(Y*1004-Z*345,371,430,119,51,shell);
-                Housing(Y*953-Z*414,289,194,44,29,Teal);
-                Housing(Y*1100-Z*413,278,28,21,6,Ivory);
+                Housing(Y*990-Z*216,371,490,163,58,Ink);
+                Housing(Y*1010-Z*308,328,408,119,46,shell);
+                Housing(Y*966-Z*374,273,201,36,26,slate);
+                for(int j=0;j<4;j++) Housing(Y*(918+j*29)-Z*395,192,12,11,5,Ink);
+                Housing(Y*1113-Z*371,243,30,17,7,Ivory);
+                Housing(Y*1148-Z*371,243,9,17,4,Ivory);
+                Tube(X*136+Y*1154-Z*305,X*136+Y*1370-Z*305,10,6,Ink,8);
             }
             else if (part==1)
             {
-                Tube(-Y*177,Y*120,189,238,Ink,20);
-                Housing(Z*170,399,216,169,72,Rubber);
-                Housing(Z*236,350,164,54,55,0x1e5163);
-                Housing(Y*51+Z*265,256,17,8,6,0x97e2e4);
+                Section(-Y*187,-Y*117,120,136,201,186,Ink);
+                Section(-Y*117,Y*96,201,186,218,214,Rubber);
+                Housing(Z*155,408,224,155,78,Ink);
+                Housing(Z*222,373,188,47,68,Iron);
+                Housing(Z*239,353,172,46,62,glass);
+                Housing(Y*49+Z*263,269,29,6,14,0x296486);
+                Housing(Y*58+Z*267,212,7,5,3,0x80cee0);
+                Housing(-Y*123+Z*165,142,87,86,26,Ink);
+                for(int j=-2;j<=2;j++) Housing(X*(j*20)-Y*123+Z*211,9,41,12,4,Iron);
                 for(int i=-1;i<=1;i+=2)
                 {
-                    Tube(X*(i*202),X*(i*255),84,83,Iron);
-                    Tube(X*(i*255),X*(i*263),67,62,shell);
-                    Housing(X*(i*70)+Z*265,25,53,9,12,Ivory);
+                    Tube(X*(i*189),X*(i*240),89,85,Ink);
+                    Tube(X*(i*240),X*(i*259),73,61,shell);
+                    Tube(X*(i*259),X*(i*266),38,37,Iron);
+                    Housing(X*(i*68)-Y*9+Z*265,29,54,11,14,0xa9fff4);
+                    Tube(X*(i*106)-Y*119+Z*162,X*(i*106)-Y*119+Z*205,35,32,Iron);
+                    Tube(X*(i*106)-Y*119+Z*205,X*(i*106)-Y*119+Z*216,26,25,Ink);
                 }
-                Tube(Y*86,Y*117,286,285,shell,24);
-                Tube(Y*117,Y*207,246,209,shell,24);
-                Tube(Y*207,Y*243,209,127,Brass,24);
-                Housing(Y*166+Z*234,144,99,81,23,Ink);
-                Tube(Y*166+Z*274,Y*166+Z*294,43,39,Mint,16);
+                Section(Y*85+Z*22,Y*110+Z*22,270,287,278,297,shell);
+                Section(Y*110,Y*172,245,246,236,231,shell);
+                Section(Y*172,Y*231,236,231,184,179,shell);
+                Section(Y*231,Y*256,184,179,98,97,shell);
+                Section(Y*128,Y*154,248,248,244,245,Ink);
+                Housing(Y*221,50,87,316,20,shell);
+                Housing(Y*172+Z*226,141,120,91,36,Ink);
+                Tube(Y*172+Z*266,Y*172+Z*288,55,53,Iron,16);
+                Tube(Y*172+Z*288,Y*172+Z*301,46,40,Mint,16);
+                Tube(Y*172+Z*301,Y*172+Z*305,31,30,0xedffff,16);
             }
             else if (part==2)
             {
-                Tube(Y*25,-Y*279,107,82,suit);
-                Tube(-Y*176,-Y*223,101,96,shell);
-                Tube(-Y*271,Z*165-Y*405,88,70,Teal);
-                Housing(Z*190-Y*419,146,153,167,42,Copper);
+                Section(-Y*259,Y*5,83,87,113,119,suit);
+                Section(Y*5,Y*75,113,119,73,71,suit);
+                Tube(-Y*98,-Y*145,109,104,shell);
+                Tube(-Y*112,-Y*128,110,108,Ivory);
+                Tube(-Y*222,-Y*281,94,83,Rubber);
+            }
+            else if (part==3)
+            {
+                Section(-Y*343,Y*12,98,97,122,134,slate);
+                Tube(-Y*221,-Y*249,116,114,Ink);
+                Housing(Z*115-Y*130,136,133,42,19,Rubber);
+                Housing(Z*139-Y*93,140,38,19,8,Iron);
+            }
+            else if (part==4)
+            {
+                Tube(-Y*34,Z*134-Y*124,90,78,suit);
+                Tube(Z*89-Y*94,Z*125-Y*119,88,84,Ink);
+                Tube(Z*112-Y*110,Z*124-Y*119,88,87,shell);
+                Housing(Z*181-Y*162,136,137,138,39,Copper);
+                for(int j=0;j<4;j++)
+                    Housing(Z*239-Y*(122+26*j),125,24,46,10,0xdf9049);
+                Housing(Z*159-Y*103,91,44,74,14,0x8e4828);
             }
             else
             {
-                Tube(Y*17,-Y*430,123,97,0x304364);
-                Housing(-Y*328+Z*89,149,164,55,28,Iron);
-                Tube(-Y*407,-Y*512,111,113,shell);
-                Tube(-Y*452,-Y*479,115,115,Ivory);
-                Housing(Z*40-Y*570,225,182,323,39,Rubber);
-                Housing(Z*40-Y*662,231,55,329,15,Ink);
+                Tube(Y*32,-Y*200,96,109,slate);
+                Housing(Z*85-Y*17,151,157,63,38,Ink);
+                Housing(Z*118-Y*17,123,126,37,29,Iron);
+                Tube(-Y*100,-Y*176,113,116,shell);
+                Tube(-Y*126,-Y*147,118,118,Ivory);
+                Housing(Z*31-Y*238,219,175,297,41,Rubber);
+                Housing(Z*137-Y*260,222,115,130,38,Ink);
+                Housing(Z*37-Y*328,233,54,341,16,Ink);
+                for(int j=0;j<3;j++) Housing(Z*107-Y*(183+j*24),121,11,24,5,Iron);
+                Housing(-Z*116-Y*235,157,37,43,10,shell);
             }
             return Finish("Trail miner "+part);
         }

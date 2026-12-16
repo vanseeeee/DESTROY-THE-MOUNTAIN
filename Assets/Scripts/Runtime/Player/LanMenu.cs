@@ -136,6 +136,7 @@ namespace DestroyTheMountain.Player
                 link.Cutting=panel.Driving && !open && Mouse.current?.leftButton.isPressed==true;
                 link.Flying=panel.Flying;
                 link.Module=panel.Module;
+                link.Outfit=(byte)Workwear.Selected;
                 link.Tick(Time.unscaledTime,transform.position,transform.eulerAngles.y,
                     playing ? view.transform.localEulerAngles.x : 0,save.World.Inventory.SelectedSlot);
             }

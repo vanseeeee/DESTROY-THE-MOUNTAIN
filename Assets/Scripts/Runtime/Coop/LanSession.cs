@@ -13,6 +13,7 @@ namespace DestroyTheMountain.Coop
         internal Vector3 Position;
         internal float Yaw, Pitch;
         internal int Slot;
+        internal byte Outfit;
         internal bool Visible, Flying, Cutting;
         internal int Module;
     }
@@ -20,7 +21,7 @@ namespace DestroyTheMountain.Coop
     // Slot zero is the host. A client only talks to zero, never to the other guests.
     internal sealed partial class LanSession : IDisposable
     {
-        private const int Version=0x44544d08;
+        private const int Version=0x44544d09;
         internal const int Limit=4, VoiceSamples=320;
         private enum Kind : byte { Hello, World, Pose, Request, Dig, Inventory, Sell, Full, Voice, Seat, Pulse, Flash, Bore, Busy }
         private sealed class Peer
@@ -34,6 +35,7 @@ namespace DestroyTheMountain.Coop
 
         private readonly Peer[] peers=new Peer[Limit];
         internal readonly MinerPose[] Players={new MinerPose(),new MinerPose(),new MinerPose(),new MinerPose()};
+        internal byte Outfit;
         private TcpListener listener;
         private IPAddress vpnAddress;
         private readonly MountainSave save;
@@ -183,7 +185,7 @@ namespace DestroyTheMountain.Coop
             if (now<nextPose) return;
             nextPose=now+.05f;
             Begin(Kind.Pose);
-            WritePose(feet,yaw,pitch,slot,Flying,Module,Cutting);
+            WritePose(feet,yaw,pitch,slot,Flying,Module,Cutting,Outfit);
             if (!Hosting)
             {
                 bool driving=Driver==LocalId && localRig.Parked && !SeatGranted;
@@ -197,12 +199,12 @@ namespace DestroyTheMountain.Coop
             {
                 var p=Players[id];
                 writer.Write(p.Visible);
-                if (p.Visible) WritePose(p.Position,p.Yaw,p.Pitch,p.Slot,p.Flying,p.Module,p.Cutting);
+                if (p.Visible) WritePose(p.Position,p.Yaw,p.Pitch,p.Slot,p.Flying,p.Module,p.Cutting,p.Outfit);
             }
             Broadcast();
         }
 
-        private void WritePose(Vector3 feet,float yaw,float pitch,int slot,bool flying,int module,bool cutting)
+        private void WritePose(Vector3 feet,float yaw,float pitch,int slot,bool flying,int module,bool cutting,byte outfit)
         {
             WritePoint(feet);
             writer.Write(yaw);
@@ -211,6 +213,7 @@ namespace DestroyTheMountain.Coop
             writer.Write(flying);
             writer.Write((byte)module);
             writer.Write(cutting);
+            writer.Write(outfit);
         }
 
         private void ReadPose(BinaryReader r,int id)
@@ -229,6 +232,8 @@ namespace DestroyTheMountain.Coop
             p.Flying=r.ReadBoolean() && World.Inventory.SkiffReady;
             p.Module=r.ReadByte();
             p.Cutting=r.ReadBoolean();
+            p.Outfit=r.ReadByte();
+            if (p.Outfit>=Player.Workwear.Names.Length) throw new InvalidDataException("Неверная экипировка");
             if (p.Module>2) throw new InvalidDataException("Неверный модуль");
             p.Visible=id!=LocalId;
         }

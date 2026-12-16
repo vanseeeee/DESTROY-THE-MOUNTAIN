@@ -26,6 +26,10 @@ namespace DestroyTheMountain.Player
             chips = Emitter("Shards", .26f, .56f, .037f, .145f);
             var main = chips.main;
             main.gravityModifier = 1;
+            main.startRotation3D = true;
+            main.startSize3D = true;
+            main.startSizeY = main.startSizeX;
+            main.startSizeZ = main.startSizeX;
             var shrink = chips.sizeOverLifetime;
             shrink.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
                 new Keyframe(0,1), new Keyframe(.67f,.94f), new Keyframe(1,0)));
@@ -176,12 +180,18 @@ namespace DestroyTheMountain.Player
                     startColor = spark ? sparkTint : powderPuff ? powderTint : Color.Lerp(tint, Color.white, Random.Range(0f,.13f)),
                     position = point + normal * .09f + radial * Random.Range(0,.14f),
                     velocity = (spray + Vector3.up*.92f) * (spark ? 1.55f : powderPuff ? .32f : 1),
-                    rotation = spark ? 0 : Random.Range(0f, 360f),
-                    angularVelocity = spark ? 0 : Random.Range(-470f, 470f)
+                    rotation = spark ? 0 : Random.Range(0f,360f),
+                    angularVelocity = powderPuff ? Random.Range(-65f,65f) : 0
                 };
+                if (!powderPuff && !spark)
+                {
+                    particle.rotation3D=Random.rotationUniform.eulerAngles;
+                    particle.angularVelocity3D=Random.onUnitSphere*Random.Range(190f,520f);
+                }
                 if (!powderPuff && !spark && i%5==0)
                 {
-                    particle.startSize = Random.Range(.14f,.23f);
+                    float span=Random.Range(.14f,.23f);
+                    particle.startSize3D = new Vector3(span,span*.74f,span*(gem ? 1.94f : 1.28f));
                     particle.velocity *= .68f;
                 }
                 (spark ? sparks : powderPuff ? dust : chips).Emit(particle, 1);
@@ -252,6 +262,12 @@ namespace DestroyTheMountain.Player
                     startColor=tint, rotation=hot ? 0 : Random.Range(0f,360f),
                     angularVelocity=hot ? 0 : Random.Range(-1f,1f)*(mist ? 65 : 540)
                 };
+                if (!hot && !mist)
+                {
+                    particle.rotation3D=Random.rotationUniform.eulerAngles;
+                    particle.angularVelocity3D=Random.onUnitSphere*(slab ? 210 : 480);
+                    if (slab) particle.startSize3D=new Vector3(size,size*.52f,size*1.3f);
+                }
                 (hot ? sparks : mist ? dust : chips).Emit(particle,1);
             }
         }

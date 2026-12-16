@@ -47,6 +47,7 @@ namespace DestroyTheMountain.Player
             volume=Mathf.Clamp01(PlayerPrefs.GetFloat("dtm.volume",AudioListener.volume));
             sensitivity=Mathf.Clamp(PlayerPrefs.GetFloat("dtm.mouse",motor.Sensitivity),.5f,4);
             fov=Mathf.Clamp(PlayerPrefs.GetFloat("dtm.fov",view.fieldOfView),55,95);
+            Workwear.Selected=(int)Mathf.Clamp(PlayerPrefs.GetInt("dtm.outfit",0),0,Workwear.Names.Length-1);
             orbit=PlayerPrefs.GetInt("dtm.orbit",1)!=0;
             Apply();
             margin=Resources.Load<Texture2D>("Station/Margin");
@@ -90,6 +91,7 @@ namespace DestroyTheMountain.Player
             PlayerPrefs.SetFloat("dtm.volume",volume);
             PlayerPrefs.SetFloat("dtm.mouse",sensitivity);
             PlayerPrefs.SetFloat("dtm.fov",fov);
+            PlayerPrefs.SetInt("dtm.outfit",Workwear.Selected);
             PlayerPrefs.SetInt("dtm.orbit",orbit ? 1 : 0);
             PlayerPrefs.SetInt("dtm.voiceAuto",mic.Automatic ? 1 : 0);
             PlayerPrefs.SetFloat("dtm.voiceVolume",mic.Volume);
@@ -167,6 +169,7 @@ namespace DestroyTheMountain.Player
         private void Back()
         {
             Store();
+            if (wardrobe) { wardrobe=false; return; }
             if (voiceOptions) { voiceOptions=false; return; }
             settings=false;
         }
@@ -207,9 +210,32 @@ namespace DestroyTheMountain.Player
             return next;
         }
 
-        private bool voiceOptions;
+        private bool voiceOptions, wardrobe;
+        private Texture2D portraits;
+
+        private void Wardrobe(float x,float y)
+        {
+            Text(new Rect(x,y,380,56),"Экипировка",38,Color.white,true);
+            Text(new Rect(x,y+54,420,28),"Куртка, каска и рукава · видно друзьям",16,Soft);
+            for (int i=0;i<Workwear.Names.Length;i++)
+            {
+                float u=x+i%3*122, v=y+101+i/3*167;
+                bool selected=Workwear.Selected==i;
+                var card=new Rect(u,v,112,155);
+                Box(card,selected ? Gold : new Color(.26f,.34f,.51f,.95f),13);
+                Box(new Rect(u+2,v+2,108,151),selected ? new Color(.20f,.23f,.33f) : Ink,11);
+                if (portraits)
+                    GUI.DrawTextureWithTexCoords(new Rect(u+5,v+6,102,119),portraits,
+                        new Rect(i%3/3f,.5f-i/3*.5f,1f/3,.5f));
+                Text(new Rect(u,v+122,112,26),Workwear.Names[i],15,selected ? Gold : Color.white,true,TextAnchor.MiddleCenter);
+                if (GUI.Button(card,GUIContent.none,GUIStyle.none)) Workwear.Selected=i;
+            }
+            if (Button(x,y+453,"Готово",true,"ESC")) Back();
+        }
+
         private void Options(float x,float y)
         {
+            if (wardrobe) { Wardrobe(x,y); return; }
             if (voiceOptions)
             {
                 Text(new Rect(x,y,380,60),"Голосовой чат",38,Color.white,true);
@@ -229,11 +255,16 @@ namespace DestroyTheMountain.Player
                 return;
             }
             Text(new Rect(x,y,360,60),"Настройки",39,Color.white,true);
-            volume=Slider(x,y+89,"Громкость",volume,0,1,$"{volume*100:0}%");
-            sensitivity=Slider(x,y+163,"Чувствительность мыши",sensitivity,.5f,4,$"{sensitivity:0.00}");
-            fov=Slider(x,y+237,"Поле зрения",fov,55,95,$"{fov:0}°");
+            volume=Slider(x,y+64,"Громкость",volume,0,1,$"{volume*100:0}%");
+            sensitivity=Slider(x,y+130,"Чувствительность мыши",sensitivity,.5f,4,$"{sensitivity:0.00}");
+            fov=Slider(x,y+196,"Поле зрения",fov,55,95,$"{fov:0}°");
             Apply();
-            if (Button(x,y+323,"Облёт горы",false,orbit ? "ВКЛ" : "ВЫКЛ")) orbit=!orbit;
+            if (Button(x,y+263,"Облёт горы",false,orbit ? "ВКЛ" : "ВЫКЛ")) orbit=!orbit;
+            if (Button(x,y+328,"Экипировка",false,Workwear.Names[Workwear.Selected]))
+            {
+                if (!portraits) portraits=Resources.Load<Texture2D>("Station/Workwear");
+                wardrobe=true;
+            }
             if (Button(x,y+394,"Голосовой чат",false,mic.Automatic ? "АВТО" : "T")) voiceOptions=true;
             if (Button(x,y+465,"Готово",true,"ESC")) Back();
         }

@@ -14,7 +14,8 @@ namespace DestroyTheMountain.Player
         private readonly AudioClip breaker, auger;
         private readonly bool custom;
         private int current = -1, level;
-        private float spin, drive;
+        private float spin, drive, sway, gait, step;
+        private int outfit=-1;
 
         public ToolRig(Transform camera, GameObject prefab)
         {
@@ -62,9 +63,14 @@ namespace DestroyTheMountain.Player
             renderer.sharedMaterial = material;
         }
 
-        public void Pose(ToolCycle cycle, int head, float speed)
+        public void Pose(ToolCycle cycle, int head, float speed,float pace)
         {
             int id = (int)cycle.Selected;
+            if (outfit!=Workwear.Selected)
+            {
+                outfit=Workwear.Selected;
+                Workwear.Apply(material,outfit);
+            }
             if (!root.gameObject.activeSelf) root.gameObject.SetActive(true);
             if (current != id)
             {
@@ -86,7 +92,12 @@ namespace DestroyTheMountain.Player
             var body = bodies[id];
             float t=cycle.Phase;
             float breathe = Mathf.Sin(Time.time*2.35f)*.003f;
-            root.localPosition=Vector3.up*(breathe-cycle.Lower*.72f);
+            sway=Mathf.Lerp(sway,Mathf.Sin(Time.time*1.63f)*.0035f,Time.deltaTime*6);
+            gait=Mathf.Lerp(gait,pace*(cycle.Running ? .32f : 1),Time.deltaTime*9);
+            step=(step+Time.deltaTime*(5+6*gait))%(Mathf.PI*2);
+            root.localPosition=new Vector3(sway+.012f*gait*Mathf.Sin(step),
+                breathe-cycle.Lower*.72f+.007f*gait*Mathf.Cos(step*2),0);
+            root.localRotation=Quaternion.Euler(0,0,-13*cycle.Lower+sway*120);
             if (id==0)
             {
                 if (cycle.Started && swing.clip) swing.Play();

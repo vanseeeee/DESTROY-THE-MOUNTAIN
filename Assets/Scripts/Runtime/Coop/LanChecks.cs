@@ -53,6 +53,8 @@ namespace DestroyTheMountain.Coop
                 host.World.Mine(new DigCommand(center+Vector3.forward*24,3.2f,4));
                 using var server=new LanSession(host,center);
                 using var client=new LanSession(guest,center);
+                server.Outfit=3;
+                client.Outfit=5;
                 server.Listen(789123,true);
                 client.Join("127.0.0.1",789123);
                 server.Voice=(speaker,data)=>{ if (speaker==client.LocalId && data[0]==42) voices++; };
@@ -68,6 +70,8 @@ namespace DestroyTheMountain.Coop
                     foreach (var other in peers) other?.Tick(now,center,0,0,0);
                     if (stage==0 && server.Players[1].Visible && client.Players[0].Visible)
                     {
+                        if (server.Players[1].Outfit!=5 || client.Players[0].Outfit!=3)
+                            throw new Exception("Outfit mismatch.");
                         if (guest.World.RemovedSamples!=host.World.RemovedSamples)
                             throw new Exception("Invalid snapshot.");
                         client.Request(center+Vector3.up*80,0);
@@ -109,6 +113,8 @@ namespace DestroyTheMountain.Coop
                     else if (stage==4 && client.Count==size && server.Count==size &&
                         Array.TrueForAll(peers,p=>p.Count==size))
                     {
+                        foreach (var peer in peers)
+                            if (peer.Players[1].Outfit!=5) throw new Exception("Late outfit mismatch.");
                         foreach (var late in extra)
                             if (late.World.RemovedSamples!=host.World.RemovedSamples ||
                                 late.World.Inventory.Coins!=host.World.Inventory.Coins ||

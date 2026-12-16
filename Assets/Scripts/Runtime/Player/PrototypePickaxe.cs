@@ -110,7 +110,7 @@ namespace DestroyTheMountain.Player
             }
             bool hit = cycle.Tick(Time.time,mouse?.leftButton.isPressed == true,
                 scroll,slot,cooldown,speed);
-            rig.Pose(cycle,inventory?.Level(Upgrade.Head) ?? 0,speed);
+            rig.Pose(cycle,inventory?.Level(Upgrade.Head) ?? 0,speed,motor ? motor.GroundPace : 0);
             if (panel) panel.Equipped = cycle.Selected;
             if (panel || hit) Aim(hit);
         }

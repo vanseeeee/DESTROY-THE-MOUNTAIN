@@ -2,6 +2,8 @@ Shader "Mountain/Valley"
 {
     Properties
     {
+        [HideInInspector] _Jacket ("Jacket", Vector) = (0,0,0,0)
+        [HideInInspector] _Helmet ("Helmet", Vector) = (0,0,0,0)
         _Metal ("Polished cutter", Float) = 0
         _Wind ("Wind strength", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
@@ -20,6 +22,7 @@ Shader "Mountain/Valley"
             CBUFFER_START(UnityPerMaterial)
                 float _Metal;
                 float _Wind;
+                float4 _Jacket, _Helmet;
                 float _Cull;
             CBUFFER_END
 
@@ -49,6 +52,13 @@ Shader "Mountain/Valley"
                 o.normal = TransformObjectToWorldNormal(normal);
                 o.fog = ComputeFogFactor(o.positionCS.z);
                 o.tint = color.rgb;
+                if (_Jacket.w>0)
+                {
+                    float mask=round(color.a*255);
+                    if (mask==61) o.tint=_Jacket.rgb;
+                    if (mask==62) o.tint=_Helmet.rgb;
+                    if (mask==255) o.tint*=1.65;
+                }
                 return o;
             }
 
@@ -83,7 +93,7 @@ Shader "Mountain/Valley"
                     lit+=half3(.10,.15,.21)*(sky*.55+grazing);
                     lit+=sun.color*sun.shadowAttenuation*(.23*pow(shine,18)+.64*pow(shine,96));
                 }
-                return half4(MixFog(lit,i.fog), 1);
+                return half4(MixFog(ValleyMist(lit,i.world),i.fog), 1);
             }
             ENDHLSL
         }
