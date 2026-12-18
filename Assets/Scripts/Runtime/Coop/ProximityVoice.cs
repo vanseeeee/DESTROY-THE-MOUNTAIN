@@ -12,6 +12,9 @@ namespace DestroyTheMountain.Coop
         private AudioClip mic;
         private int read;
         private bool failed;
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+        private AsyncOperation permission;
+#endif
         internal bool Automatic;
         internal string Device;
         internal float Threshold=.027f, Volume=1;
@@ -32,6 +35,14 @@ namespace DestroyTheMountain.Coop
         {
             if (!active) { Stop(); failed=false; return; }
             if (failed) return;
+#if UNITY_STANDALONE_OSX && !UNITY_EDITOR
+            if (!Application.HasUserAuthorization(UserAuthorization.Microphone))
+            {
+                permission ??= Application.RequestUserAuthorization(UserAuthorization.Microphone);
+                if (!permission.isDone) return;
+                throw new System.InvalidOperationException("Нет доступа к микрофону");
+            }
+#endif
             if (!mic)
             {
                 current=string.IsNullOrEmpty(Device) ? null : Device;

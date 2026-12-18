@@ -44,6 +44,11 @@ namespace DestroyTheMountain.Coop
         internal void Join(string ip)
         {
             if (!IPAddress.TryParse(ip.Trim(),out var address) || address.ToString()!=ip.Trim() ||
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+                !Local(address))
+                throw new InvalidDataException("введи локальный IPv4 хоста");
+            peer=new TcpClient(AddressFamily.InterNetwork);
+#else
                 !(Local(address) || RadminNetwork.IsAddress(address)))
                 throw new InvalidDataException("введи IPv4 хоста из LAN или Radmin VPN");
             if (RadminNetwork.IsAddress(address))
@@ -53,6 +58,7 @@ namespace DestroyTheMountain.Coop
                 peer=new TcpClient(new IPEndPoint(source,0));
             }
             else peer=new TcpClient(AddressFamily.InterNetwork);
+#endif
             connecting=peer.ConnectAsync(address,Port);
         }
 

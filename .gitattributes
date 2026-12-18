@@ -1,0 +1,2 @@
+BuildMac.command text eol=lf
+Tools/PackageMac.sh text eol=lf

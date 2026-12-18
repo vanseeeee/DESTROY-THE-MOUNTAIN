@@ -233,17 +233,25 @@ namespace DestroyTheMountain.Player
                 else
 #endif
                 {
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+                    if (Button(x,y+135,"Открыть мир",true,"LAN")) StartLink(true);
+#else
                     if (Button(x,y+102,"Открыть мир",true,"RADMIN VPN")) StartLink(true,radmin:true);
                     if (Button(x,y+167,"Открыть мир",false,"LAN")) StartLink(true);
+#endif
                 }
-                Text(new Rect(x,y+236,226,28),"IPv4 хоста · VPN / LAN",16,Ice,true);
+                Text(new Rect(x,y+236,226,28),"IPv4 хоста",16,Ice,true);
                 Text(new Rect(x+233,y+236,125,28),"Код",16,Ice,true);
                 if (entry==null) entry=new GUIStyle(GUI.skin.textField)
                     { fontSize=18, alignment=TextAnchor.MiddleCenter };
                 address=GUI.TextField(new Rect(x,y+267,219,43),address,15,entry);
                 code=GUI.TextField(new Rect(x+233,y+267,123,43),code,6,entry);
                 if (Button(x,y+322,"Присоединиться")) StartLink(false);
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+                Text(new Rect(x,y+383,440,26),"подключитесь к одной сети Wi-Fi или Ethernet",15,Soft);
+#else
                 Text(new Rect(x,y+383,440,26),"для Radmin введи IP друга вида 26.x.x.x",15,Soft);
+#endif
             }
             else Text(new Rect(x,y+140,460,50),"Выйди из техники для подключения",16,Soft);
             if (link==null) Text(new Rect(x,y+411,470,40),status,15,Gold);
